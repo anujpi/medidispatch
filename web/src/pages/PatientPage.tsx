@@ -1,7 +1,7 @@
 import { HeartPulse } from 'lucide-react'
 import { useParams } from 'react-router'
 import { ApiError, getJson } from '../api/client'
-import type { CaseInfo, LiveSnapshot, PatientInfo, VitalsReading } from '../api/types'
+import type { CaseInfo, LiveSnapshot, PatientInfo, ResourceType, VitalsReading } from '../api/types'
 import { useDriveMinutes } from '../api/useDriveMinutes'
 import { useLiveSnapshot } from '../api/useLiveSnapshot'
 import { usePolling } from '../api/usePolling'
@@ -78,19 +78,38 @@ function HelpStatus({ patient, openCase, snapshot }: { patient: PatientInfo; ope
   const minutes = useDriveMinutes(trip ? `${trip.id}|${toHospital ? 'h' : 'p'}` : 'none',
     unit ? [unit.latitude, unit.longitude] : null, trip && trip.status !== 'ARRIVED' ? target : null)
 
-  let title = 'We are finding an ambulance for you'
-  if (trip && toHospital) title = `On the way to ${hospital?.name ?? 'hospital'}`
-  else if (trip && trip.status === 'ARRIVED') title = 'The crew is with you'
-  else if (trip) title = 'An ambulance is coming to you'
+  // a LOW case, or one still only watched, gets no unit at all: never promise one
+  const nobodyNeeded = !trip && (openCase.status === 'MONITORING' || openCase.band === 'LOW')
+  // the crew has finished on scene; the case closes a moment later
+  const seen = !trip && openCase.status === 'STABILISED'
+  const helper = helperWords(unit?.type)
+
+  let title = 'We are finding help for you'
+  let note: string | null = null
+  if (seen) {
+    title = 'You have been seen'
+    note = 'The crew has finished. Your sensor keeps watching you.'
+  } else if (nobodyNeeded) {
+    title = 'We are keeping a close eye on you'
+    note = 'Some readings are a little off. Nobody needs to come yet; if things get worse, help is sent automatically.'
+  } else if (trip && toHospital) {
+    title = `On the way to ${hospital?.name ?? 'hospital'}`
+  } else if (trip && trip.status === 'ARRIVED') {
+    title = helper.here
+  } else if (trip) {
+    title = helper.coming
+  }
+  const waiting = !seen && !nobodyNeeded && (!trip || trip.status === 'ASSIGNED' || trip.status === 'EN_ROUTE')
 
   return (
     <section className={`${styles.panel} ${css.help}`} aria-labelledby="help-title">
       <h1 id="help-title">{title}</h1>
+      {note && <p>{note}</p>}
       {trip && trip.status !== 'ARRIVED' && (
         <p className={css.helpEta}><span>{minutes ?? '…'}</span> min</p>
       )}
       {unit?.driver && <p className={css.helpCrew}>{unit.id}, driven by {unit.driver.name}</p>}
-      {(!trip || trip.status === 'ASSIGNED' || trip.status === 'EN_ROUTE') && (
+      {waiting && (
         <div className={css.waitTips}>
           <h2>While you wait</h2>
           <ul>
@@ -102,4 +121,17 @@ function HelpStatus({ patient, openCase, snapshot }: { patient: PatientInfo; ope
       )}
     </section>
   )
+}
+
+/**
+ * The patient's words for who is coming: "A nurse is coming to you", "The nurse is with you". An ambulance is "the
+ * crew" once it is there. Before the live feed names the unit, just "help".
+ */
+function helperWords(type: ResourceType | undefined): { coming: string; here: string } {
+  if (type === 'AMBULANCE_ALS' || type === 'AMBULANCE_BLS') {
+    return { coming: 'An ambulance is coming to you', here: 'The crew is with you' }
+  }
+  if (type === 'NURSE') return { coming: 'A nurse is coming to you', here: 'The nurse is with you' }
+  if (type === 'DOCTOR') return { coming: 'A doctor is coming to you', here: 'The doctor is with you' }
+  return { coming: 'Help is coming to you', here: 'Help is with you' }
 }

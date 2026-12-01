@@ -365,6 +365,67 @@ describe('the patient page', () => {
     expect(screen.getByText('als-1, driven by Ravi Kumar')).toBeInTheDocument()
     expect(screen.getByText('While you wait')).toBeInTheDocument()
   })
+
+  it('says a nurse is coming when the unit is a nurse, not an ambulance', async () => {
+    const snapshot = sampleSnapshot()
+    snapshot.units[0] = { ...snapshot.units[0], id: 'nurse-1', type: 'NURSE' }
+    snapshot.activeTrips[0] = { ...snapshot.activeTrips[0], unitId: 'nurse-1' }
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/patients/p001': [200, ASHA_RECORD],
+      '/api/patients/p001/case': [200, snapshot.openCases[1]],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+    }))
+    openAt('/patient/p001')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(snapshot)))
+
+    expect(await screen.findByRole('heading', { name: 'A nurse is coming to you' })).toBeInTheDocument()
+    expect(screen.queryByText(/ambulance/i)).not.toBeInTheDocument()
+  })
+
+  it('promises nobody when the case is low and no unit will be sent', async () => {
+    const low = { ...sampleSnapshot().openCases[1], id: 'c-low', status: 'MONITORING', band: 'LOW' }
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/patients/p001': [200, ASHA_RECORD],
+      '/api/patients/p001/case': [200, low],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+    }))
+    openAt('/patient/p001')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
+
+    expect(await screen.findByRole('heading', { name: 'We are keeping a close eye on you' })).toBeInTheDocument()
+    expect(screen.queryByText(/finding/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('While you wait')).not.toBeInTheDocument()
+  })
+
+  it('says the patient has been seen once the crew has finished, not that help is being found', async () => {
+    const done = { ...sampleSnapshot().openCases[1], status: 'STABILISED' }
+    const snapshot = { ...sampleSnapshot(), activeTrips: [] }
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/patients/p001': [200, ASHA_RECORD],
+      '/api/patients/p001/case': [200, done],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+    }))
+    openAt('/patient/p001')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(snapshot)))
+
+    expect(await screen.findByRole('heading', { name: 'You have been seen' })).toBeInTheDocument()
+    expect(screen.queryByText('While you wait')).not.toBeInTheDocument()
+  })
+
+  it('says help is being found for an alerted case without a unit yet', async () => {
+    const waiting = { ...sampleSnapshot().openCases[1], status: 'ALERTED' }
+    const snapshot = { ...sampleSnapshot(), activeTrips: [] }
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/patients/p001': [200, ASHA_RECORD],
+      '/api/patients/p001/case': [200, waiting],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+    }))
+    openAt('/patient/p001')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(snapshot)))
+
+    expect(await screen.findByRole('heading', { name: 'We are finding help for you' })).toBeInTheDocument()
+    expect(screen.getByText('While you wait')).toBeInTheDocument()
+  })
 })
 
 describe('the patient file', () => {
