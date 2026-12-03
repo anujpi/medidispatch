@@ -1,6 +1,7 @@
 package com.medidispatch.core.scoring;
 
 import com.medidispatch.core.domain.Consciousness;
+import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.RiskAssessment;
 import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.VitalsReading;
@@ -22,8 +23,9 @@ import java.util.List;
  *   <li>otherwise (low risk): {@link RiskBand#LOW}.</li>
  * </ul>
  * A measurement that was not taken scores 0 and is listed as "not measured", so a low score is never mistaken for a
- * complete one. SpO2 uses scale 1 for every patient; scale 2 (a lower target for known chronic lung disease) needs
- * the medical record and comes with it. <strong>A demonstration of the method, not a clinical device.</strong>
+ * complete one. SpO2 uses scale 1, or scale 2 for a patient whose clinician lowered the oxygen target to 88 to 92%
+ * ({@link Patient#spo2TargetLowered()}): on scale 2 their usual 89% scores 0, and too much oxygen scores too.
+ * <strong>A demonstration of the method, not a clinical device.</strong>
  */
 public class News2Scorer implements RiskScorer {
 
@@ -51,12 +53,12 @@ public class News2Scorer implements RiskScorer {
      * The factors list every measurement that added points, as "Breathing rate 26: 25 or more (+3)", plus
      * "On supplemental oxygen (+2)" and one "... not measured" line per missing measurement.
      *
-     * @throws IllegalArgumentException if {@code reading} is missing
+     * @throws IllegalArgumentException if the reading or the patient is missing
      */
     @Override
-    public RiskAssessment assess(VitalsReading reading) {
-        if (reading == null) {
-            throw new IllegalArgumentException("reading is required");
+    public RiskAssessment assess(VitalsReading reading, Patient patient) {
+        if (reading == null || patient == null) {
+            throw new IllegalArgumentException("reading and patient are required");
         }
         List<String> factors = new ArrayList<>();
         List<Integer> scored = new ArrayList<>();
@@ -69,6 +71,9 @@ public class News2Scorer implements RiskScorer {
 
         if (reading.spo2() == null) {
             factors.add("SpO2 not measured");
+        } else if (patient.spo2TargetLowered()) {
+            scored.add(note(factors, "SpO2 " + reading.spo2() + " (scale 2)",
+                    spo2Scale2(reading.spo2(), reading.breathingOxygen())));
         } else {
             scored.add(note(factors, "SpO2 " + reading.spo2(), spo2Scale1(reading.spo2())));
         }
@@ -146,6 +151,18 @@ public class News2Scorer implements RiskScorer {
         if (percent <= 93) return new Points(2, "92 to 93");
         if (percent <= 95) return new Points(1, "94 to 95");
         return new Points(0, "96 or more");
+    }
+
+    // scale 2, for a prescribed 88-92% target: low is scored as on scale 1 but shifted down, and on oxygen a
+    // saturation above the target scores as well (too much oxygen harms these patients)
+    private static Points spo2Scale2(int percent, boolean onOxygen) {
+        if (percent <= 83) return new Points(3, "83 or less");
+        if (percent <= 85) return new Points(2, "84 to 85");
+        if (percent <= 87) return new Points(1, "86 to 87");
+        if (percent <= 92 || !onOxygen) return new Points(0, "88 to 92, or 93 or more on room air");
+        if (percent <= 94) return new Points(1, "93 to 94 on oxygen");
+        if (percent <= 96) return new Points(2, "95 to 96 on oxygen");
+        return new Points(3, "97 or more on oxygen");
     }
 
     private static Points systolic(int mmHg) {

@@ -74,7 +74,7 @@ public class FullLifecycleTest {
         resources.save(new Resource("als-1", ResourceType.AMBULANCE_ALS, new Location(0.01, 0)));
 
         // patient 1: from reading to an ambulance on its way
-        Case c1 = caseManager.handle(scorer.assess(criticalReading("p1"))).get();
+        Case c1 = caseManager.handle(scorer.assess(criticalReading("p1"), patients.findById("p1").get())).get();
         Assignment a1 = dispatcher.dispatchNext().get();
         caseManager.onAssigned(a1);
         assignmentManager.onEnRoute(tripOf(c1.id()));
@@ -82,7 +82,7 @@ public class FullLifecycleTest {
         assertEquals("als-1", a1.resourceId());
 
         // patient 2 gets critical while the only ambulance is busy: nothing to send, so the case waits
-        Case c2 = caseManager.handle(scorer.assess(criticalReading("p2"))).get();
+        Case c2 = caseManager.handle(scorer.assess(criticalReading("p2"), patients.findById("p2").get())).get();
         assertTrue(dispatcher.dispatchNext().isEmpty());
         assertEquals(1, queue.size());
 
@@ -125,7 +125,7 @@ public class FullLifecycleTest {
         patients.save(new Patient("p1", new Location(0, 0)));
         resources.save(new Resource("als-1", ResourceType.AMBULANCE_ALS, new Location(0.01, 0)));
 
-        Case c = caseManager.handle(scorer.assess(criticalReading("p1"))).get();
+        Case c = caseManager.handle(scorer.assess(criticalReading("p1"), patients.findById("p1").get())).get();
         Assignment a = dispatcher.dispatchNext().get();
 
         assignmentManager.cancel(tripOf(c.id()));                       // e.g. the crew never responded

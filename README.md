@@ -249,6 +249,8 @@ Web requests arrive on many threads at once, so every method holds one shared lo
 | `POST /api/cases/{id}/send` | the dispatcher sends a unit of their choice (`{"unitId": "als-7", "reason": "..."}`), replacing the engine's choice |
 | `POST /api/units/{id}/out-of-service` | the dispatcher takes a unit off duty (`{"reason": "flat tyre"}`); its trip fails and the next unit is sent |
 | `GET /api/patients/{id}/vitals?hours=6` | a patient's readings over the last hours (1 to 72), oldest first: the trend lines |
+| `GET`, `PUT /api/patients/{id}/record` | the medical record: blood group, allergies, conditions, medicines, reports, and whether a clinician lowered the oxygen target |
+| `GET /api/patients/{id}/news2` | NEWS2 for the newest reading: score, band, every factor, and which SpO2 scale was used |
 | `GET /api/cases/{id}`, `/api/patients/{id}/case`, `/api/units/{id}`, `/api/trips/{id}` | look things up |
 
 Errors use the standard problem format (RFC 9457) with codes that tell a client whether retrying can help: 400 for a bad body, 404 for an unknown id, 409 for a step that is not allowed now (arrive before accept, a duplicate id).
@@ -295,7 +297,7 @@ The crews take serious patients to hospital: after their time on scene, an ambul
 
 Next: the control room's map, alerts and actions, then security (login, roles, and each hospital seeing only its own patients and units). Other known gaps are listed in [BACKLOG.md](BACKLOG.md).
 
-**Scoring is NEWS2**, the National Early Warning Score 2 of the Royal College of Physicians (2017), the standard UK hospitals use to spot a patient getting worse. Seven measurements (breathing rate, oxygen saturation, being on oxygen, blood pressure, pulse, consciousness, temperature) each get 0 to 3 points by how far they are from normal. A total of 7 or more sends an advanced ambulance, 5 or 6 any ambulance, a single measurement scoring 3 a nurse, and anything lower is watched. A measurement the device did not send scores 0 and is listed as not measured, so a low score is never mistaken for a complete one. It is a faithful demonstration of the method, not a certified medical device.
+**Scoring is NEWS2**, the National Early Warning Score 2 of the Royal College of Physicians (2017), the standard UK hospitals use to spot a patient getting worse. Seven measurements (breathing rate, oxygen saturation, being on oxygen, blood pressure, pulse, consciousness, temperature) each get 0 to 3 points by how far they are from normal. A total of 7 or more sends an advanced ambulance, 5 or 6 any ambulance, a single measurement scoring 3 a nurse, and anything lower is watched. A measurement the device did not send scores 0 and is listed as not measured, so a low score is never mistaken for a complete one. Each patient also has a **medical record**: blood group, allergies, long-term conditions, medicines and past reports, so the crew and the hospital know, for example, not to give penicillin. For patients whose doctor set a lower oxygen target (some people with chronic lung disease live at 88 to 92%), NEWS2 switches to its second oxygen scale, so their normal reading is not an alarm every 30 seconds. It is a faithful demonstration of the method, not a certified medical device.
 
 ## Roadmap
 
@@ -324,7 +326,8 @@ Next: the control room's map, alerts and actions, then security (login, roles, a
 - [x] The simulator driving the running service over HTTP, as a Bangalore city
 - [ ] Scorer comparison in the simulator (once a second scorer exists)
 - [x] NEWS2 scoring, with oxygen and missing measurements
-- [ ] Trend analysis, personal baseline, context (SpO2 scale 2 with the medical record)
+- [x] Medical record (blood group, allergies, conditions, medicines, reports) and NEWS2 SpO2 scale 2
+- [ ] Trend analysis, personal baseline, context
 
 **Application layer**
 - [x] Spring Boot service: the engine wired as beans, one front door (`DispatchService`), the scheduled dispatch loop

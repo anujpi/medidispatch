@@ -3,6 +3,8 @@ package com.medidispatch.service.api;
 import com.medidispatch.core.domain.VitalsReading;
 import com.medidispatch.service.CaseInfo;
 import com.medidispatch.service.DispatchService;
+import com.medidispatch.service.MedicalRecord;
+import com.medidispatch.service.News2Info;
 import com.medidispatch.service.NotFoundException;
 import com.medidispatch.service.PatientInfo;
 import com.medidispatch.service.ReadingResult;
@@ -10,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -73,6 +76,43 @@ public class PatientController {
     @GetMapping("/patients/{id}/vitals")
     public List<VitalsReading> vitals(@PathVariable String id, @RequestParam(defaultValue = "6") int hours) {
         return service.vitalsOf(id, hours);
+    }
+
+    /**
+     * {@code GET /api/patients/{id}/record}: the medical record (empty lists if none). 404 for an unknown patient.
+     *
+     * @param id the patient
+     * @return the record
+     */
+    // ponytail: health data with no login in front of it yet (the security piece).
+    @GetMapping("/patients/{id}/record")
+    public MedicalRecord record(@PathVariable String id) {
+        return service.recordOf(id);
+    }
+
+    /**
+     * {@code PUT /api/patients/{id}/record}: replaces the whole medical record; safe to repeat. 400 for an invalid
+     * record, 404 for an unknown patient.
+     *
+     * @param id     the patient
+     * @param record the new record
+     * @return the record as stored
+     */
+    @PutMapping("/patients/{id}/record")
+    public MedicalRecord saveRecord(@PathVariable String id, @RequestBody MedicalRecord record) {
+        return service.saveRecord(id, record);
+    }
+
+    /**
+     * {@code GET /api/patients/{id}/news2}: NEWS2 for the newest reading. 404 for an unknown patient or one with
+     * no readings yet.
+     *
+     * @param id the patient
+     * @return the score, band, factors, SpO2 scale and reading time
+     */
+    @GetMapping("/patients/{id}/news2")
+    public News2Info news2(@PathVariable String id) {
+        return service.news2Of(id);
     }
 
     /**

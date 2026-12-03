@@ -15,6 +15,8 @@ import java.util.Optional;
 
 /**
  * {@link PatientRepository} on Postgres: table {@code patients}, home stored as a PostGIS {@code geography} point.
+ * Column ownership: this adapter writes the identity, home, details, contact and {@code spo2_target_lowered}; never
+ * {@code blood_group} or {@code medical_record} (those belong to {@link JdbcMedicalRecords}).
  *
  * <p>PostGIS takes LONGITUDE first ({@code ST_Point(lon, lat, 4326)}); reading back, {@code ST_Y} is the latitude
  * and {@code ST_X} the longitude ({@code ::geometry} is needed because those two only work on geometry).
@@ -45,11 +47,13 @@ public class JdbcPatientRepository implements PatientRepository {
         PersonDetails details = patient.details().orElse(null);
         Contact emergency = patient.emergencyContact().orElse(null);
         jdbc.sql("""
-                INSERT INTO patients (id, home, name, age, sex, emergency_name, emergency_phone)
-                VALUES (:id, ST_Point(:lon, :lat, 4326)::geography, :name, :age, :sex, :emergencyName, :emergencyPhone)
+                INSERT INTO patients (id, home, name, age, sex, emergency_name, emergency_phone, spo2_target_lowered)
+                VALUES (:id, ST_Point(:lon, :lat, 4326)::geography, :name, :age, :sex, :emergencyName, :emergencyPhone,
+                        :lowered)
                 ON CONFLICT (id) DO UPDATE SET
                     home = excluded.home, name = excluded.name, age = excluded.age, sex = excluded.sex,
-                    emergency_name = excluded.emergency_name, emergency_phone = excluded.emergency_phone
+                    emergency_name = excluded.emergency_name, emergency_phone = excluded.emergency_phone,
+                    spo2_target_lowered = excluded.spo2_target_lowered
                 """)
                 .param("id", patient.id())
                 .param("lon", patient.location().longitude())
@@ -60,6 +64,7 @@ public class JdbcPatientRepository implements PatientRepository {
                 .param("sex", details == null ? null : details.sex().name(), Types.VARCHAR)
                 .param("emergencyName", emergency == null ? null : emergency.name(), Types.VARCHAR)
                 .param("emergencyPhone", emergency == null ? null : emergency.phone(), Types.VARCHAR)
+                .param("lowered", patient.spo2TargetLowered())
                 .update();
     }
 
@@ -75,7 +80,7 @@ public class JdbcPatientRepository implements PatientRepository {
         }
         return jdbc.sql("""
                 SELECT id, ST_Y(home::geometry) AS lat, ST_X(home::geometry) AS lon,
-                       name, age, sex, emergency_name, emergency_phone
+                       name, age, sex, emergency_name, emergency_phone, spo2_target_lowered
                 FROM patients WHERE id = :id
                 """)
                 .param("id", id)
@@ -93,7 +98,9 @@ public class JdbcPatientRepository implements PatientRepository {
         if (rs.getString("emergency_name") != null) {
             emergency = new Contact(rs.getString("emergency_name"), rs.getString("emergency_phone"));
         }
-        return new Patient(rs.getString("id"), new Location(rs.getDouble("lat"), rs.getDouble("lon")), details,
-                emergency);
+        Patient patient = new Patient(rs.getString("id"), new Location(rs.getDouble("lat"), rs.getDouble("lon")),
+                details, emergency);
+        patient.setSpo2TargetLowered(rs.getBoolean("spo2_target_lowered"));
+        return patient;
     }
 }

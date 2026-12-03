@@ -43,9 +43,11 @@ Ordered roughly by priority inside each group.
 
 ## Scoring
 
-- [ ] **Beyond NEWS2.** NEWS2 is in (`News2Scorer`). Still to add: trend (getting worse fast), the patient's own
-      baseline, context (conditions), and SpO2 scale 2 for chronic lung disease (needs the medical record). The
-      history query trend needs exists now (`VitalsRepository.historyFor`).
+- [ ] **Beyond NEWS2.** NEWS2 is in (`News2Scorer`, with SpO2 scale 2 from the medical record). Still to add:
+      trend (getting worse fast), the patient's own baseline, and context from conditions. The history query trend
+      needs exists (`VitalsRepository.historyFor`).
+- [ ] **Report files.** Reports in the medical record are text (title, date, finding); attaching the PDF or image
+      needs file storage.
 
 ## Reliability and concurrency (mostly solved by the Spring layer)
 
@@ -73,7 +75,8 @@ Ordered roughly by priority inside each group.
       hospital user may only touch its own facility, and only the operator may add facilities.
       Since B1 this also covers personal data: patient names, ages and emergency contacts
       (`GET /api/patients/{id}`), and drivers' phone numbers (in every unit view and the live feed). All synthetic
-      today, but nothing stops anyone reading them until the security piece.
+      today, but nothing stops anyone reading them until the security piece. Since 2b also the medical record
+      (`GET`/`PUT /api/patients/{id}/record`) and `/news2`: health data, readable and WRITABLE by anyone until then.
 
 ## Simulator and dev map
 

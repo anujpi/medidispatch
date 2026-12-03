@@ -458,7 +458,7 @@ public class CaseManagerTest {
 
         // reading -> scorer
         VitalsReading reading = new VitalsReading("p1", NOW, 130, 85, 85, null, 30, 39.0, Consciousness.CONFUSED);
-        RiskAssessment assessment = scorer.assess(reading);
+        RiskAssessment assessment = scorer.assess(reading, patients.findById("p1").get());
         assertEquals(RiskBand.CRITICAL, assessment.band());
 
         // assessment -> case manager -> queue

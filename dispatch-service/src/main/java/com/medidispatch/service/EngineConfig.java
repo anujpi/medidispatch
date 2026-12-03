@@ -37,6 +37,7 @@ import com.medidispatch.service.persistence.JdbcFacilityRepository;
 import com.medidispatch.service.persistence.JdbcPatientRepository;
 import com.medidispatch.service.persistence.JdbcResourceClaimer;
 import com.medidispatch.service.persistence.JdbcResourceRepository;
+import com.medidispatch.service.persistence.JdbcMedicalRecords;
 import com.medidispatch.service.persistence.JdbcVitalsRepository;
 import com.medidispatch.service.persistence.JpaAssignmentRepository;
 import com.medidispatch.routing.RoadTravelTime;
@@ -47,6 +48,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -152,6 +154,16 @@ public class EngineConfig {
     @Bean
     VitalsRepository vitalsRepository(JdbcClient jdbc) {
         return new JdbcVitalsRepository(jdbc);
+    }
+
+    /**
+     * @param jdbc Boot's JdbcClient over the application's connection pool
+     * @param json Boot's Jackson 3 mapper (the same one the REST API uses)
+     * @return the patients' medical records (blood group and a JSON document of lists)
+     */
+    @Bean
+    JdbcMedicalRecords medicalRecords(JdbcClient jdbc, JsonMapper json) {
+        return new JdbcMedicalRecords(jdbc, json);
     }
 
     /**

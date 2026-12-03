@@ -760,4 +760,79 @@ class ApiTest {
         http.perform(get("/api/patients/oxygen-p1/vitals"))
                 .andExpect(jsonPath("$[0].onOxygen").value(true));
     }
+
+    // ---------- the medical record (2b) ----------
+
+    private static final String COPD_RECORD = """
+            {"bloodGroup": "O+", "spo2TargetLowered": true,
+             "allergies": [{"substance": "Sulfa drugs", "reaction": "Hives"}],
+             "conditions": [{"name": "COPD", "sinceYear": 2015}],
+             "medicines": [{"name": "Tiotropium inhaler", "dose": "18 mcg", "howOften": "Once a day"}],
+             "reports": [{"title": "Spirometry", "date": "2026-10-02", "finding": "Severe obstruction"}]}
+            """;
+
+    @Test
+    void aMedicalRecordIsStoredWholeAndCanBeSentAgain() throws Exception {
+        http.perform(post("/api/patients").contentType(MediaType.APPLICATION_JSON)
+                .content(patient("record-p1", 15.2993, 74.1240))).andExpect(status().isCreated());
+        http.perform(get("/api/patients/record-p1/record"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spo2TargetLowered").value(false))
+                .andExpect(jsonPath("$.allergies").isEmpty());
+
+        for (int i = 0; i < 2; i++) {                                       // PUT is safe to repeat
+            http.perform(put("/api/patients/record-p1/record").contentType(MediaType.APPLICATION_JSON).content(COPD_RECORD))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.bloodGroup").value("O+"));
+        }
+
+        http.perform(get("/api/patients/record-p1/record"))
+                .andExpect(jsonPath("$.spo2TargetLowered").value(true))
+                .andExpect(jsonPath("$.allergies[0].substance").value("Sulfa drugs"))
+                .andExpect(jsonPath("$.conditions[0].sinceYear").value(2015))
+                .andExpect(jsonPath("$.medicines[0].howOften").value("Once a day"))
+                .andExpect(jsonPath("$.reports[0].date").value("2026-10-02"));
+    }
+
+    @Test
+    void aBrokenRecordIs400AndAnUnknownPatient404() throws Exception {
+        http.perform(post("/api/patients").contentType(MediaType.APPLICATION_JSON)
+                .content(patient("record-p2", 15.30, 74.13))).andExpect(status().isCreated());
+        String[] bad = {
+                "{\"bloodGroup\": \"C+\"}",
+                "{\"allergies\": [{\"reaction\": \"Rash\"}]}",
+                "{\"reports\": [{\"title\": \"ECG\"}]}",
+                "{\"conditions\": [{\"name\": \"Asthma\", \"sinceYear\": 1800}]}"
+        };
+        for (String body : bad) {
+            http.perform(put("/api/patients/record-p2/record").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        http.perform(get("/api/patients/nobody/record")).andExpect(status().isNotFound());
+        http.perform(put("/api/patients/nobody/record").contentType(MediaType.APPLICATION_JSON).content(COPD_RECORD))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void news2IsScoredOnScale2OnceTheOxygenTargetIsLowered() throws Exception {
+        http.perform(post("/api/patients").contentType(MediaType.APPLICATION_JSON)
+                .content(patient("copd-p1", 15.31, 74.12))).andExpect(status().isCreated());
+        http.perform(get("/api/patients/copd-p1/news2")).andExpect(status().isNotFound());   // no readings yet
+
+        http.perform(post("/api/readings").contentType(MediaType.APPLICATION_JSON)
+                .content(reading("copd-p1", Instant.now(), 75, 89, "ALERT"))).andExpect(status().isOk());
+        http.perform(get("/api/patients/copd-p1/news2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.score").value(3))
+                .andExpect(jsonPath("$.band").value("MEDIUM"))
+                .andExpect(jsonPath("$.spo2Scale").value(1))
+                .andExpect(jsonPath("$.factors[0]").value("SpO2 89: 91 or less (+3)"));
+
+        http.perform(put("/api/patients/copd-p1/record").contentType(MediaType.APPLICATION_JSON).content(COPD_RECORD))
+                .andExpect(status().isOk());
+        http.perform(get("/api/patients/copd-p1/news2"))
+                .andExpect(jsonPath("$.score").value(0))
+                .andExpect(jsonPath("$.band").value("LOW"))
+                .andExpect(jsonPath("$.spo2Scale").value(2));
+    }
 }

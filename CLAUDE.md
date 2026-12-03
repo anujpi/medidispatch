@@ -704,8 +704,8 @@ hospitals/clinics with drivers, transport, return to base: a simulator-only beha
 driving back) -> M1 a live map page in the browser on OpenStreetMap (served by the service, reads /api/live) ->
 SEC security (L: login, roles operator/hospital/crew/device, hospital scoping) -> the screens.
 S1, S2, M1, routing R1-R5, M1b, A1 and A2a-c (web app, control room map, alerts, case card, operator overrides; see
-"Web app") are done, screens Step 1 (see "Screens plan") and 2a NEWS2 (see "NEWS2"). Next: 2b the medical record
-(then 2c hospitals by age), Step 3 SEC (login, roles; its 5 decisions are still open), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
+"Web app") are done, screens Step 1 (see "Screens plan"), 2a NEWS2 (see "NEWS2") and 2b-1 the medical record (see
+"Medical record"). Next: 2b-2 simulator records (F), 2b-3 the screens (F), 2c hospitals by age, Step 3 SEC (login, roles; its 5 decisions are still open), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
 (map views: Streets/Plain/Dark/Satellite, layer toggles, bigger markers, live speed control in the simulator
 console), then SEC security (L): login, roles (operator, hospital, crew, device), hospital scoping, personal data
 only for roles that need it, non-guessable patient ids; the simulator and map then need to log in. Then the screens.
@@ -1039,4 +1039,32 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   no timeouts with this seed after the change; the assertion message now prints the report).
 - Found, pre-existing (checked on the previous commit in a temporary git worktree): the planned simulation with
   failures switched on serves NO case (served=0 in every band). BACKLOG.
-- Totals: core 677, sim 101, fx 22, routing 78, service 192; web 66.
+- Totals then: core 677, sim 101, fx 22, routing 78, service 192; web 66.
+
+## Medical record (2b-1 DONE, Dec 3)
+- Split decided with the user: 2b-1 engine + service (L), 2b-2 simulator fills records from 5 profiles (F), 2b-3 the
+  screens (F). Decisions: lists as ONE jsonb document (always read/written whole, never queried across patients;
+  four tables are the textbook alternative); RiskScorer.assess(reading, patient); scale 2 is a clinician's switch
+  (spo2TargetLowered), never derived from "has COPD" (NEWS2 guidance: only with a prescribed 88-92% target);
+  endpoints open until SEC (ponytail-marked).
+- Core: Patient.spo2TargetLowered() + setSpo2TargetLowered(boolean) (mutable, like location; the only record field
+  the engine reads). RiskScorer.assess(VitalsReading, Patient). VitalsProcessor keeps the Optional<Patient> it already
+  loads and passes it. News2Scorer.spo2Scale2(percent, onOxygen): <=83 +3, 84-85 +2, 86-87 +1, 88-92 or >=93 on air
+  0, on oxygen 93-94 +1, 95-96 +2, >=97 +3; factor "SpO2 85 (scale 2): 84 to 85 (+2)".
+- Service: V5__medical_record.sql (patients.spo2_target_lowered boolean NOT NULL DEFAULT false, blood_group text CHECK
+  in A+..O-, medical_record jsonb NOT NULL DEFAULT '{}'). MedicalRecord record (bloodGroup, spo2TargetLowered,
+  allergies Allergy(substance, reaction), conditions Condition(name, sinceYear 1900..now), medicines Medicine(name,
+  dose, howOften), reports Report(title, LocalDate date, finding)); validated in compact constructors (MAX_ITEMS 50,
+  MAX_TEXT 200, null list -> List.of(), copies are unmodifiable); MedicalRecord.empty(). JdbcMedicalRecords (not an
+  engine port): find() reads blood_group, spo2_target_lowered, medical_record::text -> private record Lists via the
+  injected Jackson 3 JsonMapper (Boot's bean; tests use JsonMapper.builder().build()); save() UPDATEs only
+  blood_group and medical_record (CAST(:lists AS jsonb)), IllegalStateException for an unknown patient. Column
+  ownership: JdbcPatientRepository writes spo2_target_lowered (upsert + read back with setSpo2TargetLowered).
+  News2Info(score, band, factors, spo2Scale 1|2, readingAt). DispatchService (+records, +scorer in the constructor):
+  recordOf, saveRecord (sets the flag on the engine's Patient + patients.save + records.save in ONE tx), news2Of
+  (latest reading scored now; 404 if none), requirePatient. PatientController: GET/PUT /api/patients/{id}/record,
+  GET /api/patients/{id}/news2.
+- Tests: News2ScorerTest scale-2 parameterized (on air and on oxygen), "89 is +3 on scale 1 and 0 on scale 2",
+  scale-2 factor text; VitalsProcessorTest "lowered target opens no case"; MedicalRecordTest (6); JdbcMedicalRecordsTest
+  (5, incl. column ownership both ways); ApiTest +3 (record PUT twice/GET, 400s/404s, /news2 404 -> scale 1 score 3
+  -> PUT record -> scale 2 score 0). Totals: core 695, sim 101, fx 22, routing 78, service 206; web 66.

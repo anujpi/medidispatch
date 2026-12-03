@@ -18,6 +18,9 @@ import com.medidispatch.core.engine.AssignmentManager;
 import com.medidispatch.core.engine.CaseManager;
 import com.medidispatch.core.engine.DispatchCoordinator;
 import com.medidispatch.core.engine.OperatorOverrides;
+import com.medidispatch.core.domain.RiskAssessment;
+import com.medidispatch.core.scoring.RiskScorer;
+import com.medidispatch.service.persistence.JdbcMedicalRecords;
 import com.medidispatch.core.engine.ProcessingResult;
 import com.medidispatch.core.engine.StraightLineTravelTime;
 import com.medidispatch.core.engine.TimeoutMonitor;
@@ -91,6 +94,8 @@ public class DispatchService {
     private final Clock clock;
     private final TransactionTemplate tx;
     private final OperatorOverrides overrides;
+    private final JdbcMedicalRecords records;
+    private final RiskScorer scorer;
 
     private static final Logger log = LoggerFactory.getLogger(DispatchService.class);
 
@@ -115,6 +120,8 @@ public class DispatchService {
      * @param clock             the engine's clock, used to timestamp snapshots
      * @param tx                runs a piece of work as one database transaction (created by Boot)
      * @param overrides         what a dispatcher can do over the engine's head (cancel, send, out of service)
+     * @param records           the patients' medical records (blood group, allergies, conditions, medicines, reports)
+     * @param scorer            NEWS2, to show a patient's score on request
      */
     public DispatchService(PatientRepository patients, ResourceRepository resources, CaseRepository cases,
                            AssignmentRepository assignments, VitalsProcessor processor, CaseManager caseManager,
@@ -122,7 +129,7 @@ public class DispatchService {
                            DispatchCoordinator coordinator, TimeoutMonitor timeoutMonitor, TripMonitor tripMonitor,
                            FacilityRepository facilities, TransportCoordinator transport, VitalsRepository vitals,
                            TravelTime travel, Clock clock, TransactionTemplate tx,
-                           OperatorOverrides overrides) {
+                           OperatorOverrides overrides, JdbcMedicalRecords records, RiskScorer scorer) {
         this.patients = patients;
         this.resources = resources;
         this.cases = cases;
@@ -141,6 +148,8 @@ public class DispatchService {
         this.clock = clock;
         this.tx = tx;
         this.overrides = overrides;
+        this.records = records;
+        this.scorer = scorer;
     }
 
     /**
@@ -471,6 +480,61 @@ public class DispatchService {
         return tx.execute(status -> cases.findById(caseId).map(c -> caseInfo(c)));
     }
 
+    /**
+     * A patient's medical record.
+     *
+     * @param patientId the patient
+     * @return the record; empty lists if nobody filled it in
+     * @throws NotFoundException if there is no such patient
+     */
+    // ponytail: health data with no login in front of it yet (BACKLOG: access control, the security piece).
+    public synchronized MedicalRecord recordOf(String patientId) {
+        return tx.execute(status -> {
+            requirePatient(patientId);
+            return records.find(patientId).orElseThrow();
+        });
+    }
+
+    /**
+     * Replaces a patient's medical record. The oxygen target goes onto the engine's patient (it changes NEWS2 from
+     * the next reading on); the rest is stored for people to read. One transaction, so both change or neither.
+     *
+     * <p>Safe to repeat: the same record sent twice leaves the same result.
+     *
+     * @param patientId the patient
+     * @param record    the whole new record
+     * @return the record as stored
+     * @throws NotFoundException if there is no such patient
+     */
+    public synchronized MedicalRecord saveRecord(String patientId, MedicalRecord record) {
+        return tx.execute(status -> {
+            Patient patient = requirePatient(patientId);
+            patient.setSpo2TargetLowered(record.spo2TargetLowered());
+            patients.save(patient);
+            records.save(patientId, record);
+            return records.find(patientId).orElseThrow();
+        });
+    }
+
+    /**
+     * NEWS2 for the patient's newest reading, scored now by the engine's scorer (on scale 2 if their oxygen target
+     * is lowered).
+     *
+     * @param patientId the patient
+     * @return the score, its band, the factors, the SpO2 scale used and the reading's time
+     * @throws NotFoundException if there is no such patient or they have no readings yet
+     */
+    public synchronized News2Info news2Of(String patientId) {
+        return tx.execute(status -> {
+            Patient patient = requirePatient(patientId);
+            VitalsReading latest = vitals.latestFor(patientId)
+                    .orElseThrow(() -> new NotFoundException("Patient " + patientId + " has no readings yet"));
+            RiskAssessment a = scorer.assess(latest, patient);
+            return new News2Info(a.score(), a.band(), a.factors(), patient.spo2TargetLowered() ? 2 : 1,
+                    latest.timeStamp());
+        });
+    }
+
     /** The longest stretch of vitals history one request may ask for. */
     public static final int MAX_HISTORY_HOURS = 72;
 
@@ -713,6 +777,11 @@ public class DispatchService {
             throw new NotFoundException("Facility " + facilityId + " not found");
         }
         return facility.get();
+    }
+
+    private Patient requirePatient(String patientId) {
+        return patients.findById(patientId)
+                .orElseThrow(() -> new NotFoundException("Patient " + patientId + " not found"));
     }
 
     private Case requireCase(String caseId) {

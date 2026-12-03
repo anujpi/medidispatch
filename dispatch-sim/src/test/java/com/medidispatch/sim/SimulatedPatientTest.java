@@ -1,6 +1,7 @@
 package com.medidispatch.sim;
 
 import com.medidispatch.core.domain.Location;
+import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.VitalsReading;
 import com.medidispatch.core.scoring.News2Scorer;
@@ -18,11 +19,12 @@ public class SimulatedPatientTest {
     private static final Instant ILL_AT = T0.plusSeconds(600);
     private static final Instant FULLY_ILL = ILL_AT.plus(SimulatedPatient.RAMP);
     private static final Location HOME = new Location(12.97, 77.59);
+    private static final Patient PATIENT = new Patient("p1", HOME);
 
     private final News2Scorer scorer = new News2Scorer(Clock.fixed(T0, ZoneOffset.UTC));
 
     private RiskBand bandOf(VitalsReading reading) {
-        return scorer.assess(reading).band();
+        return scorer.assess(reading, PATIENT).band();
     }
 
     private SimulatedPatient fallsIllTo(double peak) {
@@ -112,6 +114,6 @@ public class SimulatedPatientTest {
         assertEquals(75, peak.heartRate());
         assertEquals(98, peak.spo2());
         assertEquals(120, peak.systolicBp());
-        assertEquals(3, scorer.assess(peak).score());
+        assertEquals(3, scorer.assess(peak, PATIENT).score());
     }
 }

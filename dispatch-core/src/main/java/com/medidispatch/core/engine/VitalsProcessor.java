@@ -1,6 +1,7 @@
 package com.medidispatch.core.engine;
 
 import com.medidispatch.core.domain.Case;
+import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.RiskAssessment;
 import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.VitalsReading;
@@ -103,7 +104,8 @@ public class VitalsProcessor {
             throw new IllegalArgumentException("reading is required");
         }
         // 1. a reading for nobody is ignored
-        if (patients.findById(reading.patientId()).isEmpty()) {
+        Optional<Patient> patient = patients.findById(reading.patientId());
+        if (patient.isEmpty()) {
             return ProcessingResult.rejected(Outcome.UNKNOWN_PATIENT);
         }
 
@@ -131,7 +133,7 @@ public class VitalsProcessor {
 
         // 4. a fresh reading: store it, score it, apply it to the case
         vitals.save(reading);
-        RiskAssessment assessment = scorer.assess(reading);
+        RiskAssessment assessment = scorer.assess(reading, patient.get());
         Optional<RiskBand> bandBefore = bandOfOpenCase(reading.patientId());
         Optional<Case> currentCase = caseManager.handle(assessment);
 

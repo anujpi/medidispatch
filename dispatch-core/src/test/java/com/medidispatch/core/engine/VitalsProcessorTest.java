@@ -85,6 +85,24 @@ public class VitalsProcessorTest {
     // ---------- accepted readings ----------
 
     @Test
+    void aPatientWithALoweredOxygenTargetIsScoredOnScale2() {
+        registerPatient("p1");
+        registerPatient("copd");
+        patients.findById("copd").get().setSpo2TargetLowered(true);
+        // SpO2 89, everything else normal: +3 on scale 1, 0 on scale 2
+        VitalsReading usual = new VitalsReading("p1", START, 75, 89, 120, 80, 14, 36.8, Consciousness.ALERT);
+        VitalsReading same = new VitalsReading("copd", START, 75, 89, 120, 80, 14, 36.8, Consciousness.ALERT);
+
+        ProcessingResult scale1 = processor.process(usual);
+        ProcessingResult scale2 = processor.process(same);
+
+        assertEquals(RiskBand.MEDIUM, scale1.assessment().get().band());
+        assertTrue(scale1.currentCase().isPresent());
+        assertEquals(RiskBand.LOW, scale2.assessment().get().band());
+        assertTrue(scale2.currentCase().isEmpty());
+    }
+
+    @Test
     void aCriticalReadingIsStoredScoredAndOpensAQueuedCase() {
         registerPatient("p1");
         VitalsReading reading = critical("p1", START);

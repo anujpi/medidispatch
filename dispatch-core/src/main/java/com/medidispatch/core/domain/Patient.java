@@ -8,13 +8,16 @@ import java.util.Optional;
  * The engine only needs the identity and location. Who the person is ({@link PersonDetails}) and whom to call
  * ({@link #emergencyContact()}) are for the people running the system: the control room and the hospital. Both are
  * optional here, so the in-memory simulator can stay anonymous; the service's API requires the details.
- * Clinical context (conditions, baseline vitals) will be added later for context-aware scoring.
+ * Of the medical record, the engine keeps only what changes its decisions: whether a clinician lowered the
+ * patient's oxygen target ({@link #spo2TargetLowered()}, which switches NEWS2 to SpO2 scale 2). Allergies,
+ * conditions, medicines and reports are for people and live in the service.
  */
 public class Patient {
     private final String id;
     private Location location;
     private final PersonDetails details;
     private final Contact emergencyContact;
+    private boolean spo2TargetLowered;
 
     /**
      * Creates an anonymous patient (no details, no emergency contact).
@@ -68,4 +71,19 @@ public class Patient {
 
     /** Whom to call about this patient; empty if none is on file. */
     public Optional<Contact> emergencyContact() { return Optional.ofNullable(emergencyContact); }
+
+    /**
+     * Whether a clinician prescribed a lowered oxygen target (88 to 92%), as for some patients with chronic lung
+     * disease. NEWS2 then scores SpO2 on its scale 2, so the patient's normal 89% is not an alarm.
+     *
+     * @return true when the lowered target applies; false (scale 1) by default
+     */
+    public boolean spo2TargetLowered() { return spo2TargetLowered; }
+
+    /**
+     * Records the clinician's decision about the oxygen target.
+     *
+     * @param lowered true for the 88 to 92% target (NEWS2 scale 2), false for the usual one
+     */
+    public void setSpo2TargetLowered(boolean lowered) { this.spo2TargetLowered = lowered; }
 }

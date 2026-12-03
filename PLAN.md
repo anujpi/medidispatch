@@ -224,7 +224,8 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [ ] crew PWA: manifest, service worker, GPS, offline, quick messages (F) — TLS on the LAN lesson (L)
 - [ ] hospital panel: SBAR handover, beds and teams, patient received (F)
 - [x] NEWS2 in the engine (2a)
-- [ ] medical record (allergies, conditions, medicines, reports), SpO2 scale 2 (2b, L)
+- [x] medical record in the engine and the service, SpO2 scale 2, record and NEWS2 endpoints (2b-1, L)
+- [ ] simulator patients get records from five profiles (2b-2, F); the record and NEWS2 on the screens (2b-3, F)
 
 ### Week 3, Dec 3–8: the smart parts and the finish
 - [x] NEWS2 scorer (L), with the oxygen flag on readings

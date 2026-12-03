@@ -1,6 +1,8 @@
 package com.medidispatch.core.scoring;
 
 import com.medidispatch.core.domain.Consciousness;
+import com.medidispatch.core.domain.Location;
+import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.RiskAssessment;
 import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.VitalsReading;
@@ -23,6 +25,7 @@ class News2ScorerTest {
 
     private static final Instant NOW = Instant.parse("2026-12-03T10:00:00Z");
     private final News2Scorer scorer = new News2Scorer(Clock.fixed(NOW, ZoneOffset.UTC));
+    private static final Patient PATIENT = new Patient("p1", new Location(12.97, 77.59));
 
     // a reading where every measurement scores 0: breathing 16, SpO2 98, systolic 120, pulse 70, alert, 37.0 °C
     private static VitalsReading normal() {
@@ -36,12 +39,12 @@ class News2ScorerTest {
     }
 
     private int score(VitalsReading r) {
-        return scorer.assess(r).score();
+        return scorer.assess(r, PATIENT).score();
     }
 
     @Test
     void aNormalReadingScoresZeroAndIsLow() {
-        RiskAssessment a = scorer.assess(normal());
+        RiskAssessment a = scorer.assess(normal(), PATIENT);
 
         assertEquals(0, a.score());
         assertEquals(RiskBand.LOW, a.band());
@@ -88,7 +91,7 @@ class News2ScorerTest {
 
     @Test
     void supplementalOxygenAddsTwoAndNotKnowingMeansRoomAir() {
-        RiskAssessment onOxygen = scorer.assess(with(70, 98, 120, 16, 37.0, Consciousness.ALERT, true));
+        RiskAssessment onOxygen = scorer.assess(with(70, 98, 120, 16, 37.0, Consciousness.ALERT, true), PATIENT);
 
         assertEquals(2, onOxygen.score());
         assertEquals(List.of("On supplemental oxygen (+2)"), onOxygen.factors());
@@ -101,20 +104,20 @@ class News2ScorerTest {
     @Test
     void sevenOrMoreIsCritical() {
         // breathing 25 (+3), SpO2 92 (+2), pulse 111 (+2): 7
-        assertEquals(RiskBand.CRITICAL, scorer.assess(with(111, 92, 120, 25, 37.0, Consciousness.ALERT, null)).band());
+        assertEquals(RiskBand.CRITICAL, scorer.assess(with(111, 92, 120, 25, 37.0, Consciousness.ALERT, null), PATIENT).band());
     }
 
     @Test
     void fiveOrSixIsHigh() {
         // pulse 115 (+2), breathing 22 (+2), SpO2 95 (+1): 5, no single 3
-        RiskAssessment a = scorer.assess(with(115, 95, 120, 22, 37.0, Consciousness.ALERT, null));
+        RiskAssessment a = scorer.assess(with(115, 95, 120, 22, 37.0, Consciousness.ALERT, null), PATIENT);
         assertEquals(5, a.score());
         assertEquals(RiskBand.HIGH, a.band());
     }
 
     @Test
     void aSingleThreeBelowFiveIsMedium() {
-        RiskAssessment a = scorer.assess(with(70, 98, 120, 26, 37.0, Consciousness.ALERT, null));
+        RiskAssessment a = scorer.assess(with(70, 98, 120, 26, 37.0, Consciousness.ALERT, null), PATIENT);
 
         assertEquals(3, a.score());
         assertEquals(RiskBand.MEDIUM, a.band());
@@ -124,13 +127,13 @@ class News2ScorerTest {
     @Test
     void fourWithoutAnyThreeIsStillLow() {
         // pulse 115 (+2), breathing 22 (+2): 4
-        assertEquals(RiskBand.LOW, scorer.assess(with(115, 98, 120, 22, 37.0, Consciousness.ALERT, null)).band());
+        assertEquals(RiskBand.LOW, scorer.assess(with(115, 98, 120, 22, 37.0, Consciousness.ALERT, null), PATIENT).band());
     }
 
     @Test
     void aSingleThreeInsideATotalOfFiveIsHigh() {
         // breathing 26 (+3), pulse 115 (+2): 5
-        assertEquals(RiskBand.HIGH, scorer.assess(with(115, 98, 120, 26, 37.0, Consciousness.ALERT, null)).band());
+        assertEquals(RiskBand.HIGH, scorer.assess(with(115, 98, 120, 26, 37.0, Consciousness.ALERT, null), PATIENT).band());
     }
 
     @Test
@@ -147,7 +150,7 @@ class News2ScorerTest {
 
     @Test
     void aMissingMeasurementScoresZeroAndIsListed() {
-        RiskAssessment a = scorer.assess(with(null, null, null, null, null, Consciousness.ALERT, null));
+        RiskAssessment a = scorer.assess(with(null, null, null, null, null, Consciousness.ALERT, null), PATIENT);
 
         assertEquals(0, a.score());
         assertEquals(RiskBand.LOW, a.band());
@@ -161,7 +164,7 @@ class News2ScorerTest {
     void ashaRaoScoresThirteen() {
         // possible sepsis at home: breathing 26, SpO2 92 on room air, BP 92/58, pulse 124, confused, 38.7 °C
         RiskAssessment a = scorer.assess(new VitalsReading("p001", NOW, 124, 92, 92, 58, 26, 38.7,
-                Consciousness.CONFUSED));
+                Consciousness.CONFUSED), PATIENT);
 
         assertEquals(13, a.score());
         assertEquals(RiskBand.CRITICAL, a.band());
@@ -177,6 +180,47 @@ class News2ScorerTest {
     @Test
     void aMissingClockOrReadingIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> new News2Scorer(null));
-        assertThrows(IllegalArgumentException.class, () -> scorer.assess(null));
+        assertThrows(IllegalArgumentException.class, () -> scorer.assess(null, PATIENT));
+        assertThrows(IllegalArgumentException.class, () -> scorer.assess(normal(), null));
+    }
+
+    // ---- SpO2 scale 2: a clinician lowered the target to 88-92% ----
+
+    private static Patient lowered() {
+        Patient p = new Patient("p2", new Location(12.97, 77.59));
+        p.setSpo2TargetLowered(true);
+        return p;
+    }
+
+    @ParameterizedTest(name = "scale 2: SpO2 {0}, on oxygen {1}, scores {2}")
+    @CsvSource({
+            "83, false, 3", "84, false, 2", "85, false, 2", "86, false, 1", "87, false, 1", "88, false, 0",
+            "92, false, 0", "93, false, 0", "99, false, 0",
+            "92, true, 0", "93, true, 1", "94, true, 1", "95, true, 2", "96, true, 2", "97, true, 3"})
+    void oxygenSaturationOnScale2(int percent, boolean onOxygen, int spo2Points) {
+        VitalsReading r = with(70, percent, 120, 16, 37.0, Consciousness.ALERT, onOxygen);
+
+        int oxygenPoints = onOxygen ? 2 : 0;
+        assertEquals(spo2Points + oxygenPoints, scorer.assess(r, lowered()).score());
+    }
+
+    @Test
+    void theSameSaturationIsAnAlarmOnScale1AndNormalOnScale2() {
+        VitalsReading usual = with(70, 89, 120, 16, 37.0, Consciousness.ALERT, null);
+
+        RiskAssessment scale1 = scorer.assess(usual, PATIENT);
+        RiskAssessment scale2 = scorer.assess(usual, lowered());
+
+        assertEquals(3, scale1.score());
+        assertEquals(RiskBand.MEDIUM, scale1.band());
+        assertEquals(0, scale2.score());
+        assertEquals(RiskBand.LOW, scale2.band());
+    }
+
+    @Test
+    void aScale2FactorSaysSo() {
+        RiskAssessment a = scorer.assess(with(70, 85, 120, 16, 37.0, Consciousness.ALERT, null), lowered());
+
+        assertEquals(List.of("SpO2 85 (scale 2): 84 to 85 (+2)"), a.factors());
     }
 }

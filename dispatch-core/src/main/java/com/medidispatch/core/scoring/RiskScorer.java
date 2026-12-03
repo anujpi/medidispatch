@@ -1,5 +1,6 @@
 package com.medidispatch.core.scoring;
 
+import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.RiskAssessment;
 import com.medidispatch.core.domain.VitalsReading;
 
@@ -13,10 +14,12 @@ import com.medidispatch.core.domain.VitalsReading;
 public interface RiskScorer {
 
     /**
-     * Scores one reading.
+     * Scores one reading for its patient. The patient matters: the same SpO2 can be an alarm for one person and
+     * normal for another (NEWS2 scale 2), and later scorers compare with the patient's own usual readings.
      *
      * @param reading the vitals to score
+     * @param patient the patient the reading belongs to
      * @return the assessment for that reading's patient
      */
-    RiskAssessment assess(VitalsReading reading);
+    RiskAssessment assess(VitalsReading reading, Patient patient);
 }

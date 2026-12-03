@@ -57,16 +57,20 @@ Useful pages with the city running: `/control` (dispatcher), `/control/patients/
     never promises help for a low-risk case.
 - **2a, NEWS2 (Dec 3):** the real early-warning score replaces the placeholder; readings can say the patient is on
   oxygen; the simulator's patients now get worse breathing first, so every band (including MEDIUM) happens.
-- Tests: about 1,070 Java and 66 web, all passing at the time of writing.
+- **2b-1, the medical record (Dec 3):** blood group, allergies, conditions, medicines and reports per patient
+  (`GET`/`PUT /api/patients/{id}/record`); NEWS2 SpO2 scale 2 for patients with a lowered oxygen target; a patient's
+  current NEWS2 at `/api/patients/{id}/news2`.
+- Tests: about 1,100 Java and 66 web, all passing at the time of writing.
 
 ## 4. What comes next, in order
 
-### Step 2: the medical record (L) (2a NEWS2 is done)
+### Step 2: the medical record (2a NEWS2 and 2b-1 are done)
 
-- **2b:** store on each patient: blood group, allergies (what and the reaction), conditions (with the year), medicines
-  (name, dose, when), and reports (title, date, finding; a file upload comes later). Database migration, API, and
-  the simulator filling these in. SpO2 scale 2 switched on for patients with chronic lung disease. The patient
-  file shows the record, the NEWS2 score and the points per vital sign.
+- **2b-2 (F):** the simulator gives each patient a record from five profiles (generally healthy; high blood pressure
+  and diabetes; COPD with a lowered oxygen target and a normal SpO2 around 90; heart failure; asthma), about one in
+  five with an allergy.
+- **2b-3 (F):** the screens: the allergy box at the top of the patient file, the NEWS2 score with its factors, real
+  conditions, medicines and reports; the allergy and score on the crew phone and the hospital card.
 - **2c (F):** hospitals by age: a children's hospital takes children only (the bug found on Nov 25).
 
 ### Step 3: login and roles (SEC, L)
