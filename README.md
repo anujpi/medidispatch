@@ -179,7 +179,7 @@ Early development. The pure-Java core is being built bottom-up, each piece with 
 
 | Area | Components |
 |---|---|
-| Vitals and scoring | `VitalsReading` (validated), `RiskBand`, `RiskAssessment`, `RiskScorer`, a placeholder `SimpleScorer` |
+| Vitals and scoring | `VitalsReading` (validated), `RiskBand`, `RiskAssessment`, `RiskScorer`, `News2Scorer` (NEWS2) |
 | Cases | `Case` and `CaseStatus` state machine (including `TRANSPORTING`, on the way to hospital) |
 | Resources | `Resource` (also remembers when a unit last reported and when it last really moved, ignoring 20 m of GPS jitter, and optionally the hospital or clinic it belongs to), `ResourceStatus` state machine, `ResourceType`, `Location` (haversine distance) |
 | Hospitals and clinics | `Facility` (a hospital or a clinic: location, specialist services such as a stroke unit, and whether its emergency department is accepting patients; a clinic has no emergency department, so it can never claim services or receive patients), `FacilityKind`, `Capability`, `DestinationChooser` (the nearest hospital that can treat the patient and is accepting; then one that can treat even if it is full; then the nearest open emergency department; never a clinic), `TransportCoordinator` (the crew on scene takes the patient to hospital: checks it is the main ambulance, chooses the hospital from where the unit is, and moves the trip and the case together, or changes nothing) |
@@ -295,7 +295,7 @@ The crews take serious patients to hospital: after their time on scene, an ambul
 
 Next: the control room's map, alerts and actions, then security (login, roles, and each hospital seeing only its own patients and units). Other known gaps are listed in [BACKLOG.md](BACKLOG.md).
 
-`SimpleScorer` is a deliberate **placeholder, not clinical**; it exists so the rest of the engine can be built and tested. It will be replaced by a NEWS2-based scorer.
+**Scoring is NEWS2**, the National Early Warning Score 2 of the Royal College of Physicians (2017), the standard UK hospitals use to spot a patient getting worse. Seven measurements (breathing rate, oxygen saturation, being on oxygen, blood pressure, pulse, consciousness, temperature) each get 0 to 3 points by how far they are from normal. A total of 7 or more sends an advanced ambulance, 5 or 6 any ambulance, a single measurement scoring 3 a nurse, and anything lower is watched. A measurement the device did not send scores 0 and is listed as not measured, so a low score is never mistaken for a complete one. It is a faithful demonstration of the method, not a certified medical device.
 
 ## Roadmap
 
@@ -323,7 +323,8 @@ Next: the control room's map, alerts and actions, then security (login, roles, a
 - [x] Live, endless simulator: random illnesses and failures, repaired units back in service, one engine thread plus agent threads
 - [x] The simulator driving the running service over HTTP, as a Bangalore city
 - [ ] Scorer comparison in the simulator (once a second scorer exists)
-- [ ] Real scoring: NEWS2, trend analysis, personal baseline, context, data-quality handling
+- [x] NEWS2 scoring, with oxygen and missing measurements
+- [ ] Trend analysis, personal baseline, context (SpO2 scale 2 with the medical record)
 
 **Application layer**
 - [x] Spring Boot service: the engine wired as beans, one front door (`DispatchService`), the scheduled dispatch loop
@@ -340,7 +341,7 @@ Next: the control room's map, alerts and actions, then security (login, roles, a
 - [x] Web app skeleton (React + TypeScript): the four faces, read-only, live control room
 - [x] Control room: live map, alerts, case card, operator overrides
 - [x] Patient file, hospital arrivals, crew and patient phone screens
-- [ ] Medical record and NEWS2 scoring; handover and beds; installable crew app
+- [ ] Medical record; handover and beds; installable crew app
 - [ ] OTP login, JWT and roles
 - [ ] Docker Compose for the whole stack
 - [ ] Weak-network testing; demo

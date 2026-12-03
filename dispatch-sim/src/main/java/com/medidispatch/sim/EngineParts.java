@@ -22,7 +22,7 @@ import com.medidispatch.core.memory.InMemoryResourceRepository;
 import com.medidispatch.core.memory.InMemoryVitalsRepository;
 import com.medidispatch.core.response.LadderResponseDecider;
 import com.medidispatch.core.response.ResponseDecider;
-import com.medidispatch.core.scoring.SimpleScorer;
+import com.medidispatch.core.scoring.News2Scorer;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -80,7 +80,7 @@ final class EngineParts {
         tripMonitor = new TripMonitor(assignments, resources, recovery, clock, SIGNAL_TIMEOUT, STALL_TIMEOUT);
         ResponseUpgrader upgrader = new ResponseUpgrader(assignments, resources, patients, decider,
                 assignmentManager, caseManager);
-        processor = new VitalsProcessor(patients, cases, new InMemoryVitalsRepository(), new SimpleScorer(clock),
+        processor = new VitalsProcessor(patients, cases, new InMemoryVitalsRepository(), new News2Scorer(clock),
                 caseManager, upgrader, clock, MAX_READING_AGE);
     }
 }

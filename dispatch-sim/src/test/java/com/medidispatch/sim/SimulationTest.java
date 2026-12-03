@@ -41,9 +41,10 @@ public class SimulationTest {
 
     @Test
     void theEngineCopesWithUnitsThatFailAndStillReplacesThem() {
-        SimulationReport report = new Simulation(SimulationConfig.defaults().withFailures(0.2, 0.2, 0.2)).run();
+        // 40% never answer: with 20% this seed's run had no timeouts once NEWS2 changed which patients get units
+        SimulationReport report = new Simulation(SimulationConfig.defaults().withFailures(0.4, 0.2, 0.2)).run();
 
-        assertTrue(report.timeouts() > 0, "some units should never answer");
+        assertTrue(report.timeouts() > 0, "some units should never answer: " + report);
         assertTrue(report.failures() > 0, "some units should break down or lose signal");
         assertTrue(report.reassignedCases() > 0, "lost units should be replaced");
     }

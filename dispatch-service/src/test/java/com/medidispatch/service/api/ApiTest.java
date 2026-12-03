@@ -744,4 +744,20 @@ class ApiTest {
         http.perform(get("/api/patients/trend-p1/vitals?hours=73")).andExpect(status().isBadRequest());
         http.perform(get("/api/patients/nobody/vitals")).andExpect(status().isNotFound());
     }
+
+    @Test
+    void aReadingCanSayThePatientIsOnOxygen() throws Exception {
+        http.perform(post("/api/patients").contentType(MediaType.APPLICATION_JSON)
+                .content(patient("oxygen-p1", 26.9124, 75.7873))).andExpect(status().isCreated());
+        String onOxygen = """
+                {"patientId": "oxygen-p1", "timeStamp": "%s", "heartRate": 80, "spo2": 95, "systolicBp": 120,
+                 "diastolicBp": 80, "respRate": 16, "temperature": 37.0, "consciousness": "ALERT", "onOxygen": true}
+                """.formatted(Instant.now());
+
+        http.perform(post("/api/readings").contentType(MediaType.APPLICATION_JSON).content(onOxygen))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("ACCEPTED"));
+        http.perform(get("/api/patients/oxygen-p1/vitals"))
+                .andExpect(jsonPath("$[0].onOxygen").value(true));
+    }
 }

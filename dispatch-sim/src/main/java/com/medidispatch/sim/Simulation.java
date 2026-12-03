@@ -35,7 +35,6 @@ import com.medidispatch.core.memory.InMemoryResourceRepository;
 import com.medidispatch.core.memory.InMemoryVitalsRepository;
 import com.medidispatch.core.response.LadderResponseDecider;
 import com.medidispatch.core.response.ResponseDecider;
-import com.medidispatch.core.scoring.SimpleScorer;
 
 import java.time.Duration;
 import java.time.Instant;

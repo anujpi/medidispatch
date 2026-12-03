@@ -25,7 +25,7 @@ Vitals-driven emergency dispatch (simulation only, synthetic data). Full plan: P
 
 ## Decisions
 - dispatch-core is pure Java: no Spring, JPA, Redis or Kafka. Hexagonal (ports and adapters).
-- Priority comes from a RiskScorer (interface). SimpleScorer is a labelled placeholder, replace with NEWS2 later.
+- Priority comes from a RiskScorer (interface). News2Scorer (NEWS2, since Dec 3) replaced the placeholder SimpleScorer.
 - Java 21, Maven multi-module. JUnit 5 for tests. Accessors are `x()` style, not `getX()`.
 - Entities (Case, Resource, Patient) are classes with private state and guarded transitions; values are records.
 - Always `save()` an entity after changing it, even though the in-memory adapters don't force it.
@@ -64,7 +64,7 @@ AssignmentManager (incl. timeOut, onFailed, demoteToSupport),
 TimeoutMonitor, UnitTracker, TripMonitor, ResponseRecovery (incl. onPreempted), Preemptor, SupportDispatcher,
 DispatchCoordinator, helpers SearchRings (2, 4, 8, 16 km... capped at the max radius) and UnitAssigner
 (package-private: claim + ASSIGNED + save trip + publish UnitAssigned, shared by Dispatcher and SupportDispatcher).
-Scoring: RiskScorer, SimpleScorer (placeholder).
+Scoring: RiskScorer, News2Scorer.
 Response (package response): ResponseDecider (interface: decide(case, patient) -> ResponsePlan), ResponsePlan (record:
 primaryTypes + supportTypes, needsUnit(), wantsSupport(), allowedTypes() = primary only; 1-arg constructor = no
 support), LadderResponseDecider (placeholder ladder).
@@ -187,8 +187,8 @@ AssignmentManager (unit reports, by assignment id), TimeoutMonitor and TripMonit
 ## Simulator: dispatch-sim module (console DONE, tested)
 Maven module dispatch-sim (package com.medidispatch.sim), depends on dispatch-core. Simulation is the composition root:
 wires the whole engine with in-memory adapters + one MutableClock, builds the city from one Random(seed): 50 patients
-(30% fall ill between minute 5 and 40 min before the end; peak MEDIUM 0.53 / HIGH 0.56 / CRITICAL 1.0, tuned to
-SimpleScorer and locked by tests; 10-minute ramp; treat() on primary arrival), 4 ALS, 6 BLS, 6 nurses, 2 doctors in a
+(30% fall ill between minute 5 and 40 min before the end; peak MEDIUM 0.38 / HIGH 0.57 / CRITICAL 1.0, tuned to
+NEWS2 and locked by tests (breathing worsens first, see "NEWS2"); 10-minute ramp; treat() on primary arrival), 4 ALS, 6 BLS, 6 nurses, 2 doctors in a
 20x20 km box around Bangalore. Each unit has its own Random for per-trip Behaviour (NORMAL, NEVER_ACKNOWLEDGES,
 BREAKS_DOWN halfway (keeps reporting -> stall check), LOSES_SIGNAL halfway (stops reporting -> signal check)).
 step() = 10 s: readings every 60 s via VitalsProcessor; dispatchNext() until empty (+ caseManager.onAssigned);
@@ -279,7 +279,7 @@ spring-boot-starter-webmvc-test (test); maven.compiler.parameters=true; spring-b
 written out (plugins are not managed by the BOM) and the repackage goal.
 - DispatchServiceApplication: @SpringBootApplication + @EnableScheduling.
 - EngineConfig (@Configuration): the composition root. Package-private @Bean methods build every port (in-memory
-  adapters for now), policy (LadderResponseDecider, SimpleScorer) and engine part with `new`; Spring passes beans in
+  adapters for now), policy (LadderResponseDecider, News2Scorer) and engine part with `new`; Spring passes beans in
   as parameters, each built once. Constants ACK_TIMEOUT 60 s, SIGNAL_TIMEOUT 30 s, STALL_TIMEOUT 120 s,
   MAX_READING_AGE 10 min, SEARCH_RADIUS_KM 20. Swap the port beans here for the Postgres adapters.
 - DispatchService (@Service): the single front door; every public method is synchronized on it (one global lock,
@@ -704,8 +704,8 @@ hospitals/clinics with drivers, transport, return to base: a simulator-only beha
 driving back) -> M1 a live map page in the browser on OpenStreetMap (served by the service, reads /api/live) ->
 SEC security (L: login, roles operator/hospital/crew/device, hospital scoping) -> the screens.
 S1, S2, M1, routing R1-R5, M1b, A1 and A2a-c (web app, control room map, alerts, case card, operator overrides; see
-"Web app") are done, and screens Step 1 (see "Screens plan"). Next: Step 2 (medical record + NEWS2 in the engine),
-Step 3 SEC (login, roles; its 5 decisions are still open), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
+"Web app") are done, screens Step 1 (see "Screens plan") and 2a NEWS2 (see "NEWS2"). Next: 2b the medical record
+(then 2c hospitals by age), Step 3 SEC (login, roles; its 5 decisions are still open), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
 (map views: Streets/Plain/Dark/Satellite, layer toggles, bigger markers, live speed control in the simulator
 console), then SEC security (L): login, roles (operator, hospital, crew, device), hospital scoping, personal data
 only for roles that need it, non-guessable patient ids; the simulator and map then need to log in. Then the screens.
@@ -905,7 +905,7 @@ routes and the map draws them.
   control bar is in BACKLOG). Tests: HttpSimulatorMainTest 5 (an HttpSimulation sends nothing until setUp).
 - Test: ApiTest.theLiveMapPageIsServed (200, listens to /api/live, uses OpenStreetMap tiles, fetches /api/route and
   /api/incidents, has the layer switcher and the four styles).
-BACKLOG.md cleanups were deferred by the user. Real scoring (NEWS2 etc.) is week 3: RiskScorer makes it a drop-in.
+BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); trend and baseline scoring come later.
 
 ## Web app (A1 DONE), folder web/ (not a Maven module)
 - Created by the user with IntelliJ's Vite generator (React + TypeScript, ESLint). React 19.3, Vite 8.3, TS 6.0
@@ -926,7 +926,8 @@ BACKLOG.md cleanups were deferred by the user. Real scoring (NEWS2 etc.) is week
   cream (cream, ink, burnt orange; default, light), navy (navy, white, hot pink), charcoal (charcoal, sand,
   electric blue). --link separate from --accent for contrast; tabular-nums only on .time/.metricValue/.clock
   (Inter widens hyphens in "als-1" otherwise). CSS Modules per folder (components/, pages/).
-- Tests (49): client 6, useLiveSnapshot 4, pages 20, vitals 7, map/routes 3, control/alerts 5, control/CaseActions 4
+- Tests (66): client 6, useLiveSnapshot 4, pages, vitals 7, map/routes 3, control/alerts 5, control/CaseActions 4,
+  journey (Annanya's start page and journey strip, see "Collaborator changes")
   (FakeEventSource + fakeFetch in src/test/fakes.ts; Leaflet runs in jsdom, so the map is not mocked).
 
 ## Control room (A2a-c DONE)
@@ -1006,3 +1007,36 @@ BACKLOG.md cleanups were deferred by the user. Real scoring (NEWS2 etc.) is week
 - Browser check Nov 25 on the live city: all screens correct; diversion switch changed the service and was switched
   back; crew buttons NOT pressed live (the simulator drives those crews). Found: the engine sent a 77-year-old to
   Malleshwaram Children's Hospital (no adults/children rule; BACKLOG).
+
+## Collaborator changes (pulled Dec 2)
+- Annanya (second contributor) pushed: a new start page (HomePage + home.module.css, Logo.tsx, Doodles.tsx
+  illustrations, favicon); components/journey.ts + JourneyStrip: the engine's statuses folded into five steps
+  (feeling unwell, help is coming, crew is there, off to hospital, safe and cared for; journeyStep(caseStatus,
+  primaryTripStatus), null for CANCELLED); PatientPage: no promise of help for LOW or MONITORING-only cases ("We are
+  keeping a close eye on you"), names who is coming (helperWords by unit type), "You have been seen" when
+  STABILISED; tokens.css additions; dispatch-sim pom: a duplicated dispatch-core dependency removed;
+  .claude/launch.json (npm --prefix web run dev on 5173, for the preview tool). All builds and tests passed.
+
+## NEWS2 (2a DONE, Dec 3), dispatch-core scoring/News2Scorer
+- Replaces SimpleScorer (deleted with its test). Tables from the RCP NEWS2 chart (2017) as plain ifs, one private
+  method per measurement returning Points(points, why); factors only for points > 0, e.g.
+  "Breathing rate 26: 25 or more (+3)", "Consciousness: new confusion (+3)", "On supplemental oxygen (+2)"; a
+  missing measurement scores 0 with "<X> not measured" (consciousness is always present). bandFor(total, anyThree):
+  >=7 CRITICAL, 5-6 HIGH, a single 3 below that MEDIUM (nurse), else LOW. SpO2 scale 1 for everyone; scale 2
+  (chronic lung disease, target 88-92) waits for the medical record (2b). User decisions: missing = 0 + listed,
+  oxygen added now, scale 2 in 2b, mapping as above.
+- VitalsReading gained a 10th component `Boolean onOxygen` (null = not told = room air) + the old 9-arg constructor
+  (delegates with null; 22 call sites unchanged) + breathingOxygen(). V4__vitals_oxygen.sql adds vitals.on_oxygen
+  (boolean, NULL); JdbcVitalsRepository writes/reads it; the API takes optional "onOxygen"; web type optional.
+- Simulator retune: with every vital moving together NEWS2 jumps LOW -> HIGH at severity 0.41 and never MEDIUM. Now
+  breathing climbs 14 -> 26 by severity BREATHING_FIRST 0.35 (others normal), the rest only slide after
+  REST_FOLLOWS 0.40. Bands along the dial: LOW < 0.31, MEDIUM to 0.54, HIGH 0.55-0.59, CRITICAL >= 0.60. Peaks:
+  MEDIUM 0.38 (fast breathing only), HIGH 0.57, CRITICAL 1.0.
+- Tests: News2ScorerTest (parameterized boundaries for every table, consciousness, oxygen, band rules, missing,
+  Asha Rao = 13 with exact factors); JdbcVitalsRepositoryTest oxygen round trip; ApiTest reading with onOxygen;
+  SimulatedPatientTest on News2Scorer + "medium only breathes fast". VitalsProcessorTest's medium() reading
+  (scored 9 = CRITICAL under NEWS2) is now breathing 26 only. SimulationTest failure run: noAck 0.2 -> 0.4 (0.2 had
+  no timeouts with this seed after the change; the assertion message now prints the report).
+- Found, pre-existing (checked on the previous commit in a temporary git worktree): the planned simulation with
+  failures switched on serves NO case (served=0 in every band). BACKLOG.
+- Totals: core 677, sim 101, fx 22, routing 78, service 192; web 66.

@@ -43,10 +43,9 @@ Ordered roughly by priority inside each group.
 
 ## Scoring
 
-- [ ] **Real scoring.** Replace the placeholder `SimpleScorer` with NEWS2, then add trend (getting worse fast),
-      the patient's own baseline, and context (conditions). `RiskScorer` makes it a drop-in swap.
-- [ ] **Reading history queries.** `VitalsRepository` only has `latestFor`. Trend scoring will need "last N readings"
-      or "readings since T".
+- [ ] **Beyond NEWS2.** NEWS2 is in (`News2Scorer`). Still to add: trend (getting worse fast), the patient's own
+      baseline, context (conditions), and SpO2 scale 2 for chronic lung disease (needs the medical record). The
+      history query trend needs exists now (`VitalsRepository.historyFor`).
 
 ## Reliability and concurrency (mostly solved by the Spring layer)
 
@@ -132,8 +131,15 @@ Ordered roughly by priority inside each group.
       the control room's map has neither yet.
 - [ ] **Alert sound, vitals in the case card, "unit not answering" alerts.**
 
+## Simulator (planned runs)
+
+- [ ] **With failures switched on, no case is ever served.** `Simulation` with `withFailures(...)` reports
+      `served=0` in every band and leaves every case open, although units are sent, fail and are replaced. It was
+      already so before NEWS2 (checked on the previous commit); the no-failures run serves everything.
+      `SimulationTest.theEngineCopesWithUnitsThatFailAndStillReplacesThem` only checks timeouts, failures and
+      replacements, so it never noticed. Find out whether units stop arriving or the report stops counting.
+
 ## Small cleanups
 
 - [ ] Delete `engine/ResponseTypes.java` (unused since the response ladder).
 - [ ] `event/Checks`: messages lack a space (`"caseIdis required"`); use `" is required"`.
-- [ ] `VitalsReading`: remove the leftover `//      }` line.

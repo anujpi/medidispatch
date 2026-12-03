@@ -19,6 +19,8 @@ import java.time.temporal.ChronoUnit;
  * @param respRate      breaths per minute, 0 to 45
  * @param temperature   body temperature in degrees Celsius, 25 to 45
  * @param consciousness level of consciousness on the ACVPU scale
+ * @param onOxygen      whether the patient is breathing supplemental oxygen; {@code null} means not told, read as
+ *                      room air (a wearable at home does not know; a crew in the ambulance does)
  */
 public record VitalsReading(String patientId,
                             Instant timeStamp,
@@ -28,7 +30,8 @@ public record VitalsReading(String patientId,
                             Integer diastolicBp,
                             Integer respRate,
                             Double temperature,
-                            Consciousness consciousness) {
+                            Consciousness consciousness,
+                            Boolean onOxygen) {
    /**
     * Validates the reading.
     *
@@ -48,7 +51,6 @@ public record VitalsReading(String patientId,
        if(systolicBp != null && (systolicBp < 30 || systolicBp > 300)){
         throw  new IllegalArgumentException("SystolicBp must be 30 - 300 , got"+systolicBp);
        }
-//      }
        if (diastolicBp != null && (diastolicBp < 10 || diastolicBp > 200)) {
            throw new IllegalArgumentException("DiastolicBp must be 10 - 200, got " + diastolicBp);
        }
@@ -69,4 +71,30 @@ public record VitalsReading(String patientId,
            throw new IllegalArgumentException("RespRate must be 0 - 45, got" + respRate);
        }
    }
+
+    /**
+     * A reading without the oxygen field (most devices): the same as passing {@code null} for {@code onOxygen}.
+     *
+     * @param patientId     the patient
+     * @param timeStamp     when it was taken
+     * @param heartRate     beats per minute, or null
+     * @param spo2          percent, or null
+     * @param systolicBp    mmHg, or null
+     * @param diastolicBp   mmHg, or null
+     * @param respRate      breaths per minute, or null
+     * @param temperature   degrees Celsius, or null
+     * @param consciousness on the ACVPU scale
+     * @throws IllegalArgumentException as for the full constructor
+     */
+    public VitalsReading(String patientId, Instant timeStamp, Integer heartRate, Integer spo2, Integer systolicBp,
+                         Integer diastolicBp, Integer respRate, Double temperature, Consciousness consciousness) {
+        this(patientId, timeStamp, heartRate, spo2, systolicBp, diastolicBp, respRate, temperature, consciousness, null);
+    }
+
+    /**
+     * @return true only when the patient is known to be on supplemental oxygen ({@code null} counts as room air)
+     */
+    public boolean breathingOxygen() {
+        return Boolean.TRUE.equals(onOxygen);
+    }
 }

@@ -16,7 +16,7 @@ import com.medidispatch.core.domain.VitalsReading;
 import com.medidispatch.core.event.CaseBandChanged;
 import com.medidispatch.core.event.CaseStatusChanged;
 import com.medidispatch.core.memory.*;
-import com.medidispatch.core.scoring.SimpleScorer;
+import com.medidispatch.core.scoring.News2Scorer;
 import com.medidispatch.core.response.LadderResponseDecider;
 import org.junit.jupiter.api.Test;
 
@@ -450,7 +450,7 @@ public class CaseManagerTest {
         InMemoryResourceRepository resources = new InMemoryResourceRepository();
         InMemoryResourceClaimer claimer = new InMemoryResourceClaimer();
         InMemoryAssignmentRepository assignments = new InMemoryAssignmentRepository();
-        SimpleScorer scorer = new SimpleScorer(clock);
+        News2Scorer scorer = new News2Scorer(clock);
         Dispatcher dispatcher = new Dispatcher(queue, patients, resources, claimer, assignments, new LadderResponseDecider(),events, clock, 20.0);
 
         patients.save(new Patient("p1", new Location(0, 0)));

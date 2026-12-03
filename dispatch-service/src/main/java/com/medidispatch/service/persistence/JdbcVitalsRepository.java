@@ -47,9 +47,9 @@ public class JdbcVitalsRepository implements VitalsRepository {
         }
         jdbc.sql("""
                 INSERT INTO vitals (patient_id, at, heart_rate, spo2, systolic_bp, diastolic_bp, resp_rate,
-                                    temperature, consciousness)
+                                    temperature, consciousness, on_oxygen)
                 VALUES (:patientId, :at, :heartRate, :spo2, :systolic, :diastolic, :respRate, :temperature,
-                        :consciousness)
+                        :consciousness, :onOxygen)
                 ON CONFLICT (patient_id, at) DO NOTHING
                 """)
                 .param("patientId", reading.patientId())
@@ -62,6 +62,7 @@ public class JdbcVitalsRepository implements VitalsRepository {
                 .param("respRate", reading.respRate(), Types.INTEGER)
                 .param("temperature", reading.temperature(), Types.DOUBLE)
                 .param("consciousness", reading.consciousness().name())
+                .param("onOxygen", reading.onOxygen(), Types.BOOLEAN)
                 .update();
     }
 
@@ -78,7 +79,8 @@ public class JdbcVitalsRepository implements VitalsRepository {
             throw new IllegalArgumentException("patientId is required");
         }
         return jdbc.sql("""
-                SELECT patient_id, at, heart_rate, spo2, systolic_bp, diastolic_bp, resp_rate, temperature, consciousness
+                SELECT patient_id, at, heart_rate, spo2, systolic_bp, diastolic_bp, resp_rate, temperature, consciousness,
+                       on_oxygen
                 FROM vitals WHERE patient_id = :patientId ORDER BY at DESC LIMIT 1
                 """)
                 .param("patientId", patientId)
@@ -100,7 +102,8 @@ public class JdbcVitalsRepository implements VitalsRepository {
             throw new IllegalArgumentException("patientId and from are required");
         }
         return jdbc.sql("""
-                SELECT patient_id, at, heart_rate, spo2, systolic_bp, diastolic_bp, resp_rate, temperature, consciousness
+                SELECT patient_id, at, heart_rate, spo2, systolic_bp, diastolic_bp, resp_rate, temperature, consciousness,
+                       on_oxygen
                 FROM vitals WHERE patient_id = :patientId AND at >= :from ORDER BY at
                 """)
                 .param("patientId", patientId)
@@ -120,6 +123,7 @@ public class JdbcVitalsRepository implements VitalsRepository {
                 rs.getObject("diastolic_bp", Integer.class),
                 rs.getObject("resp_rate", Integer.class),
                 rs.getObject("temperature", Double.class),
-                Consciousness.valueOf(rs.getString("consciousness")));
+                Consciousness.valueOf(rs.getString("consciousness")),
+                rs.getObject("on_oxygen", Boolean.class));
     }
 }

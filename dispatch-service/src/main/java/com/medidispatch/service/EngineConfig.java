@@ -30,7 +30,7 @@ import com.medidispatch.core.port.VitalsRepository;
 import com.medidispatch.core.response.LadderResponseDecider;
 import com.medidispatch.core.response.ResponseDecider;
 import com.medidispatch.core.scoring.RiskScorer;
-import com.medidispatch.core.scoring.SimpleScorer;
+import com.medidispatch.core.scoring.News2Scorer;
 import com.medidispatch.service.persistence.JdbcCaseQueue;
 import com.medidispatch.service.persistence.JdbcCaseRepository;
 import com.medidispatch.service.persistence.JdbcFacilityRepository;
@@ -197,11 +197,11 @@ public class EngineConfig {
 
     /**
      * @param clock the shared clock
-     * @return how a vitals reading becomes a risk band (a placeholder until NEWS2)
+     * @return how a vitals reading becomes a risk band: NEWS2
      */
     @Bean
     RiskScorer riskScorer(Clock clock) {
-        return new SimpleScorer(clock);
+        return new News2Scorer(clock);
     }
 
     // ---- Engine parts. The parameter lists are what Spring fills in from the beans above.

@@ -7,8 +7,8 @@ import com.medidispatch.core.domain.VitalsReading;
  * Strategy: turns a vitals reading into a risk assessment (score, band and reasons).
  * <p>
  * The rest of the engine only knows this interface, so scorers can be swapped without changing it:
- * {@link SimpleScorer} today, a NEWS2-based scorer (plus trend and patient baseline) later, and several
- * side by side in the simulator for comparison.
+ * {@link News2Scorer} today; trend and patient-baseline scoring can be added later, or several scorers run side
+ * by side in the simulator for comparison.
  */
 public interface RiskScorer {
 

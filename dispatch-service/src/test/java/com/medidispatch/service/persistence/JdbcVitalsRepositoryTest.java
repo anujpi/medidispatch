@@ -140,4 +140,16 @@ class JdbcVitalsRepositoryTest {
         assertThrows(IllegalArgumentException.class, () -> repo.historyFor(null, T0));
         assertThrows(IllegalArgumentException.class, () -> repo.historyFor("p1", null));
     }
+
+    @Test
+    void whetherThePatientWasOnOxygenSurvivesTheRoundTrip() {
+        VitalsReading onOxygen = new VitalsReading("p1", T0, 75, 95, 120, 80, 14, 36.8, Consciousness.ALERT, true);
+        VitalsReading notTold = reading("p2", T0);
+        repo.save(onOxygen);
+        repo.save(notTold);
+
+        assertEquals(Boolean.TRUE, repo.latestFor("p1").orElseThrow().onOxygen());
+        assertNull(repo.latestFor("p2").orElseThrow().onOxygen());
+        assertEquals(List.of(onOxygen), repo.historyFor("p1", T0));
+    }
 }

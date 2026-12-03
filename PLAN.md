@@ -141,7 +141,7 @@ only after "Add to Home Screen"; Web Bluetooth only on Android Chrome.
 ## 8. The smart parts
 
 **Early warning (predict before critical):**
-1. **NEWS2** replaces `SimpleScorer` (published UK score, cite the source).
+1. **NEWS2** replaces `SimpleScorer` (published UK score, cite the source). Done Dec 3: `News2Scorer`.
 2. **Trend:** slope over the last 30–60 min; a fast fall raises priority before the band changes.
 3. **Personal baseline:** compare each person with their own normal (later).
 4. **ML** on the stored history (after submission).
@@ -223,10 +223,11 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
       crew phone with working steps, patient phone; design canvas for the rest
 - [ ] crew PWA: manifest, service worker, GPS, offline, quick messages (F) — TLS on the LAN lesson (L)
 - [ ] hospital panel: SBAR handover, beds and teams, patient received (F)
-- [ ] medical record (allergies, conditions, medicines, reports) and NEWS2 in the engine (L)
+- [x] NEWS2 in the engine (2a)
+- [ ] medical record (allergies, conditions, medicines, reports), SpO2 scale 2 (2b, L)
 
 ### Week 3, Dec 3–8: the smart parts and the finish
-- [ ] NEWS2 scorer (L)
+- [x] NEWS2 scorer (L), with the oxygen flag on readings
 - [ ] trend analysis + early-warning ladder (L)
 - [ ] "no contact" state instead of an instant fail (L)
 - [ ] patient PWA: SOS, status, ETA (F)

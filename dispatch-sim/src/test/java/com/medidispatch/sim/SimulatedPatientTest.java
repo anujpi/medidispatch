@@ -3,7 +3,7 @@ package com.medidispatch.sim;
 import com.medidispatch.core.domain.Location;
 import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.VitalsReading;
-import com.medidispatch.core.scoring.SimpleScorer;
+import com.medidispatch.core.scoring.News2Scorer;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -19,7 +19,7 @@ public class SimulatedPatientTest {
     private static final Instant FULLY_ILL = ILL_AT.plus(SimulatedPatient.RAMP);
     private static final Location HOME = new Location(12.97, 77.59);
 
-    private final SimpleScorer scorer = new SimpleScorer(Clock.fixed(T0, ZoneOffset.UTC));
+    private final News2Scorer scorer = new News2Scorer(Clock.fixed(T0, ZoneOffset.UTC));
 
     private RiskBand bandOf(VitalsReading reading) {
         return scorer.assess(reading).band();
@@ -46,7 +46,7 @@ public class SimulatedPatientTest {
         assertEquals(RiskBand.LOW, bandOf(patient.readingAt(ILL_AT.minusSeconds(1))));
     }
 
-    // these three lock the peak values to the placeholder scorer: if either changes, this fails
+    // these three lock the peak values to NEWS2: if either changes, this fails
     @Test
     void theMediumPeakScoresMedium() {
         assertEquals(RiskBand.MEDIUM, bandOf(fallsIllTo(SimulatedPatient.MEDIUM_PEAK).readingAt(FULLY_ILL)));
@@ -102,5 +102,16 @@ public class SimulatedPatientTest {
 
         assertEquals("p1", reading.patientId());
         assertEquals(FULLY_ILL, reading.timeStamp());
+    }
+
+    @Test
+    void aMediumPatientOnlyBreathesFastEverythingElseStaysNormal() {
+        VitalsReading peak = fallsIllTo(SimulatedPatient.MEDIUM_PEAK).readingAt(FULLY_ILL);
+
+        assertTrue(peak.respRate() >= 25, "breathing scores +3, got " + peak.respRate());
+        assertEquals(75, peak.heartRate());
+        assertEquals(98, peak.spo2());
+        assertEquals(120, peak.systolicBp());
+        assertEquals(3, scorer.assess(peak).score());
     }
 }

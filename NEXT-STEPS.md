@@ -43,7 +43,7 @@ Useful pages with the city running: `/control` (dispatcher), `/control/patients/
 
 ## 3. Done so far
 
-- **Engine (core):** vitals, scoring (a placeholder scorer for now), cases, units, trips, dispatch with atomic claims,
+- **Engine (core):** vitals, NEWS2 scoring (with oxygen), cases, units, trips, dispatch with atomic claims,
   preemption, first responders, timeouts, transport to hospital, hospital choice.
 - **Service:** REST API, live feed (server-sent events), Postgres + PostGIS + TimescaleDB.
 - **Simulator:** a Bangalore city driving the service over HTTP.
@@ -53,18 +53,21 @@ Useful pages with the city running: `/control` (dispatcher), `/control/patients/
   - A2: control room with map, alerts, case card and operator overrides (cancel, send a unit, out of service).
   - Screens Step 1: patient file with 6-hour vitals trends, hospital arrivals with a diversion switch, crew phone
     with working steps, patient phone. New endpoint `GET /api/patients/{id}/vitals?hours=6`.
-- Tests: about 1,050 Java and 49 web, all passing at the time of writing.
+  - From Annanya (second contributor): a new start page, the five-step "journey strip", and a patient-page fix that
+    never promises help for a low-risk case.
+- **2a, NEWS2 (Dec 3):** the real early-warning score replaces the placeholder; readings can say the patient is on
+  oxygen; the simulator's patients now get worse breathing first, so every band (including MEDIUM) happens.
+- Tests: about 1,070 Java and 66 web, all passing at the time of writing.
 
 ## 4. What comes next, in order
 
-### Step 2: the medical record and NEWS2 (L)
+### Step 2: the medical record (L) (2a NEWS2 is done)
 
-- Store on each patient: blood group, allergies (what and the reaction), conditions (with the year), medicines (name,
-  dose, when), and reports (title, date, finding; a file upload comes later).
-- Database migration, API, and the simulator filling these in for its patients.
-- **NEWS2 in the engine:** replace the placeholder scorer with the real NEWS2 (PLAN.md, week 3, learn-deep). The
-  patient file then shows the score, the points per vital sign and the patient's usual readings.
-- The patient file's "Medical record: not recorded yet" panel becomes the real record.
+- **2b:** store on each patient: blood group, allergies (what and the reaction), conditions (with the year), medicines
+  (name, dose, when), and reports (title, date, finding; a file upload comes later). Database migration, API, and
+  the simulator filling these in. SpO2 scale 2 switched on for patients with chronic lung disease. The patient
+  file shows the record, the NEWS2 score and the points per vital sign.
+- **2c (F):** hospitals by age: a children's hospital takes children only (the bug found on Nov 25).
 
 ### Step 3: login and roles (SEC, L)
 

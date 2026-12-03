@@ -92,6 +92,8 @@ export interface VitalsReading {
   respRate: number | null
   temperature: number | null
   consciousness: Consciousness | null
+  /** on supplemental oxygen; missing or null means room air (NEWS2 adds 2 points when true) */
+  onOxygen?: boolean | null
 }
 
 /** One line of a hospital's pre-alert (GET /api/facilities/{id}/inbound). */

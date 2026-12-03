@@ -20,7 +20,7 @@ import com.medidispatch.core.memory.InMemoryResourceClaimer;
 import com.medidispatch.core.memory.InMemoryResourceRepository;
 import com.medidispatch.core.memory.InMemoryVitalsRepository;
 import com.medidispatch.core.response.LadderResponseDecider;
-import com.medidispatch.core.scoring.SimpleScorer;
+import com.medidispatch.core.scoring.News2Scorer;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -43,7 +43,7 @@ public class VitalsProcessorTest {
     private final InMemoryResourceClaimer claimer = new InMemoryResourceClaimer();
     private final InMemoryAssignmentRepository assignments = new InMemoryAssignmentRepository();
     private final LadderResponseDecider decider = new LadderResponseDecider();
-    private final SimpleScorer scorer = new SimpleScorer(clock);
+    private final News2Scorer scorer = new News2Scorer(clock);
     private final CaseManager caseManager = new CaseManager(cases, queue, events, clock);
     private final AssignmentManager assignmentManager =
             new AssignmentManager(assignments, resources, claimer, events, clock);
@@ -60,9 +60,9 @@ public class VitalsProcessorTest {
         patients.save(new Patient(id, new Location(0, 0)));
     }
 
-    // SpO2 low and a slight fever: SimpleScorer gives 3, MEDIUM
+    // fast breathing (26), everything else normal: NEWS2 gives a single 3, MEDIUM
     private VitalsReading medium(String patientId, Instant at) {
-        return new VitalsReading(patientId, at, 107, 91, 100, 64, 22, 38.1, Consciousness.ALERT);
+        return new VitalsReading(patientId, at, 75, 98, 120, 80, 26, 36.8, Consciousness.ALERT);
     }
 
     // sends whatever the dispatcher picks for the waiting case, the way the dispatch loop does
@@ -72,12 +72,12 @@ public class VitalsProcessorTest {
         return a;
     }
 
-    // every measurement in the normal range: SimpleScorer gives 0, LOW
+    // every measurement in the normal range: NEWS2 gives 0, LOW
     private VitalsReading healthy(String patientId, Instant at) {
         return new VitalsReading(patientId, at, 75, 98, 120, 80, 14, 36.8, Consciousness.ALERT);
     }
 
-    // every measurement abnormal and the patient confused: SimpleScorer gives 12, CRITICAL
+    // every measurement abnormal and the patient confused: NEWS2 gives 15, CRITICAL
     private VitalsReading critical(String patientId, Instant at) {
         return new VitalsReading(patientId, at, 130, 85, 85, 50, 30, 39.0, Consciousness.CONFUSED);
     }
