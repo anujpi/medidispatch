@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "project": {
+    "name": "MediDispatch web",
+    "productType": "Emergency medical dispatch: dispatcher control room, hospital arrivals board, crew phone screen and patient phone screen, live over server-sent events",
+    "stack": [
+      "react",
+      "vite",
+      "typescript",
+      "css-modules",
+      "lucide-react",
+      "leaflet",
+      "react-router"
+    ]
+  },
+  "sources": {
+    "tokens": [
+      "src/styles/tokens.css",
+      "src/styles/base.css"
+    ],
+    "components": [
+      "src/components",
+      "src/control",
+      "src/pages/pages.module.css",
+      "src/pages/screens.module.css"
+    ],
+    "assets": [
+      "public/favicon.svg",
+      "src/components/Logo.tsx",
+      "src/components/Doodles.tsx"
+    ],
+    "instructions": [
+      "../CLAUDE.md",
+      "../NEXT-STEPS.md",
+      "../design/canvas"
+    ]
+  },
+  "design": {
+    "colorMode": "three themes on <html data-theme>: cream (light, default), navy (dark), charcoal (dark)",
+    "colors": {
+      "tokens": "--bg, --surface, --surface-2, --hover, --line, --line-strong, --text, --text-2, --muted, --accent, --accent-hover, --on-accent, --link, --focus",
+      "urgency": "--critical, --high, --medium, --low (each with a --*-soft tint)",
+      "status": "--ok (free, accepting), --busy (unit on a trip)",
+      "cream": "bg #f6f3ec, text #1c1b19, accent burnt orange #b84d18",
+      "navy": "bg #0b1222, text #eef1f8, accent hot pink #ff4fa3",
+      "charcoal": "bg #18191b, text #ece2cf, accent electric blue #3b82ff"
+    },
+    "typography": {
+      "family": "Inter Variable (self-hosted @fontsource-variable/inter), --font",
+      "scale": "--fs-xs 12, --fs-sm 13, --fs-md 14, --fs-lg 16, --fs-xl 20, --fs-2xl 28",
+      "numbers": "tabular-nums only on times, metrics and vital-sign values (Inter widens hyphens in ids otherwise)"
+    },
+    "spacing": {
+      "scale": "--s1 4, --s2 8, --s3 12, --s4 16, --s5 20, --s6 24, --s7 32, --s8 48"
+    },
+    "radius": {
+      "dense": "--radius 8, --radius-sm 6 (control room, tables, panels)",
+      "warm": "--radius-lg 14, --radius-xl 20 (start page, phones, journey strip)"
+    },
+    "shadows": {
+      "panel": "--shadow",
+      "lifted": "--shadow-lift (warm layer only)"
+    },
+    "motion": {
+      "rule": "almost none: one pulse on a case still waiting for a unit; prefers-reduced-motion switches all motion off"
+    },
+    "density": "dense on the dispatcher and hospital screens (tables, hairline grids, 32px controls); comfortable on phones (44px tap targets)"
+  },
+  "components": {
+    "installed": [
+      "AppShell (header: logo, breadcrumb, IST clock, theme picker; wide and narrow columns)",
+      "TriageTag (tinted urgency badge with a dot)",
+      "VitalsGrid (six vital signs as large tabular numbers, out-of-range in --high with words, optional trend lines)",
+      "ErrorPanel, ConnectionBadge, ThemePicker, Clock, Logo, Doodles, JourneyStrip",
+      "control/AlertsPanel, control/CaseDetail, control/CaseActions",
+      "map/LiveMap (Leaflet)"
+    ],
+    "preferredPrimitives": [
+      "panel (.panel, .panelHead, .count, .panelMeta in pages.module.css)",
+      "table (.table, .tight, .compact)",
+      "empty state (.empty, .emptyIcon)",
+      "details list (.details dl)",
+      "buttons (.button, .buttonQuiet; phones: .bigButton)",
+      "lucide-react icons"
+    ],
+    "patterns": [
+      "colour only for urgency and alarms (ISA-101 high-performance HMI): neutral surfaces otherwise",
+      "an abnormal value is always written in words as well as coloured",
+      "hierarchy by weight and tone before size; labels small and muted, data solid",
+      "every screen has loading, empty and error states (ErrorPanel says what to check)"
+    ]
+  },
+  "constraints": {
+    "must": [
+      "use the var(--token) colours, sizes and spacing from src/styles/tokens.css so all three themes keep working",
+      "keep CSS Modules (no Tailwind in the app yet): a 21st component is rewritten into a .module.css using the tokens",
+      "keep keyboard focus visible, real buttons and links, 44px tap targets on the phone screens",
+      "say 'simulated' / 'not for clinical use' where clinical data is shown in a demo",
+      "explicit arrow-function lambdas and plain loops in TypeScript; tests with Vitest + Testing Library"
+    ],
+    "avoid": [
+      "anything that looks like an Indian government website, the State Emblem, or a claim to be an official service",
+      "decorative gradients, glass effects, large hero headlines and gratuitous animation on working screens",
+      "medical maths in the browser: scores come from the service (GET /api/patients/{id}/news2)",
+      "new colours outside the tokens; red for anything but critical"
+    ]
+  },
+  "decisions": [
+    {
+      "date": "2026-12-03",
+      "decision": "21st.dev is the go-to source for frontend components and inspiration (user's call); components are adapted to the project's CSS Modules and tokens, and small changes to fit them are acceptable."
+    }
+  ],
+  "evidence": [
+    {
+      "fact": "project.stack:react",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:vite",
+      "source": "package.json"
+    },
+    {
+      "fact": "tokens and three themes",
+      "source": "src/styles/tokens.css"
+    },
+    {
+      "fact": "ISA-101 / Linear design direction and the user's design rounds",
+      "source": "../CLAUDE.md, section Web app"
+    }
+  ],
+  "generatedAt": "2026-12-03T13:24:44.420Z"
+}

@@ -134,6 +134,21 @@ Ordered roughly by priority inside each group.
       the control room's map has neither yet.
 - [ ] **Alert sound, vitals in the case card, "unit not answering" alerts.**
 
+## Login (after SEC1a)
+
+- [ ] **Real SMS.** Login codes go to the service log (`LogOtpSender`); production needs an SMS `OtpSender`, and no
+      codes in the log.
+- [ ] **Staff accounts.** One login per hospital (its phone) and per unit (the driver's phone); several people per
+      hospital, and crews beyond the driver, need a users table.
+- [ ] **Refresh and revocation.** A token works until it expires (12 h). Log out everywhere / a stolen phone needs a
+      revocation list or short tokens with refresh.
+- [ ] **Codes kept in memory.** A restart forgets pending codes and several service copies would not share them.
+- [ ] **Rate limits on `/api/auth/*`.** Per phone there is a 30 s resend gap and 5 tries; nothing limits one caller
+      trying many phones.
+- [ ] **HTTPS.** Tokens travel in clear text over plain HTTP; with the crew app on the LAN (TLS lesson).
+- [ ] **Road incidents in the control room.** `map.html` (retired with login) drew them; the control room's map
+      does not yet.
+
 ## Simulator (planned runs)
 
 - [ ] **With failures switched on, no case is ever served.** `Simulation` with `withFailures(...)` reports

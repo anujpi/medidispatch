@@ -39,6 +39,7 @@ final class ServiceClient {
     private final URI base;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final JsonMapper json = JsonMapper.builder().build();
+    private volatile String token;                        // the login token, sent on every request once set
 
     /**
      * @param base where the service runs, for example {@code http://localhost:8080}
@@ -85,8 +86,11 @@ final class ServiceClient {
      * @throws UncheckedIOException if the service cannot be reached or answers with an error
      */
     Stream<String> stream(String path) {
-        HttpRequest request = HttpRequest.newBuilder(base.resolve(path)).header("Accept", "text/event-stream").GET()
-                .build();
+        HttpRequest.Builder builder = HttpRequest.newBuilder(base.resolve(path)).header("Accept", "text/event-stream");
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        HttpRequest request = builder.GET().build();
         try {
             HttpResponse<Stream<String>> response = http.send(request, HttpResponse.BodyHandlers.ofLines());
             if (response.statusCode() != 200) {
@@ -111,6 +115,15 @@ final class ServiceClient {
     }
 
     /** Stops the underlying client; open streams are closed. */
+    /**
+     * Logs in: from now on every request carries {@code Authorization: Bearer <token>}.
+     *
+     * @param token the token from {@code POST /api/auth/token}
+     */
+    void useToken(String token) {
+        this.token = token;
+    }
+
     void close() {
         http.shutdownNow();
     }
@@ -126,7 +139,12 @@ final class ServiceClient {
     }
 
     private HttpRequest.Builder request(String path) {
-        return HttpRequest.newBuilder(base.resolve(path)).timeout(TIMEOUT).header("Content-Type", "application/json");
+        HttpRequest.Builder builder = HttpRequest.newBuilder(base.resolve(path)).timeout(TIMEOUT)
+                .header("Content-Type", "application/json");
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return builder;
     }
 
     private HttpRequest.BodyPublisher bodyOf(Object body) {

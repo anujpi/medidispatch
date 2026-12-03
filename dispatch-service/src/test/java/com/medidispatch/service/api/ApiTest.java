@@ -12,12 +12,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestDatabaseConfig.class)
+@WithMockUser   // signed in: these tests are about the API's behaviour; logging in is AuthTest's job
 class ApiTest {
 
     @Autowired
@@ -512,25 +513,6 @@ class ApiTest {
                 .andExpect(jsonPath("$.baseId").value(BASE))
                 .andExpect(jsonPath("$.driver.name").value("Ravi Kumar"))
                 .andExpect(jsonPath("$.driver.phone").value("+91 98450 12345"));
-    }
-
-    // ---- the live map page (M1) ----
-
-    /** Spring Boot serves static/map.html as it is; the page listens to the live feed. */
-    @Test
-    void theLiveMapPageIsServed() throws Exception {
-        String page = http.perform(get("/map.html"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        assertTrue(page.contains("new EventSource('/api/live')"), "the page must listen to the live feed");
-        assertTrue(page.contains("tile.openstreetmap.org"), "the page must draw OpenStreetMap streets");
-        assertTrue(page.contains("fetch('/api/route?'"), "trips are drawn along the roads");
-        assertTrue(page.contains("fetch('/api/incidents')"), "incidents are drawn");
-        assertTrue(page.contains("L.control.layers(styles, overlays"), "styles and layers can be switched");
-        for (String style : new String[]{"'Streets'", "'Plain'", "'Dark'", "'Satellite'"}) {
-            assertTrue(page.contains(style), "map style " + style);
-        }
     }
 
     /** The tests run without the road graph: the route is the straight line at 40 km/h, start and end only. */

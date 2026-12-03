@@ -116,4 +116,17 @@ public class SimulatedPatientTest {
         assertEquals(120, peak.systolicBp());
         assertEquals(3, scorer.assess(peak, PATIENT).score());
     }
+
+    @Test
+    void aCopdPatientsUsual90IsNoAlarmOnScale2AndTheyStillGetCritical() {
+        Patient copd = new Patient("p1", HOME);
+        copd.setSpo2TargetLowered(true);
+        SimulatedPatient patient = new SimulatedPatient("p1", HOME, ILL_AT, SimulatedPatient.CRITICAL_PEAK, 90);
+
+        VitalsReading usual = patient.readingAt(T0);
+        assertEquals(90, usual.spo2());
+        assertEquals(RiskBand.LOW, scorer.assess(usual, copd).band());
+        assertEquals(RiskBand.MEDIUM, scorer.assess(usual, PATIENT).band());          // on scale 1 it would alarm
+        assertEquals(RiskBand.CRITICAL, scorer.assess(patient.readingAt(FULLY_ILL), copd).band());
+    }
 }

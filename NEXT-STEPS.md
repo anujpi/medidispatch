@@ -21,6 +21,13 @@ into the first message on the new machine, or keep it in CLAUDE.md.
 - Work in small pieces: one class or layer at a time. I create Maven modules myself.
 - Don't pace the work by PLAN.md's week dates.
 - Ask before downloading anything, before starting Docker or other apps, and never stop the Windows Postgres service.
+- **Front end: 21st.dev first.** Whenever we work on the web app's screens, use the 21st plugin and 21st.dev as the
+  go-to source: search the site for components and look at how they are built (`21st search "<need>" --context auto`,
+  the `21st-ui-build`, `21st-ui-explore` and `21st-ui-review` skills), then fit what we take into the app (small
+  changes to the app to make them fit are fine). The project's design context for 21st is in `web/.21st/design.json`
+  (tokens, components, rules, decisions). Setup: the 21st plugin, `npm install -g @21st-dev/cli`, `21st login`.
+  The free plan allows 2 component-code pulls a day and no 21st AI generation; searching is unlimited.
+  Backend-only pieces do not touch the front end.
 
 ## 2. Setting up the new laptop
 
@@ -39,7 +46,11 @@ into the first message on the new machine, or keep it in CLAUDE.md.
 7. Web app: `cd web`, `npm install`, `npm run dev`, then open http://localhost:5173. `npm test` runs the web tests.
 
 Useful pages with the city running: `/control` (dispatcher), `/control/patients/p001` (a patient file),
-`/hospital/blr-h-jayanagar`, `/crew/als-1`, `/patient/p001`. The old debug map is at http://localhost:8080/map.html.
+`/hospital/blr-h-jayanagar`, `/crew/als-1`, `/patient/p001`. (The old debug map, map.html, was retired with login.)
+
+**Login (since SEC1a):** set the same environment variables on BOTH the service and `HttpSimulatorMain` (IntelliJ:
+Run, Edit Configurations, Environment variables): `MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345`. Any 6 digits work as long
+as both match. Until SEC1b the web app answers 401 everywhere.
 
 ## 3. Done so far
 
@@ -60,7 +71,11 @@ Useful pages with the city running: `/control` (dispatcher), `/control/patients/
 - **2b-1, the medical record (Dec 3):** blood group, allergies, conditions, medicines and reports per patient
   (`GET`/`PUT /api/patients/{id}/record`); NEWS2 SpO2 scale 2 for patients with a lowered oxygen target; a patient's
   current NEWS2 at `/api/patients/{id}/news2`.
-- Tests: about 1,100 Java and 66 web, all passing at the time of writing.
+- **2b-2 (Dec 3):** every simulated patient gets a record from five profiles; COPD patients live at SpO2 90 on
+  scale 2.
+- **SEC1a (Dec 3):** login with a phone code and a 12-hour signed token on the service and the simulator; every
+  /api call needs it; map.html retired.
+- Tests: about 1,130 Java and 66 web, all passing at the time of writing.
 
 ## 4. What comes next, in order
 
@@ -71,25 +86,23 @@ Useful pages with the city running: `/control` (dispatcher), `/control/patients/
   five with an allergy.
 - **2b-3 (F):** the screens: the allergy box at the top of the patient file, the NEWS2 score with its factors, real
   conditions, medicines and reports; the allergy and score on the crew phone and the hospital card.
-- **2c (F):** hospitals by age: a children's hospital takes children only (the bug found on Nov 25).
+- **2c, hospitals by age: deferred** (user, Dec 3: finish the product first). It stays in BACKLOG ("Children's
+  hospitals take adults").
 
 ### Step 3: login and roles (SEC, L)
 
 Phone number, then a 6-digit code (printed in the log for now, SMS later), then a signed token (JWT) with a role.
 Roles: operator, hospital, crew, device. A hospital sees only its own patients; a crew only its own unit.
 
-**Five decisions are still open. Answer them before "show":**
-1. No user table yet: hospitals log in with the hospital's phone, crews with the driver's phone, operators from a
-   config list. Real staff accounts go to BACKLOG. OK?
-2. The operator may run the crew steps (accept, arrive, complete), so the simulator needs one operator login plus a
-   device key instead of 20 crew logins. OK?
-3. `map.html` (our debug map): retire it, since the control room covers it, or give it a login too? Claude
-   recommends retiring it.
-4. A token lasts one 12-hour shift, with no refresh or revocation yet (BACKLOG). OK?
-5. HTTPS is not part of this step; it comes with the crew app on the LAN. OK?
+Decided (Dec 3): no user table (operators from config, hospitals by their phone, crews by the driver's phone);
+operators may run crew steps; map.html retired; 12-hour tokens with no refresh; no HTTPS yet.
 
-Planned split: **SEC1** = login everywhere (the simulator and the web app log in; all roles may still do
-everything); **SEC2** = role rules, hospital and crew scoping, personal data only for the roles that need it.
+- **SEC1a: done** (service and simulator).
+- **SEC1b (F, next):** the web login page, built with 21st.dev: phone, then code; the token kept for the browser
+  tab and sent on every request and on the live feed; a 401 goes back to login; after login each role lands on its
+  own screen.
+- **SEC2 (L):** role rules, hospital and crew scoping, personal data only for the roles that need it, device logins
+  for wearables.
 
 ### Step 4: the hospital's tools
 

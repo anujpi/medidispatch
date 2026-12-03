@@ -75,4 +75,20 @@ public class BangaloreCityTest {
             assertEquals(a.units().get(i).driver(), b.units().get(i).driver());
         }
     }
+
+    @Test
+    void everyPatientHasARecordAndCopdPatientsHaveTheLoweredTarget() {
+        BangaloreCity.Plan plan = BangaloreCity.plan(CONFIG);
+        int copd = 0;
+
+        for (Patient p : plan.patients()) {
+            MedicalProfiles.Assigned a = plan.medical().get(p.id());
+            assertNotNull(a, p.id());
+            assertEquals(a.profile().spo2TargetLowered(), p.spo2TargetLowered(), p.id());
+            if (a.profile() == MedicalProfiles.Profile.COPD) {
+                copd++;
+            }
+        }
+        assertTrue(copd > 0, "the city should have some COPD patients");
+    }
 }

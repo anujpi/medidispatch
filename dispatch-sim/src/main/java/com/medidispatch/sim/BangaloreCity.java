@@ -10,8 +10,12 @@ import com.medidispatch.core.domain.Resource;
 import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.core.domain.Sex;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -67,8 +71,10 @@ final class BangaloreCity {
      * @param facilities the hospitals and clinics
      * @param units      the units, each based at a facility and standing at its base, with a driver
      * @param patients   the patients, with their details and (for most) an emergency contact
+     * @param medical    each patient's medical profile and record body, by patient id
      */
-    record Plan(List<Facility> facilities, List<Resource> units, List<Patient> patients) {}
+    record Plan(List<Facility> facilities, List<Resource> units, List<Patient> patients,
+                Map<String, MedicalProfiles.Assigned> medical) {}
 
     /**
      * Lays out the city for a config: its patient and unit counts and its seed. Ambulances are spread over the
@@ -99,7 +105,17 @@ final class BangaloreCity {
             Contact emergency = dice.nextDouble() < 0.7 ? randomContact(dice) : null;
             patients.add(new Patient(String.format("p%03d", i), randomPoint(dice), randomDetails(dice), emergency));
         }
-        return new Plan(FACILITIES, units, patients);
+
+        // the records use their own randomness, so the city's layout stays exactly what the seed gave before
+        Random records = new Random(config.seed() + 7);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        Map<String, MedicalProfiles.Assigned> medical = new LinkedHashMap<>();
+        for (Patient p : patients) {
+            MedicalProfiles.Assigned assigned = MedicalProfiles.assign(records, p.details().orElseThrow().age(), today);
+            p.setSpo2TargetLowered(assigned.profile().spo2TargetLowered());
+            medical.put(p.id(), assigned);
+        }
+        return new Plan(FACILITIES, units, patients, medical);
     }
 
     /**

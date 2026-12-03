@@ -58,6 +58,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
+        <!-- Login: Spring Security, and checking the signed tokens (JWT) the service hands out after a phone code -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
         <!-- Database: JPA (Hibernate + Spring Data JPA) and, inside it, plain JDBC (JdbcClient) and the HikariCP
              connection pool. With this starter Boot connects to the database at startup (spring.datasource.*). -->
         <dependency>
@@ -85,6 +90,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- @WithMockUser and friends: tests sign in without a real login -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- @DataJpaTest: starts only the JPA part of Spring, each test rolled back -->

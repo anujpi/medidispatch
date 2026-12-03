@@ -218,14 +218,17 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
       themes, first read-only screens (F); CORS avoided with Vite's dev proxy
 - [x] control room: map, queue, alerts, override, live via SSE (A2a map, A2b alerts + case card, A2c operator
       overrides: cancel a case, send a chosen unit, take a unit out of service)
-- [ ] OTP login, JWT, roles (L)
+- [x] SEC1a: OTP login and JWT on the service and the simulator (L)
+- [ ] SEC1b: the web login page (F, 21st.dev)
+- [ ] SEC2: roles, hospital and crew scoping, device logins (L)
 - [x] screens Step 1 (F): patient file with vitals trends, hospital arrivals with countdown and diversion switch,
       crew phone with working steps, patient phone; design canvas for the rest
 - [ ] crew PWA: manifest, service worker, GPS, offline, quick messages (F) — TLS on the LAN lesson (L)
 - [ ] hospital panel: SBAR handover, beds and teams, patient received (F)
 - [x] NEWS2 in the engine (2a)
 - [x] medical record in the engine and the service, SpO2 scale 2, record and NEWS2 endpoints (2b-1, L)
-- [ ] simulator patients get records from five profiles (2b-2, F); the record and NEWS2 on the screens (2b-3, F)
+- [x] simulator patients get records from five profiles (2b-2, F)
+- [ ] the record and NEWS2 on the screens (2b-3, F, 21st.dev)
 
 ### Week 3, Dec 3–8: the smart parts and the finish
 - [x] NEWS2 scorer (L), with the oxygen flag on readings

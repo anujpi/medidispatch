@@ -705,7 +705,9 @@ driving back) -> M1 a live map page in the browser on OpenStreetMap (served by t
 SEC security (L: login, roles operator/hospital/crew/device, hospital scoping) -> the screens.
 S1, S2, M1, routing R1-R5, M1b, A1 and A2a-c (web app, control room map, alerts, case card, operator overrides; see
 "Web app") are done, screens Step 1 (see "Screens plan"), 2a NEWS2 (see "NEWS2") and 2b-1 the medical record (see
-"Medical record"). Next: 2b-2 simulator records (F), 2b-3 the screens (F), 2c hospitals by age, Step 3 SEC (login, roles; its 5 decisions are still open), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
+"Medical record"), 2b-2 simulator records and SEC1a login on the service (see "Login"). 2c hospitals by age is
+DEFERRED (user: finish the product first). Next: SEC1b the web login page (F, built with 21st.dev), then SEC2 roles
+and scoping (L), 2b-3 record screens (F, 21st), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
 (map views: Streets/Plain/Dark/Satellite, layer toggles, bigger markers, live speed control in the simulator
 console), then SEC security (L): login, roles (operator, hospital, crew, device), hospital scoping, personal data
 only for roles that need it, non-guessable patient ids; the simulator and map then need to log in. Then the screens.
@@ -908,6 +910,11 @@ routes and the map draws them.
 BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); trend and baseline scoring come later.
 
 ## Web app (A1 DONE), folder web/ (not a Maven module)
+- RULE (user, Dec 3): any front-end work uses the 21st plugin / 21st.dev first (search the catalog, 21st-ui-build /
+  21st-ui-explore / 21st-ui-review skills, then adapt to our CSS Modules + tokens; small app changes to fit are OK).
+  Design context: web/.21st/design.json (hand-filled; `21st init --design-context --refresh` would overwrite it).
+  CLI @21st-dev/cli 1.18.1, logged in; free plan: 2 code pulls/day, no AI generation. Front end is paused while we do
+  the backend pieces (2c, SEC, Step 4 data).
 - Created by the user with IntelliJ's Vite generator (React + TypeScript, ESLint). React 19.3, Vite 8.3, TS 6.0
   (erasableSyntaxOnly: no parameter properties), ESLint 10, react-router 8.5 (everything from 'react-router';
   react-router-dom is gone in v8), Vitest 5.1 + jsdom + Testing Library, @fontsource-variable/inter
@@ -1068,3 +1075,53 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   scale-2 factor text; VitalsProcessorTest "lowered target opens no case"; MedicalRecordTest (6); JdbcMedicalRecordsTest
   (5, incl. column ownership both ways); ApiTest +3 (record PUT twice/GET, 400s/404s, /news2 404 -> scale 1 score 3
   -> PUT record -> scale 2 score 0). Totals: core 695, sim 101, fx 22, routing 78, service 206; web 66.
+
+## Simulator medical records (2b-2 DONE, Dec 3), dispatch-sim MedicalProfiles
+- MedicalProfiles.Profile: HEALTHY (98), HYPERTENSION_DIABETES (98), COPD (usual SpO2 90, spo2TargetLowered true),
+  HEART_FAILURE (97), ASTHMA (98). assign(dice, age, today) -> Assigned(profile, body Map for PUT .../record):
+  adults 40/30/12/10/8 % (healthy, BP+diabetes, heart failure, COPD, asthma), children 85% healthy else asthma;
+  blood groups by rough Indian weights (B+ 33, O+ 31, A+ 22, AB+ 8, negatives 1-2 each); ~20% one allergy
+  (penicillin, sulfa drugs, aspirin, ibuprofen); profile-specific conditions (sinceYear relative to today),
+  medicines and 1-2 reports dated 20-80 days back (date as an ISO string).
+- BangaloreCity.Plan gained `Map<String, MedicalProfiles.Assigned> medical`, drawn from its OWN Random(seed + 7) so
+  the city's layout is unchanged; COPD patients get Patient.setSpo2TargetLowered(true) in the plan.
+  HttpLink.setUp PUTs every record after the patients (throws with the service's detail on a refusal).
+- SimulatedPatient(id, home, deterioratesAt, peak, usualSpo2) (old 4-arg = 98): SpO2 goes usualSpo2 -> 84.
+  LivePatient takes usualSpo2 (old constructor = 98); HttpSimulation passes the profile's. The in-memory
+  LiveSimulation (JavaFX) keeps 98 and no records.
+- Tests: MedicalProfilesTest 5 (seed repeatability, children, all profiles + ~20% allergies over 1000, COPD = 90 +
+  lowered target, record shape + past report dates); BangaloreCityTest +1; SimulatedPatientTest +1 (COPD 90 is LOW
+  on scale 2, MEDIUM on scale 1, still reaches CRITICAL). The service's SimulatorOverHttpTest exercises the PUTs.
+
+## Login (SEC1a DONE, Dec 3), dispatch-service package service.auth
+- User's go-ahead = Claude's recommended answers to the 5 SEC decisions: no user table (operators from config,
+  hospitals by their phone, crews by the driver's phone); operators may run crew steps; map.html RETIRED (deleted
+  with ApiTest.theLiveMapPageIsServed; resources/static is gone); 12 h tokens, no refresh/revocation; no HTTPS yet.
+  Device-key login moved to SEC2 (only matters once roles are enforced).
+- Deps (in the local Maven cache, 4.1.1): spring-boot-starter-security-oauth2-resource-server (Boot 4 name),
+  spring-boot-starter-security-test (test).
+- Properties: medidispatch.security.jwt-secret (${MEDIDISPATCH_JWT_SECRET:dev-only-secret...}, >= 32 chars, warns
+  when the dev value is used), .operators (${MEDIDISPATCH_OPERATORS:+91 98450 12345}, comma list), .demo-code
+  (${MEDIDISPATCH_DEMO_CODE:}, empty = off, warns when on), .token-hours=12.
+- Classes: Role {OPERATOR, HOSPITAL, CREW}; Identity(phone, role, facilityId, unitId); Phones.normalise (digits,
+  last 10); PhoneDirectory.find (operators, then HOSPITAL facilities by phone, then units by driver phone via
+  DispatchService.facilities()/snapshot(); ponytail: scans per login); OtpSender port + LogOtpSender (logs the
+  code with the phone's last 4 digits; ponytail: dev only); OtpStore (SecureRandom 6 digits, VALID_FOR 5 min,
+  RESEND_AFTER 30 s, MAX_TRIES 5, works once, MessageDigest.isEqual, demo code; in memory, ponytail-marked);
+  TokenIssuer (NimbusJwtEncoder HS256; claims iss medidispatch, sub phone, role, facilityId/unitId, iat, exp ->
+  Token(token, role, facilityId, unitId, expiresAt)); AuthController POST /api/auth/code (always 202, sends only
+  for a known phone) and /api/auth/token (BadCredentialsException -> 401 "Wrong or expired code", the same for an
+  unknown phone); SecurityConfig: csrf off, STATELESS, /api/auth/** permitAll, /api/** authenticated, rest
+  permitAll, oauth2ResourceServer jwt, HttpStatusEntryPoint(401); beans SecretKey, JwtDecoder (withSecretKey,
+  HS256), JwtEncoder, OtpStore, OtpSender, PhoneDirectory, TokenIssuer. ApiErrors maps AuthenticationException to
+  401 ProblemDetail.
+- Simulator: ServiceClient.useToken(t) adds Authorization: Bearer to every request and to the SSE stream.
+  HttpSimulation(config, uri, operatorPhone, loginCode) (old 2-arg reads MEDIDISPATCH_OPERATOR, default
+  DEFAULT_OPERATOR "+91 98450 12345", and MEDIDISPATCH_DEMO_CODE); setUp() logs in (POST code, then token) before
+  registering. To run the city: both IntelliJ run configurations need the env
+  MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345.
+- Tests: ApiTest is @WithMockUser at class level; LiveFeedTest makes a real token with TokenIssuer, + "no token is
+  401"; SimulatorOverHttpTest sets demo-code 482913 and operator +91 90000 11111 and uses the 4-arg constructor;
+  OtpStoreTest 8, PhoneDirectoryTest 5 (Mockito mock of DispatchService), AuthTest 6 (@Primary OtpSender that
+  catches codes; operator and hospital login, unknown phone sends nothing, wrong code 401, no/broken/expired token
+  401). Totals: core 695, sim 108, fx 22, routing 78, service 225; web 66 (the web app gets 401 until SEC1b).

@@ -42,6 +42,7 @@ final class SimulatedPatient {
     private final Location home;
     private final Instant deterioratesAt;          // null: stays healthy
     private final double peakSeverity;
+    private final int usualSpo2;
     private boolean treated;
 
     /**
@@ -53,10 +54,24 @@ final class SimulatedPatient {
      * @param peakSeverity   how bad they get, 0 to 1
      */
     SimulatedPatient(String id, Location home, Instant deterioratesAt, double peakSeverity) {
+        this(id, home, deterioratesAt, peakSeverity, 98);
+    }
+
+    /**
+     * Creates a patient whose normal SpO2 is not the usual 98, for example 90 for a patient with chronic lung disease.
+     *
+     * @param id             patient id, also used in the engine
+     * @param home           where the patient is
+     * @param deterioratesAt when they start getting worse, or {@code null} if they stay healthy
+     * @param peakSeverity   how bad they get, 0 to 1
+     * @param usualSpo2      their SpO2 on a normal day; it falls from there towards 84 as they get ill
+     */
+    SimulatedPatient(String id, Location home, Instant deterioratesAt, double peakSeverity, int usualSpo2) {
         this.id = id;
         this.home = home;
         this.deterioratesAt = deterioratesAt;
         this.peakSeverity = peakSeverity;
+        this.usualSpo2 = usualSpo2;
     }
 
     /**
@@ -75,7 +90,7 @@ final class SimulatedPatient {
         double rest = Math.max(0, (s - REST_FOLLOWS) / (1 - REST_FOLLOWS));
         return new VitalsReading(id, now,
                 between(75, 135, rest),                    // heart rate
-                between(98, 84, rest),                     // SpO2
+                between(usualSpo2, 84, rest),              // SpO2, from the patient's own normal
                 between(120, 82, rest),                    // systolic BP
                 between(80, 50, rest),                     // diastolic BP
                 breathing,                                 // respiratory rate

@@ -4,6 +4,7 @@ import com.medidispatch.service.NotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -20,6 +21,17 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  */
 @RestControllerAdvice
 public class ApiErrors {
+
+    /**
+     * A failed login (a wrong, used or expired code): 401, with the same words whatever the reason.
+     *
+     * @param e the failure
+     * @return the problem body
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail unauthorised(AuthenticationException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
 
     /**
      * @param e the trip, unit or case that does not exist

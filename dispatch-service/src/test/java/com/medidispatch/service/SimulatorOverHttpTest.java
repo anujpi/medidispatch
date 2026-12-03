@@ -29,9 +29,15 @@ import static org.junit.jupiter.api.Assertions.*;
  * A small city at the top speed, with no unit failures and many illnesses, so a case goes from the first reading to
  * CLOSED within seconds.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"medidispatch.security.demo-code=" + SimulatorOverHttpTest.CODE,
+                "medidispatch.security.operators=" + SimulatorOverHttpTest.OPERATOR})
 @Import(TestDatabaseConfig.class)
 class SimulatorOverHttpTest {
+
+    /** The demo code and operator phone the simulator logs in with, set on the service for this test. */
+    static final String CODE = "482913";
+    static final String OPERATOR = "+91 90000 11111";
 
     /** 8 patients, 2 ALS, 2 BLS, 2 nurses, 1 doctor, 400 illnesses an hour, no failures, top speed. */
     private static final LiveConfig SMALL_FAST_CITY = new LiveConfig(42, 30, 8, 2, 2, 2, 1, 400, 0, 0, 0,
@@ -55,7 +61,7 @@ class SimulatorOverHttpTest {
 
     @Test
     void aSimulatedPatientIsServedFromFirstReadingToClosedCaseOverHttp() throws InterruptedException {
-        HttpSimulation city = new HttpSimulation(SMALL_FAST_CITY, URI.create("http://localhost:" + port));
+        HttpSimulation city = new HttpSimulation(SMALL_FAST_CITY, URI.create("http://localhost:" + port), OPERATOR, CODE);
         city.setUp();
         city.start();
         try {
@@ -79,7 +85,7 @@ class SimulatorOverHttpTest {
      */
     @Test
     void aSimulatedPatientIsTakenToHospitalAndHandedOver() throws InterruptedException {
-        HttpSimulation city = new HttpSimulation(SMALL_FAST_CITY, URI.create("http://localhost:" + port));
+        HttpSimulation city = new HttpSimulation(SMALL_FAST_CITY, URI.create("http://localhost:" + port), OPERATOR, CODE);
         city.setUp();
         city.start();
         try {
@@ -104,7 +110,7 @@ class SimulatorOverHttpTest {
     @Test
     void setUpRefusesADatabaseThatIsNotEmpty() {
         service.registerFacility(Facility.clinic("old-clinic", "Left Over", new Location(12.97, 77.59)));
-        HttpSimulation city = new HttpSimulation(SMALL_FAST_CITY, URI.create("http://localhost:" + port));
+        HttpSimulation city = new HttpSimulation(SMALL_FAST_CITY, URI.create("http://localhost:" + port), OPERATOR, CODE);
 
         IllegalStateException refused = assertThrows(IllegalStateException.class, () -> city.setUp());
 

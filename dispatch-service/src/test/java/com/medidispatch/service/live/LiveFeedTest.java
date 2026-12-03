@@ -4,6 +4,9 @@ import com.medidispatch.core.domain.Location;
 import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.service.DispatchService;
+import com.medidispatch.service.auth.Identity;
+import com.medidispatch.service.auth.Role;
+import com.medidispatch.service.auth.TokenIssuer;
 import com.medidispatch.service.persistence.TestDatabaseConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -40,6 +43,23 @@ class LiveFeedTest {
     @Autowired
     private DispatchService service;
 
+    @Autowired
+    private TokenIssuer tokens;
+
+    // a real operator token, made by the service's own issuer (logging in by phone is AuthTest's job)
+    private String token() {
+        return tokens.issue(new Identity("9000000001", Role.OPERATOR, null, null)).token();
+    }
+
+    @Test
+    void withoutATokenTheFeedIsRefused() throws Exception {
+        HttpResponse<Void> response = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/live")).build(),
+                HttpResponse.BodyHandlers.discarding());
+
+        assertEquals(401, response.statusCode());
+    }
+
     /**
      * The first picture arrives at once; a unit registered afterwards shows up in a later message (the broadcast runs
      * every second). {@code @Timeout} fails the test instead of hanging forever if the stream stops sending.
@@ -48,7 +68,9 @@ class LiveFeedTest {
     @Timeout(10)
     void aScreenGetsTheCityAtOnceThenEverySecond() throws Exception {
         HttpClient client = HttpClient.newHttpClient();
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/live")).build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/live"))
+                .header("Authorization", "Bearer " + token())
+                .build();
         // ofInputStream: hand over the body as it arrives instead of after it ends.
         HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
 

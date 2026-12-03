@@ -20,13 +20,21 @@ import java.util.concurrent.atomic.AtomicInteger;
  * crews as {@link LiveSimulation}, but every reading, answer, position and arrival goes to the service over HTTP
  * ({@link HttpLink}), and the service does all the deciding and stores everything in its database.
  * <p>
- * Use: {@link #setUp()} (registers the city; needs an empty database), then {@link #start()}, later {@link #stop()}.
+ * Use: {@link #setUp()} (logs in, then registers the city; needs an empty database), then {@link #start()}, later
+ * {@link #stop()}. The simulator logs in as an operator (dispatchers may run a crew's steps), with the service's demo
+ * code: start both with the same {@code MEDIDISPATCH_DEMO_CODE}.
  */
 public final class HttpSimulation {
 
     private static final int AGENT_THREADS = 4;
 
+    /** The operator phone the simulator logs in with unless {@code MEDIDISPATCH_OPERATOR} says otherwise. */
+    static final String DEFAULT_OPERATOR = "+91 98450 12345";
+
     private final ScaledClock clock;
+    private final ServiceClient client;
+    private final String operatorPhone;
+    private final String loginCode;
     private final HttpLink link;
     private final BangaloreCity.Plan plan;
     private final List<Runnable> agents = new ArrayList<>();
@@ -41,19 +49,35 @@ public final class HttpSimulation {
      * @throws IllegalArgumentException if an argument is missing
      */
     public HttpSimulation(LiveConfig config, URI service) {
-        if (config == null || service == null) {
-            throw new IllegalArgumentException("config and service are required");
+        this(config, service, envOr("MEDIDISPATCH_OPERATOR", DEFAULT_OPERATOR), envOr("MEDIDISPATCH_DEMO_CODE", ""));
+    }
+
+    /**
+     * Builds the city with explicit login details. Nothing is sent and nothing moves yet.
+     *
+     * @param config        the counts, failure chances, seed and speed
+     * @param service       where the service runs
+     * @param operatorPhone an operator's phone number, as the service is configured
+     * @param loginCode     the service's demo code
+     * @throws IllegalArgumentException if an argument is missing
+     */
+    public HttpSimulation(LiveConfig config, URI service, String operatorPhone, String loginCode) {
+        if (config == null || service == null || operatorPhone == null || loginCode == null) {
+            throw new IllegalArgumentException("config, service, operatorPhone and loginCode are required");
         }
+        this.operatorPhone = operatorPhone;
+        this.loginCode = loginCode;
         clock = new ScaledClock(LiveSimulation.START, config.startSpeed());
         clock.pause();                                        // frozen until start
-        link = new HttpLink(new ServiceClient(service), clock);
+        client = new ServiceClient(service);
+        link = new HttpLink(client, clock);
         plan = BangaloreCity.plan(config);
 
         Random dice = new Random(config.seed() + 1);          // the plan used the seed itself
         Map<String, LivePatient> patients = new LinkedHashMap<>();
         for (Patient p : plan.patients()) {
             LivePatient patient = new LivePatient(p.id(), p.location(), clock, link, new Random(dice.nextLong()),
-                    config.meanHoursBetweenIllnesses());
+                    config.meanHoursBetweenIllnesses(), plan.medical().get(p.id()).profile().usualSpo2());
             patients.put(p.id(), patient);
             agents.add(patient);
         }
@@ -82,7 +106,25 @@ public final class HttpSimulation {
      * @throws java.io.UncheckedIOException      if the service cannot be reached
      */
     public void setUp() {
+        logIn();
         link.setUp(plan);
+    }
+
+    // asks for a code (the service needs one asked for, even for the demo code), then trades the code for a token
+    private void logIn() {
+        client.post("/api/auth/code", Map.of("phone", operatorPhone));
+        ServiceClient.Response r = client.post("/api/auth/token", Map.of("phone", operatorPhone, "code", loginCode));
+        if (!r.ok()) {
+            throw new IllegalStateException("The service refused the login (" + r.status() + "). Start the service and"
+                    + " the simulator with the same MEDIDISPATCH_DEMO_CODE, and MEDIDISPATCH_OPERATOR set to one of the"
+                    + " service's operator phones (default " + DEFAULT_OPERATOR + ").");
+        }
+        client.useToken(ServiceClient.text(r.body(), "token"));
+    }
+
+    private static String envOr(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value;
     }
 
     /**

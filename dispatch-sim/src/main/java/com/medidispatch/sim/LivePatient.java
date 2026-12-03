@@ -29,6 +29,7 @@ final class LivePatient implements Runnable {
     private final CityLink link;
     private final Random dice;
     private final double meanHoursBetweenIllnesses;
+    private final int usualSpo2;
 
     private SimulatedPatient episode;         // the current illness, or a healthy placeholder
     private boolean ill;
@@ -47,14 +48,31 @@ final class LivePatient implements Runnable {
      */
     LivePatient(String id, Location home, ScaledClock clock, CityLink link, Random dice,
                 double meanHoursBetweenIllnesses) {
+        this(id, home, clock, link, dice, meanHoursBetweenIllnesses, 98);
+    }
+
+    /**
+     * Creates a patient whose normal SpO2 is not 98 (a patient with chronic lung disease lives at about 90).
+     *
+     * @param id                         patient id, also used in the engine
+     * @param home                       where the patient is
+     * @param clock                      the live simulation's clock
+     * @param link                       where readings are sent
+     * @param dice                       this patient's own randomness
+     * @param meanHoursBetweenIllnesses  average time between two illnesses
+     * @param usualSpo2                  their SpO2 on a normal day
+     */
+    LivePatient(String id, Location home, ScaledClock clock, CityLink link, Random dice,
+                double meanHoursBetweenIllnesses, int usualSpo2) {
         this.id = id;
         this.home = home;
         this.clock = clock;
         this.link = link;
         this.dice = dice;
         this.meanHoursBetweenIllnesses = meanHoursBetweenIllnesses;
+        this.usualSpo2 = usualSpo2;
         Instant now = clock.instant();
-        this.episode = new SimulatedPatient(id, home, null, 0);
+        this.episode = new SimulatedPatient(id, home, null, 0, usualSpo2);
         this.nextIllnessAt = now.plus(randomWait());
         // spread the first readings over the first minute, so 200 wearables do not all report at once
         this.nextReadingAt = now.plusMillis((long) (dice.nextDouble() * Simulation.READING_INTERVAL.toMillis()));
@@ -66,7 +84,7 @@ final class LivePatient implements Runnable {
         Instant now = clock.instant();
         if (!ill && !now.isBefore(nextIllnessAt)) {
             ill = true;
-            episode = new SimulatedPatient(id, home, now, randomPeak());
+            episode = new SimulatedPatient(id, home, now, randomPeak(), usualSpo2);
         }
         if (!now.isBefore(nextReadingAt)) {
             link.reading(episode.readingAt(now));

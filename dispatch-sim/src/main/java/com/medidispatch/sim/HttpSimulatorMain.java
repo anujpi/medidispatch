@@ -31,6 +31,9 @@ public final class HttpSimulatorMain {
     private HttpSimulatorMain() {}
 
     /**
+     * Logs in with the environment variables {@code MEDIDISPATCH_DEMO_CODE} (the service's demo code; required) and
+     * {@code MEDIDISPATCH_OPERATOR} (an operator phone; default {@value HttpSimulation#DEFAULT_OPERATOR}).
+     *
      * @param args optional: the service's address, then the speed
      * @throws InterruptedException if the main thread is interrupted while waiting
      */

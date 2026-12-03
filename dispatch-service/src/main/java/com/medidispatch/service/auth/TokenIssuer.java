@@ -1,0 +1,71 @@
+package com.medidispatch.service.auth;
+
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+/**
+ * Makes the login token: a JWT signed with the service's secret (HS256), saying who the holder is (phone as the
+ * subject), their role, their hospital or unit, and when it stops working. Any copy of the service can check it
+ * without a database lookup.
+ */
+// ponytail: no refresh and no revocation: a token works until it expires (one shift). Short lifetime is the
+// mitigation; a revocation list or refresh tokens come later (BACKLOG).
+public class TokenIssuer {
+
+    private final JwtEncoder encoder;
+    private final Clock clock;
+    private final Duration lifetime;
+
+    /**
+     * @param encoder  signs the token
+     * @param clock    the time source
+     * @param lifetime how long a token works
+     */
+    public TokenIssuer(JwtEncoder encoder, Clock clock, Duration lifetime) {
+        this.encoder = encoder;
+        this.clock = clock;
+        this.lifetime = lifetime;
+    }
+
+    /**
+     * @param who the person who just proved their phone
+     * @return the token and what it says, for the login answer
+     */
+    public Token issue(Identity who) {
+        Instant now = clock.instant();
+        Instant expires = now.plus(lifetime);
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .issuer("medidispatch")
+                .subject(who.phone())
+                .issuedAt(now)
+                .expiresAt(expires)
+                .claim("role", who.role().name());
+        if (who.facilityId() != null) {
+            claims.claim("facilityId", who.facilityId());
+        }
+        if (who.unitId() != null) {
+            claims.claim("unitId", who.unitId());
+        }
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        String token = encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
+        return new Token(token, who.role(), who.facilityId(), who.unitId(), expires);
+    }
+
+    /**
+     * The login answer.
+     *
+     * @param token      the JWT, sent back as {@code Authorization: Bearer <token>}
+     * @param role       the holder's role
+     * @param facilityId their hospital, or null
+     * @param unitId     their unit, or null
+     * @param expiresAt  when it stops working
+     */
+    public record Token(String token, Role role, String facilityId, String unitId, Instant expiresAt) {}
+}
