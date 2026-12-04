@@ -219,7 +219,7 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] control room: map, queue, alerts, override, live via SSE (A2a map, A2b alerts + case card, A2c operator
       overrides: cancel a case, send a chosen unit, take a unit out of service)
 - [x] SEC1a: OTP login and JWT on the service and the simulator (L)
-- [ ] SEC1b: the web login page (F, 21st.dev)
+- [x] SEC1b: the web sign-in page (F, 21st.dev; Dec 4)
 - [ ] SEC2: roles, hospital and crew scoping, device logins (L)
 - [x] screens Step 1 (F): patient file with vitals trends, hospital arrivals with countdown and diversion switch,
       crew phone with working steps, patient phone; design canvas for the rest

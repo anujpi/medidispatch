@@ -136,6 +136,10 @@ Ordered roughly by priority inside each group.
 
 ## Login (after SEC1a)
 
+- [ ] **Patients cannot sign in.** There is no PATIENT role, so the patient screen needs someone else's sign-in
+      (planned in SEC2).
+- [ ] **Sign-in is per tab.** The token is in sessionStorage: a new tab means signing in again. Fine for shared
+      control-room machines; revisit with refresh tokens.
 - [ ] **Real SMS.** Login codes go to the service log (`LogOtpSender`); production needs an SMS `OtpSender`, and no
       codes in the log.
 - [ ] **Staff accounts.** One login per hospital (its phone) and per unit (the driver's phone); several people per

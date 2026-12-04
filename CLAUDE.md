@@ -705,9 +705,8 @@ driving back) -> M1 a live map page in the browser on OpenStreetMap (served by t
 SEC security (L: login, roles operator/hospital/crew/device, hospital scoping) -> the screens.
 S1, S2, M1, routing R1-R5, M1b, A1 and A2a-c (web app, control room map, alerts, case card, operator overrides; see
 "Web app") are done, screens Step 1 (see "Screens plan"), 2a NEWS2 (see "NEWS2") and 2b-1 the medical record (see
-"Medical record"), 2b-2 simulator records and SEC1a login on the service (see "Login"). 2c hospitals by age is
-DEFERRED (user: finish the product first). Next: SEC1b the web login page (F, built with 21st.dev), then SEC2 roles
-and scoping (L), 2b-3 record screens (F, 21st), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
+"Medical record"), 2b-2 simulator records, SEC1a login on the service and SEC1b the web sign-in page (see "Login"). 2c hospitals by
+age is DEFERRED (user: finish the product first). Next: SEC2 roles and scoping (L), 2b-3 record screens (F, 21st), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
 (map views: Streets/Plain/Dark/Satellite, layer toggles, bigger markers, live speed control in the simulator
 console), then SEC security (L): login, roles (operator, hospital, crew, device), hospital scoping, personal data
 only for roles that need it, non-guessable patient ids; the simulator and map then need to log in. Then the screens.
@@ -915,6 +914,10 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   Design context: web/.21st/design.json (hand-filled; `21st init --design-context --refresh` would overwrite it).
   CLI @21st-dev/cli 1.18.1, logged in; free plan: 2 code pulls/day, no AI generation. Front end is paused while we do
   the backend pieces (2c, SEC, Step 4 data).
+- RULE (user, Dec 4): when designing, pick from 21st.dev what is CUTE and PRETTY and fits "saving lives" (warm,
+  caring, hopeful; like the sign-in doodle street), and add small micro-animations that quietly improve the feel:
+  a press that gives, a check that draws itself, a number that counts, a soft pulse on what is live. Short (150-300 ms),
+  purposeful, never in the way; always off under prefers-reduced-motion.
 - Created by the user with IntelliJ's Vite generator (React + TypeScript, ESLint). React 19.3, Vite 8.3, TS 6.0
   (erasableSyntaxOnly: no parameter properties), ESLint 10, react-router 8.5 (everything from 'react-router';
   react-router-dom is gone in v8), Vitest 5.1 + jsdom + Testing Library, @fontsource-variable/inter
@@ -933,9 +936,11 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   cream (cream, ink, burnt orange; default, light), navy (navy, white, hot pink), charcoal (charcoal, sand,
   electric blue). --link separate from --accent for contrast; tabular-nums only on .time/.metricValue/.clock
   (Inter widens hyphens in "als-1" otherwise). CSS Modules per folder (components/, pages/).
-- Tests (66): client 6, useLiveSnapshot 4, pages, vitals 7, map/routes 3, control/alerts 5, control/CaseActions 4,
+- Tests (80): auth 8 (session, token header, 401 signs out, parseEvents), LoginPage 6, client 6, useLiveSnapshot 4, pages, vitals 7, map/routes 3, control/alerts 5, control/CaseActions 4,
   journey (Annanya's start page and journey strip, see "Collaborator changes")
-  (FakeEventSource + fakeFetch in src/test/fakes.ts; Leaflet runs in jsdom, so the map is not mocked).
+  (FakeEventSource = a fake LiveConnection installed with setLiveOpener, + fakeFetch, in src/test/fakes.ts;
+  src/test/setup.ts signs an OPERATOR in before every test and clears sessionStorage after; Leaflet runs in jsdom,
+  so the map is not mocked).
 
 ## Control room (A2a-c DONE)
 - A2a map: npm leaflet 1.9 + @types/leaflet, used directly (no react-leaflet): src/map/LiveMap.tsx, one L.map made in
@@ -1124,4 +1129,24 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   401"; SimulatorOverHttpTest sets demo-code 482913 and operator +91 90000 11111 and uses the 4-arg constructor;
   OtpStoreTest 8, PhoneDirectoryTest 5 (Mockito mock of DispatchService), AuthTest 6 (@Primary OtpSender that
   catches codes; operator and hospital login, unknown phone sends nothing, wrong code 401, no/broken/expired token
-  401). Totals: core 695, sim 108, fx 22, routing 78, service 225; web 66 (the web app gets 401 until SEC1b).
+  401). Totals: core 695, sim 108, fx 22, routing 78, service 225; web 66 at SEC1a.
+- SEC1b web sign-in (DONE Dec 4, "Sign in v2" from 21st.dev's split sign-in form + OTP input, adapted to CSS Modules):
+  - src/api/auth.ts: Session {token, role, facilityId, unitId, expiresAt} in sessionStorage "medidispatch.session"
+    (per tab, gone when it closes); currentSession() drops an expired one; saveSession/clearSession; signedOut()
+    clears and fires window event SIGNED_OUT_EVENT; homeFor(): HOSPITAL -> /hospital/{id}, CREW -> /crew/{id},
+    else /control; ROLE_NAME for the header.
+  - src/api/client.ts sends Authorization: Bearer; a 401 outside /api/auth/ calls signedOut() (a wrong login code is
+    the login's own answer, so it does not).
+  - src/api/liveFeed.ts: the live feed read with fetch + ReadableStream (EventSource cannot send a header; a token in
+    the URL would land in logs); parseEvents(buffer) cuts SSE blocks; setLiveOpener() swaps the opener for tests.
+    useLiveSnapshot reconnects after 2 s and signs out on a 401.
+  - components/RequireLogin.tsx: layout route around everything but /login; no session -> /login?next=<path>;
+    re-renders on SIGNED_OUT_EVENT. AppShell shows the role and a Sign out button.
+  - pages/LoginPage.tsx + login.module.css: phone step (10 digits, +91), code step (six boxes drawn over ONE
+    invisible input with autocomplete one-time-code, 3+3 grouping, 30 s resend countdown, Change number); lands on
+    ?next or the role's home. Right panel: headline + components/DoodleScene.tsx (hand-drawn SVG street: patient
+    waving under a beating heart, a smiling ambulance driving the dotted road via animateMotion, a crew member
+    waving at the hospital, drifting clouds, an ECG line drawing itself; token colours; still under reduced
+    motion) + role chips.
+  - Checked in the browser Dec 4 with the code from the service log (demo code was not set on the service run).
+  - Patients cannot sign in yet (no PATIENT role): /patient/:id needs someone else's session until SEC2.

@@ -27,6 +27,11 @@ into the first message on the new machine, or keep it in CLAUDE.md.
   changes to the app to make them fit are fine). The project's design context for 21st is in `web/.21st/design.json`
   (tokens, components, rules, decisions). Setup: the 21st plugin, `npm install -g @21st-dev/cli`, `21st login`.
   The free plan allows 2 component-code pulls a day and no 21st AI generation; searching is unlimited.
+- **Look and feel: cute, pretty, life-saving.** From 21st.dev, pick what is cute and pretty and fits the theme of
+  saving lives (warm, caring, hopeful, like the doodle street on the sign-in page). Add small animations that are not
+  big but make it nicer to use: buttons that give a little when pressed, a check mark that draws itself, numbers that
+  count up, a soft pulse on live things. Keep them short (150-300 ms) and switch them off when the device asks for
+  reduced motion.
   Backend-only pieces do not touch the front end.
 
 ## 2. Setting up the new laptop
@@ -50,7 +55,8 @@ Useful pages with the city running: `/control` (dispatcher), `/control/patients/
 
 **Login (since SEC1a):** set the same environment variables on BOTH the service and `HttpSimulatorMain` (IntelliJ:
 Run, Edit Configurations, Environment variables): `MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345`. Any 6 digits work as long
-as both match. Until SEC1b the web app answers 401 everywhere.
+as both match. The web app opens on its sign-in page: number 98450 12345, then the demo code (without the demo code
+set on the service, the real code is printed in the service's console by `LogOtpSender`).
 
 ## 3. Done so far
 
@@ -75,7 +81,10 @@ as both match. Until SEC1b the web app answers 401 everywhere.
   scale 2.
 - **SEC1a (Dec 3):** login with a phone code and a 12-hour signed token on the service and the simulator; every
   /api call needs it; map.html retired.
-- Tests: about 1,130 Java and 66 web, all passing at the time of writing.
+- **SEC1b (Dec 4):** the web sign-in page (phone, then the 6-digit code, with the doodle street beside it); every
+  screen needs a sign-in, the token goes with every call and the live feed, a 401 goes back to sign-in, Sign out in
+  the header.
+- Tests: about 1,130 Java and 80 web, all passing at the time of writing.
 
 ## 4. What comes next, in order
 
@@ -98,10 +107,8 @@ Decided (Dec 3): no user table (operators from config, hospitals by their phone,
 operators may run crew steps; map.html retired; 12-hour tokens with no refresh; no HTTPS yet.
 
 - **SEC1a: done** (service and simulator).
-- **SEC1b (F, next):** the web login page, built with 21st.dev: phone, then code; the token kept for the browser
-  tab and sent on every request and on the live feed; a 401 goes back to login; after login each role lands on its
-  own screen.
-- **SEC2 (L):** role rules, hospital and crew scoping, personal data only for the roles that need it, device logins
+- **SEC1b: done** (web sign-in page).
+- **SEC2 (L, next):** a patient sign-in (patients cannot sign in yet), role rules, hospital and crew scoping, personal data only for the roles that need it, device logins
   for wearables.
 
 ### Step 4: the hospital's tools

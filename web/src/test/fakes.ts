@@ -1,29 +1,24 @@
 import { vi } from 'vitest'
+import { setLiveOpener, type LiveConnection, type LiveHandlers } from '../api/liveFeed'
 import type { LiveSnapshot } from '../api/types'
 
 /**
- * A stand-in for the browser's EventSource (jsdom has none): tests push events with emit() and drop the stream with
- * fail(). Every instance created is kept in {@link FakeEventSource.instances}.
+ * A stand-in for the live feed's connection (jsdom cannot stream fetch bodies): tests push events with emit() and drop
+ * the stream with fail(). Every connection opened is kept in {@link FakeEventSource.instances}.
  */
-export class FakeEventSource {
+export class FakeEventSource implements LiveConnection {
   static instances: FakeEventSource[] = []
 
   readonly url: string
+  readonly token: string | null
   closed = false
-  onerror: (() => void) | null = null
-  private listeners = new Map<string, ((e: MessageEvent<string>) => void)[]>()
+  private readonly handlers: LiveHandlers
 
-  constructor(url: string) {
+  constructor(url: string, token: string | null, handlers: LiveHandlers) {
     this.url = url
+    this.token = token
+    this.handlers = handlers
     FakeEventSource.instances.push(this)
-  }
-
-  addEventListener(type: string, listener: (e: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener])
-  }
-
-  removeEventListener(type: string, listener: (e: MessageEvent<string>) => void) {
-    this.listeners.set(type, (this.listeners.get(type) ?? []).filter((l) => l !== listener))
   }
 
   close() {
@@ -32,20 +27,18 @@ export class FakeEventSource {
 
   /** Delivers one event, as the service would. */
   emit(type: string, data: string) {
-    for (const listener of this.listeners.get(type) ?? []) {
-      listener(new MessageEvent(type, { data }))
-    }
+    this.handlers.event(type, data)
   }
 
-  /** The connection drops. */
-  fail() {
-    this.onerror?.()
+  /** The connection drops (0), or the service refuses it (an HTTP status, e.g. 401). */
+  fail(status = 0) {
+    this.handlers.error(status)
   }
 
-  /** Replaces the browser's EventSource with this fake for the current test. */
+  /** Opens every live stream of the current test on this fake. */
   static install() {
     FakeEventSource.instances = []
-    vi.stubGlobal('EventSource', FakeEventSource)
+    setLiveOpener((url, token, handlers) => new FakeEventSource(url, token, handlers))
   }
 
   /** @returns the stream most recently opened */
@@ -80,7 +73,8 @@ export function sampleSnapshot(): LiveSnapshot {
 
 /** A fetch() stand-in answering from a table of path -> [status, body]; anything else is a 404. */
 export function fakeFetch(answers: Record<string, [number, unknown]>) {
-  return vi.fn(async (input: RequestInfo | URL) => {
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    void init                                           // typed so tests can read what was sent
     const path = String(input)
     const answer = answers[path]
     if (!answer) {

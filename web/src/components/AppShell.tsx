@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { Link } from 'react-router'
+import { ChevronRight, LogOut } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import { clearSession, currentSession, ROLE_NAME } from '../api/auth'
 import { Clock } from './Clock'
 import { Logo } from './Logo'
 import { ThemePicker } from './ThemePicker'
@@ -8,7 +9,7 @@ import styles from './components.module.css'
 
 /**
  * The frame around every page: a quiet sticky header (the MediDispatch mark, where you are, Bangalore time, an
- * optional status item, the theme picker) and the page.
+ * optional status item, the theme picker, who is signed in and Sign out) and the page.
  *
  * @param app  where this page is ("Control room"), shown as a breadcrumb after the mark
  * @param wide   use a wider column (the control room)
@@ -16,6 +17,12 @@ import styles from './components.module.css'
  */
 export function AppShell({ app, headerEnd, wide, narrow, children }:
                            { app?: string; headerEnd?: ReactNode; wide?: boolean; narrow?: boolean; children: ReactNode }) {
+  const navigate = useNavigate()
+  const session = currentSession()
+  const signOut = () => {
+    clearSession()
+    navigate('/login', { replace: true })
+  }
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
@@ -33,6 +40,15 @@ export function AppShell({ app, headerEnd, wide, narrow, children }:
           <Clock />
           {headerEnd}
           <ThemePicker />
+          {session && (
+            <>
+              <span className={styles.who}>{ROLE_NAME[session.role]}</span>
+              <button type="button" className={styles.signOut} onClick={signOut}>
+                <LogOut size={14} aria-hidden="true" />
+                Sign out
+              </button>
+            </>
+          )}
         </div>
       </header>
       <main className={`${styles.main} ${wide ? styles.wide : ''} ${narrow ? styles.narrowMain : ''}`}>{children}</main>

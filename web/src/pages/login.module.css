@@ -1,0 +1,318 @@
+/* The sign-in page (Sign in v2): the form on the left, a soft panel with the doodle street on the right; on a phone
+   the panel goes below. Everything from the theme tokens, so the three themes keep working. */
+
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  padding: var(--s4);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.formSide {
+  position: relative;
+  flex: 1 1 440px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s8) var(--s6);
+}
+
+.themes {
+  position: absolute;
+  top: var(--s2);
+  left: var(--s2);
+}
+
+.form {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.head h1 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.head p {
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.badge,
+.badgeSmall {
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--s1);
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.badge { width: 56px; height: 56px; }
+.badgeSmall { width: 44px; height: 44px; }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.phone {
+  display: flex;
+  height: var(--control-lg);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(28, 27, 25, 0.05);
+}
+
+.phone:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
+}
+
+.phone span {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--s3);
+  border-right: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.phone input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--s3);
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.phone input::placeholder {
+  color: var(--muted);
+}
+
+/* the one real input lies over the boxes, invisible: it takes the typing, the paste and the SMS autofill */
+.codeWrap {
+  position: relative;
+  width: fit-content;
+  cursor: text;
+}
+
+.codeInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: none;
+  font: inherit;
+  color: transparent;
+  caret-color: transparent;
+}
+
+.boxes {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.box {
+  width: 48px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 2px rgba(28, 27, 25, 0.05);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.boxActive {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.boxWrong {
+  border-color: var(--critical);
+}
+
+.gap {
+  width: 10px;
+  height: 2px;
+  margin: 0 var(--s1);
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.caret {
+  width: 2px;
+  height: 26px;
+  border-radius: 1px;
+  background: var(--text);
+  animation: caret 1s steps(1) infinite;
+}
+
+@keyframes caret { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .caret { animation: none; }
+}
+
+.problem {
+  margin: calc(-1 * var(--s2)) 0 0;
+  color: var(--critical);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.primary {
+  height: var(--control-lg);
+  border: none;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--surface);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary:hover {
+  background: color-mix(in srgb, var(--text) 85%, var(--surface));
+}
+
+.primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--fs-sm);
+}
+
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.countdown {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the panel ---- */
+.panel {
+  flex: 1 1 520px;
+  box-sizing: border-box;
+  min-height: calc(100vh - 2 * var(--s4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--s7);
+  padding: var(--s7) var(--s8);
+  border-radius: 22px;
+  background: var(--surface-2);
+}
+
+.panelTop {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.brand {
+  font-weight: 600;
+}
+
+.place {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.story {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s6);
+  max-width: 620px;
+}
+
+.headline {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.roles li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 36px;
+  padding: 0 var(--s4) 0 var(--s3);
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .panel { min-height: 0; padding: var(--s6); }
+  .headline { font-size: 26px; }
+  .place { display: none; }
+}
