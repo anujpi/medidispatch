@@ -1,12 +1,16 @@
-import { Ambulance, HeartPulse, Stethoscope } from 'lucide-react'
+import { Ambulance, ChevronRight, HeartPulse, Moon, Plus, Stethoscope } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, getJson } from '../api/client'
-import type { HelpInfo, PatientInfo, ResourceType, VitalsReading } from '../api/types'
+import type { HelpInfo, PatientInfo, VitalsReading } from '../api/types'
 import { usePolling } from '../api/usePolling'
-import { AppShell } from '../components/AppShell'
 import { ErrorPanel } from '../components/ErrorPanel'
-import { VitalsGrid } from '../components/VitalsGrid'
+import { helperWords } from '../member/helperWords'
+import { HoldButton } from '../member/HoldButton'
+import { initials } from '../member/initials'
+import { MemberShell } from '../member/MemberShell'
+import member from '../member/member.module.css'
+import { outOfRange, trendPoints, VITAL_SIGNS } from '../vitals'
 import styles from './pages.module.css'
 import css from './screens.module.css'
 
@@ -21,13 +25,15 @@ async function helpOrNone(path: string): Promise<HelpInfo | null> {
 }
 
 /**
- * The patient's own phone: whether help is needed, and when it is coming. With no open case, their latest vitals
- * and a reassuring line; with one, what is happening now (finding a unit, an ambulance coming in so many minutes,
- * the crew with them, on the way to hospital) and what to do while waiting. Everything comes from the patient's own
- * calls (SEC2b), never the whole city's live feed.
+ * The member's Home (design screen 6): the date and a greeting, how they are (or, with an open case, what help is
+ * doing), their latest readings as tiles, and the help button. With no band reading in the last hour, a sleep
+ * check-in and "add a reading" take the band's place. Everything comes from the patient's own calls (SEC2b), never
+ * the whole city's live feed.
  */
+// ponytail: no goals card yet (the design's "Today"): goals need their own data; added with the readings step.
 export function PatientPage() {
   const { patientId = '' } = useParams()
+  const navigate = useNavigate()
   const id = encodeURIComponent(patientId)
   const { data, error, loading } = usePolling(
     patientId,
@@ -39,33 +45,131 @@ export function PatientPage() {
     5_000,
   )
   const [patient, help, vitals] = data ?? [null, null, []]
+  const latest = vitals.length > 0 ? vitals[vitals.length - 1] : null
 
   return (
-    <AppShell app="Patient" narrow>
+    <MemberShell patientId={patientId}>
       {error && <ErrorPanel error={error} notFound={`No patient with the id "${patientId}"`} />}
       {loading && !data && !error && <p className={styles.muted}>Loading</p>}
       {patient && (
-        <div className={css.phone}>
-          <p className={css.hello}>Hello, {(patient.name ?? patient.id).split(' ')[0]}</p>
-          {!help && (
-            <section className={`${styles.panel} ${css.allWell}`}>
-              <HeartPulse size={24} className={styles.emptyIcon} aria-hidden="true" />
-              <h1>Your readings look normal</h1>
-              <p>Your sensor is watched around the clock. If something changes, help is sent to you automatically.</p>
-            </section>
-          )}
-          {help && <HelpStatus help={help} />}
-          <section className={styles.panel} aria-labelledby="my-vitals">
-            <div className={styles.panelHead}><h2 id="my-vitals">Your vitals now</h2></div>
-            <VitalsGrid latest={vitals.length > 0 ? vitals[vitals.length - 1] : null} size="small" />
-          </section>
-        </div>
+        <>
+          <div className={member.top}>
+            <div>
+              <span className={member.date}>{today()}</span>
+              <h1 className={member.title}>{greeting()}, {(patient.name ?? patient.id).split(' ')[0]}</h1>
+            </div>
+            <span className={member.avatar} aria-hidden="true">{initials(patient.name)}</span>
+          </div>
+          {help ? <HelpStatus help={help} patientId={patientId} /> : <HowYouAre latest={latest} />}
+          {latest ? <Tiles latest={latest} history={vitals} /> : <NoBand patientId={patientId} />}
+          {!help && <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true })} />}
+        </>
       )}
-    </AppShell>
+    </MemberShell>
   )
 }
 
-function HelpStatus({ help }: { help: HelpInfo }) {
+/** "Friday, 5 December" */
+function today(): string {
+  return new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+function greeting(): string {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+const RING = 2 * Math.PI * 34
+
+/** The dark card: a ring filled by the share of readings in their normal range, and what that means in words. */
+function HowYouAre({ latest }: { latest: VitalsReading | null }) {
+  const measured = latest ? VITAL_SIGNS.filter((s) => s.number(latest) != null) : []
+  const normal = latest ? measured.filter((s) => !outOfRange(s, latest)).length : 0
+  const share = measured.length > 0 ? normal / measured.length : 0
+  const allWell = latest !== null && normal === measured.length
+  const title = !latest ? 'Welcome to MediDispatch' : allWell ? "You're doing well" : 'Some readings are off'
+  const note = !latest
+    ? 'No band readings yet. You can type readings in, and help is one press away.'
+    : allWell
+      ? `All ${measured.length} readings normal. Your band last checked in at ${clock(latest.timeStamp)}.`
+      : `${measured.length - normal} of ${measured.length} readings are outside normal. We are watching; help is sent automatically if needed.`
+  return (
+    <section className={member.how} aria-labelledby="how-title">
+      <svg width="84" height="84" viewBox="0 0 84 84" role="img"
+           aria-label={latest ? `${normal} of ${measured.length} readings normal` : 'No readings yet'}>
+        <circle cx="42" cy="42" r="34" className={member.ringBack} />
+        <circle cx="42" cy="42" r="34" className={allWell ? member.ringOk : member.ringOff}
+                strokeDasharray={`${share * RING} ${RING}`} transform="rotate(-90 42 42)" />
+        <foreignObject x="22" y="22" width="40" height="40">
+          <span className={member.ringIcon}><HeartPulse size={24} aria-hidden="true" /></span>
+        </foreignObject>
+      </svg>
+      <div className={member.howText}>
+        <h2 id="how-title">{title}</h2>
+        <p>{note}</p>
+      </div>
+    </section>
+  )
+}
+
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+}
+
+const TILE_LABEL: Record<string, string> = { hr: 'Heart', spo2: 'Oxygen', bp: 'Blood pressure', temp: 'Temperature' }
+
+/** The four tiles: heart (with the hour's trend), oxygen (with a bar), blood pressure and temperature. */
+function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsReading[] }) {
+  const signs = VITAL_SIGNS.filter((s) => TILE_LABEL[s.key] !== undefined)
+  return (
+    <dl className={member.tiles}>
+      {signs.map((sign) => {
+        const off = outOfRange(sign, latest)
+        const value = sign.number(latest)
+        return (
+          <div key={sign.key} className={`${member.tile} ${off ? member.tileOff : ''}`}>
+            <dt>{TILE_LABEL[sign.key]}</dt>
+            <dd className={member.tileValue}>{sign.text(latest)} <span>{sign.unit}</span></dd>
+            {sign.key === 'hr' && (
+              <dd className={member.spark}>
+                <svg viewBox="0 0 140 22" preserveAspectRatio="none" aria-hidden="true">
+                  <polyline points={trendPoints(history.map((r) => sign.number(r)), 140, 22)} />
+                </svg>
+              </dd>
+            )}
+            {sign.key === 'spo2' && value != null && (
+              <dd className={member.meter} aria-hidden="true"><span style={{ width: `${Math.min(100, value)}%` }} /></dd>
+            )}
+            {off && <dd className={member.offWord}>Outside normal</dd>}
+          </div>
+        )
+      })}
+    </dl>
+  )
+}
+
+/** Without a band: how did you sleep, and type a reading in. */
+function NoBand({ patientId }: { patientId: string }) {
+  const vitals = `/patient/${encodeURIComponent(patientId)}/vitals`
+  return (
+    <div className={member.tiles}>
+      <Link viewTransition to={vitals} className={member.tile}>
+        <span className={member.tileLabel}><Moon size={14} aria-hidden="true" /> Sleep</span>
+        <b className={member.tileAsk}>How did you sleep?</b>
+        <span className={member.tileLink}>Tell us</span>
+      </Link>
+      <Link viewTransition to={vitals} className={`${member.tile} ${member.tileAdd}`}>
+        <span className={member.tileLabel}>Blood sugar, BP</span>
+        <b className={member.tileAsk}>Type a reading</b>
+        <span className={member.tileLink}><Plus size={14} aria-hidden="true" /> Add today's</span>
+      </Link>
+    </div>
+  )
+}
+
+function HelpStatus({ help, patientId }: { help: HelpInfo; patientId: string }) {
   const trip = help.tripStatus
   const toHospital = trip === 'TRANSPORTING'
   // a LOW case, or one still only watched, gets no unit at all: never promise one
@@ -103,6 +207,9 @@ function HelpStatus({ help }: { help: HelpInfo }) {
       <h1 id="help-title">{title}</h1>
       {note && <p>{note}</p>}
       {moving && help.etaMinutes != null && <Eta minutes={help.etaMinutes} />}
+      <Link viewTransition className={member.seeHelp} to={`/patient/${encodeURIComponent(patientId)}/help`}>
+        See who is coming <ChevronRight size={16} aria-hidden="true" />
+      </Link>
       {waiting && (
         <div className={css.waitTips}>
           <h2>While you wait</h2>
@@ -148,17 +255,4 @@ function useCountTo(target: number): number {
     return () => cancelAnimationFrame(frame)
   }, [target])
   return shown
-}
-
-/**
- * The patient's words for who is coming: "A nurse is coming to you", "The nurse is with you". An ambulance is "the
- * crew" once it is there. Before a unit is sent, just "help".
- */
-function helperWords(type: ResourceType | undefined): { coming: string; here: string } {
-  if (type === 'AMBULANCE_ALS' || type === 'AMBULANCE_BLS') {
-    return { coming: 'An ambulance is coming to you', here: 'The crew is with you' }
-  }
-  if (type === 'NURSE') return { coming: 'A nurse is coming to you', here: 'The nurse is with you' }
-  if (type === 'DOCTOR') return { coming: 'A doctor is coming to you', here: 'The doctor is with you' }
-  return { coming: 'Help is coming to you', here: 'Help is with you' }
 }

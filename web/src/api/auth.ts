@@ -3,7 +3,8 @@
  * sessionStorage: it survives a reload and is gone when the tab closes. A session past its expiry counts as none.
  */
 
-export type Role = 'OPERATOR' | 'HOSPITAL' | 'CREW' | 'PATIENT'
+/** NEWCOMER: proved a phone that has no account yet; may only fill in "About you" (A1). */
+export type Role = 'OPERATOR' | 'HOSPITAL' | 'CREW' | 'PATIENT' | 'NEWCOMER'
 
 export interface Session {
   token: string
@@ -60,8 +61,9 @@ export function signedOut() {
   window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
 }
 
-/** @returns where this person works: the control room, their hospital's arrivals, their unit's call, or (a patient) their own screen */
+/** @returns where this person works: the control room, their hospital's arrivals, their unit's call, or (a patient) their own screen; a newcomer goes to sign-up */
 export function homeFor(session: Session): string {
+  if (session.role === 'NEWCOMER') return '/welcome/about'
   if (session.role === 'HOSPITAL' && session.facilityId) return `/hospital/${encodeURIComponent(session.facilityId)}`
   if (session.role === 'CREW' && session.unitId) return `/crew/${encodeURIComponent(session.unitId)}`
   if (session.role === 'PATIENT' && session.patientId) return `/patient/${encodeURIComponent(session.patientId)}`
@@ -75,6 +77,8 @@ export function homeFor(session: Session): string {
  */
 export function canOpen(session: Session, path: string): boolean {
   if (session.role === 'OPERATOR') return true
+  // sign-up: "About you" makes the account, so the band and people steps after it are a patient's
+  if (path === '/welcome/band' || path === '/welcome/people') return session.role === 'PATIENT'
   const home = homeFor(session)
   return path === home || path.startsWith(home + '/')
 }
@@ -85,4 +89,5 @@ export const ROLE_NAME: Record<Role, string> = {
   HOSPITAL: 'Hospital',
   CREW: 'Crew',
   PATIENT: 'Patient',
+  NEWCOMER: 'New member',
 }

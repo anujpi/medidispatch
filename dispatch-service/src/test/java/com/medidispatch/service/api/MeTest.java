@@ -1,6 +1,9 @@
 package com.medidispatch.service.api;
 
 import com.jayway.jsonpath.JsonPath;
+import com.medidispatch.core.domain.Consciousness;
+import com.medidispatch.core.domain.VitalsReading;
+import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.auth.AuthTest;
 import com.medidispatch.service.persistence.TestDatabaseConfig;
 import org.junit.jupiter.api.Test;
@@ -11,8 +14,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
 import java.util.concurrent.ThreadLocalRandom;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -36,6 +41,9 @@ class MeTest {
 
     @Autowired
     private MockMvc http;
+
+    @Autowired
+    private DispatchService service;
 
     /** @return a phone no other test (or earlier run on the same database) has used */
     private static String newPhone() {
@@ -118,8 +126,62 @@ class MeTest {
     void theBandsListShowsWhichAreApproved() throws Exception {
         http.perform(get("/api/bands").header("Authorization", "Bearer " + tokenFor(newPhone())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].approved").value(false))
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].id").value("medidispatch-demo"))
+                .andExpect(jsonPath("$[0].approved").value(true))
+                .andExpect(jsonPath("$[1].approved").value(false))
                 .andExpect(jsonPath("$[0].measures[0]").value("HEART_RATE"));
+    }
+
+    @Test
+    void aMemberAsksForHelpFromWhereTheyAreAndACalmReadingDoesNotCallItOff() throws Exception {
+        String answer = signUp(tokenFor(newPhone()));
+        String token = JsonPath.read(answer, "$.token");
+        String id = JsonPath.read(answer, "$.patientId");
+
+        http.perform(post("/api/me/help").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"latitude\": 12.97, \"longitude\": 77.59}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ALERTED"))
+                .andExpect(jsonPath("$.band").value("HIGH"))
+                .andExpect(jsonPath("$.askedForHelp").value(true))
+                .andExpect(jsonPath("$.patientLatitude").value(12.97));
+
+        service.submitReading(new VitalsReading(id, Instant.now(), 72, 98, 120, 80, 14, 36.8, Consciousness.ALERT));
+
+        http.perform(get("/api/patients/" + id + "/help").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ALERTED"))
+                .andExpect(jsonPath("$.band").value("HIGH"));
+    }
+
+    @Test
+    void aMemberCanCallTheirHelpOff() throws Exception {
+        String answer = signUp(tokenFor(newPhone()));
+        String token = JsonPath.read(answer, "$.token");
+        String id = JsonPath.read(answer, "$.patientId");
+        http.perform(post("/api/me/help").header("Authorization", "Bearer " + token))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.patientLatitude").value(12.93));        // no location sent: home
+
+        http.perform(delete("/api/me/help").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        http.perform(get("/api/patients/" + id + "/help").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+        http.perform(delete("/api/me/help").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void halfALocationIs400AndANewcomerCannotAskForHelp() throws Exception {
+        String newcomer = tokenFor(newPhone());
+        http.perform(post("/api/me/help").header("Authorization", "Bearer " + newcomer))
+                .andExpect(status().isForbidden());
+
+        String token = JsonPath.read(signUp(newcomer), "$.token");
+        http.perform(post("/api/me/help").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"latitude\": 12.97}"))
+                .andExpect(status().isBadRequest());
     }
 }

@@ -337,8 +337,10 @@ describe('the crew page', () => {
 })
 
 describe('the patient page', () => {
-  const HELP: HelpInfo = { caseId: 'c-critical', status: 'RESPONDING', band: 'CRITICAL', unitType: 'AMBULANCE_ALS',
-    tripStatus: 'EN_ROUTE', etaMinutes: 6, hospitalName: null, at: '2026-12-04T10:00:00Z' }
+  const HELP: HelpInfo = { caseId: 'c-critical', status: 'RESPONDING', band: 'CRITICAL', askedForHelp: false,
+    unitType: 'AMBULANCE_ALS', unitId: 'als-1', tripStatus: 'EN_ROUTE', etaMinutes: 6, hospitalName: null, hospitalPhone: null, hospitalLatitude: null, hospitalLongitude: null,
+    patientLatitude: 12.93, patientLongitude: 77.62, unitLatitude: 12.95, unitLongitude: 77.6, driverName: 'Suresh',
+    driverPhone: '+91 98860 44120', at: '2026-12-04T10:00:00Z' }
 
   function answering(help: HelpInfo | null) {
     vi.stubGlobal('fetch', fakeFetch({
@@ -352,9 +354,61 @@ describe('the patient page', () => {
   it('a patient without an open case is fine, not an error', async () => {
     answering(null)
 
-    expect(await screen.findByText('Your readings look normal')).toBeInTheDocument()
-    expect(screen.getByText('Hello, Asha')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Some readings are off' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening), Asha$/ })).toBeInTheDocument()
+    expect(screen.getAllByText('Outside normal').length).toBeGreaterThan(0)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('has the bottom bar and the hold-for-help button; an open case links to who is coming', async () => {
+    answering(null)
+
+    expect(await screen.findByRole('button', { name: 'Hold for help' })).toBeInTheDocument()
+    const bar = screen.getByRole('navigation', { name: 'Main' })
+    expect(bar).toHaveTextContent('Home')
+    expect(bar).toHaveTextContent('Settings')
+  })
+
+  it('sliding a finger across the bottom bar opens the tab it is let go on', async () => {
+    answering(null)
+
+    const bar = await screen.findByRole('navigation', { name: 'Main' })
+    within(bar).getAllByRole('link').forEach((a, i) => {
+      a.getBoundingClientRect = () => ({ left: i * 80, right: i * 80 + 80, top: 0, bottom: 56, width: 80, height: 56 }) as DOMRect
+    })
+    bar.getBoundingClientRect = () => ({ left: 0, right: 320, top: 0, bottom: 56, width: 320, height: 56 }) as DOMRect
+    bar.setPointerCapture = () => {}
+
+    fireEvent.pointerDown(bar, { pointerType: 'touch', pointerId: 1, clientX: 40 })
+    fireEvent.pointerMove(bar, { pointerType: 'touch', pointerId: 1, clientX: 150 })
+    expect(within(bar).getByRole('link', { name: 'Vitals' }).className).toMatch(/tabOn/)
+    expect(within(bar).getByRole('link', { name: 'Home' }).className).not.toMatch(/tabOn/)
+    fireEvent.pointerMove(bar, { pointerType: 'touch', pointerId: 1, clientX: 290 })
+    fireEvent.pointerUp(bar, { pointerType: 'touch', pointerId: 1, clientX: 290 })
+
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('asks how they slept when there is no band reading', async () => {
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/patients/p001': [200, ASHA_RECORD],
+      '/api/patients/p001/vitals?hours=1': [200, []],
+    }))
+    openAt('/patient/p001')
+
+    expect(await screen.findByRole('heading', { name: 'Welcome to MediDispatch' })).toBeInTheDocument()
+    expect(screen.getByText('How did you sleep?')).toBeInTheDocument()
+    expect(screen.getByText('Type a reading')).toBeInTheDocument()
+  })
+
+  it('settings show the emergency contact and sign out', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/p001': [200, ASHA_RECORD] }))
+    openAt('/patient/p001/settings')
+
+    expect(await screen.findByRole('link', { name: /Emergency contact/ })).toHaveTextContent(
+      ASHA_RECORD.emergencyContact?.name ?? 'Add one')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
   })
 
   it('tells the patient an ambulance is coming, and in how many minutes', async () => {

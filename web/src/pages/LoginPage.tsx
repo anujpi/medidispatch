@@ -24,6 +24,10 @@ const ROLES = [
  * 6-digit code sent to it. The token is kept for the tab, and the person lands on their own screen (or on the page
  * they were sent here from). The right-hand panel carries the doodle street.
  */
+/** the words the sign-in headline rolls through ("Help that comes in minutes", "... to your door", ...) */
+const HERO_WORDS = ['in minutes', 'to your door', 'day and night', "when you're alone"]
+const HERO_NAME = 'Help that comes in minutes, to your door, day and night'
+
 export function LoginPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -79,8 +83,13 @@ export function LoginPage() {
           <form className={css.form} onSubmit={sendCode} noValidate>
             <div className={css.head}>
               <span className={css.badge}><Logo size={26} /></span>
-              <h1>Sign in to MediDispatch</h1>
-              <p>We'll text you a 6-digit code.</p>
+              <h1 className={css.hero} aria-label={HERO_NAME}>
+                Help that comes
+                <span className={css.roll} aria-hidden="true">
+                  <span>{[...HERO_WORDS, HERO_WORDS[0]].map((w, i) => <span key={i}>{w}</span>)}</span>
+                </span>
+              </h1>
+              <p>Sign in to MediDispatch with your mobile number. We'll text you a 6-digit code; new here? The same code makes your account.</p>
             </div>
             <div className={css.field}>
               <label htmlFor="phone">Mobile number</label>
@@ -194,6 +203,15 @@ function CodeStep({ phone, busy, problem, onSubmit, onChangeNumber, onResend }: 
               Send a new code
             </button>}
       </div>
+      <details className={css.help}>
+        <summary>Can't get the code?</summary>
+        <ul>
+          <li>Check the number above is yours. If not, choose Change number.</li>
+          <li>Texts can take a minute. After 30 seconds you can ask for a new code, up to 3 an hour.</li>
+          <li>There is no password to forget: every sign-in uses a fresh code.</li>
+          <li>Changed your number? Sign in with the new one and make a new account; moving your old one over comes later.</li>
+        </ul>
+      </details>
     </form>
   )
 }

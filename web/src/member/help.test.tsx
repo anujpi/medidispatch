@@ -1,0 +1,155 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearSession, saveSession } from '../api/auth'
+import type { HelpInfo } from '../api/types'
+import { AppRoutes } from '../routes'
+import { FakeEventSource, fakeFetch } from '../test/fakes'
+import { COUNTDOWN_SECONDS } from './CountdownPage'
+import { HOLD_MS } from './HoldButton'
+
+const PATIENT = { token: 'pat', role: 'PATIENT', facilityId: null, unitId: null, patientId: 'm-1',
+  expiresAt: '2999-01-01T00:00:00Z' } as const
+const ME = { id: 'm-1', latitude: 12.93, longitude: 77.62, name: 'Asha Rao', age: 68, sex: 'FEMALE',
+  emergencyContact: { name: 'Priya Rao', phone: '+91 98450 22222' } }
+const COMING: HelpInfo = { caseId: 'c-1', status: 'RESPONDING', band: 'HIGH', askedForHelp: true,
+  unitType: 'AMBULANCE_BLS', unitId: 'bls-3', tripStatus: 'EN_ROUTE', etaMinutes: 6, hospitalName: null, hospitalPhone: null, hospitalLatitude: null, hospitalLongitude: null,
+  patientLatitude: 12.93, patientLongitude: 77.62, unitLatitude: 12.95, unitLongitude: 77.6, driverName: 'Suresh',
+  driverPhone: '+91 98860 44120', at: '2026-12-05T20:00:00Z' }
+
+function openAt(path: string) {
+  return render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>)
+}
+
+function noGps() {
+  Object.defineProperty(navigator, 'geolocation', { value: undefined, configurable: true })
+}
+
+describe('asking for help', () => {
+  beforeEach(() => {
+    clearSession()
+    FakeEventSource.install()
+    saveSession(PATIENT)
+    noGps()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('holding the button starts the countdown; letting go early does nothing', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/vitals?hours=1': [200, []] }))
+    openAt('/patient/m-1')
+    const hold = await screen.findByRole('button', { name: 'Hold for help' })
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(hold)
+    act(() => { vi.advanceTimersByTime(HOLD_MS - 200) })
+    fireEvent.pointerUp(hold)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(screen.queryByText('Sending help in')).not.toBeInTheDocument()
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Hold for help' }))
+    act(() => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(screen.getByText('Sending help in')).toBeInTheDocument()
+  })
+
+  it('cancelling the countdown sends nothing', async () => {
+    const fetch = fakeFetch({ '/api/patients/m-1': [200, ME] })
+    vi.stubGlobal('fetch', fetch)
+    vi.useFakeTimers()
+    openAt('/patient/m-1/sos')
+
+    act(() => { vi.advanceTimersByTime(3000) })
+    fireEvent.click(screen.getByRole('button', { name: "Cancel, I'm all right" }))
+    act(() => { vi.advanceTimersByTime(COUNTDOWN_SECONDS * 1000) })
+
+    expect(screen.getByRole('heading', { name: 'Okay, nothing was sent' })).toBeInTheDocument()
+    expect(fetch.mock.calls.some((c) => String(c[0]) === '/api/me/help')).toBe(false)
+  })
+
+  it('at zero it asks for help, then shows who is coming', async () => {
+    const fetch = fakeFetch({ '/api/patients/m-1': [200, ME], '/api/me/help': [201, COMING],
+      '/api/patients/m-1/help': [200, COMING] })
+    vi.stubGlobal('fetch', fetch)
+    vi.useFakeTimers()
+    openAt('/patient/m-1/sos')
+
+    for (let i = 0; i < COUNTDOWN_SECONDS; i++) {
+      act(() => { vi.advanceTimersByTime(1000) })
+    }
+    vi.useRealTimers()
+
+    expect(await screen.findByRole('heading', { name: 'Help has been sent' })).toBeInTheDocument()
+    const sent = fetch.mock.calls.find((c) => String(c[0]) === '/api/me/help')
+    expect((sent?.[1] as RequestInit).method).toBe('POST')
+    fireEvent.click(screen.getByRole('link', { name: 'See who is coming' }))
+    expect(await screen.findByRole('heading', { name: 'Ambulance arriving in 6 min' })).toBeInTheDocument()
+  })
+
+  it('if the service cannot be reached, it offers 108', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/me/help': [503, {}] }))
+    openAt('/patient/m-1/sos')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send help now' }))
+
+    expect(await screen.findByRole('heading', { name: "We couldn't reach the service" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
+  })
+})
+
+describe('help is coming', () => {
+  beforeEach(() => {
+    clearSession()
+    FakeEventSource.install()
+    saveSession(PATIENT)
+  })
+
+  it('shows the minutes, the stage, the unit, the driver and the emergency contact to call', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, COMING] }))
+    openAt('/patient/m-1/help')
+
+    expect(await screen.findByRole('heading', { name: 'Ambulance arriving in 6 min' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 98860 44120')
+    expect(screen.getByRole('link', { name: /Call Priya Rao/ })).toHaveAttribute('href', 'tel:+91 98450 22222')
+    expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
+    expect(screen.getByLabelText('Unit bls-3')).toHaveTextContent('BLS-3')
+    expect(screen.getByRole('img', { name: 'Step 2 of 4: On the way' })).toBeInTheDocument()
+  })
+
+  it('the sheet pulls up and down; the handle does it too', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, COMING] }))
+    openAt('/patient/m-1/help')
+
+    const handle = await screen.findByRole('button', { name: 'Show more' })
+    expect(handle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(handle)
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+
+    const sheet = screen.getByRole('region', { name: 'Your help' })
+    fireEvent.pointerDown(sheet, { pointerId: 1, clientY: 300, timeStamp: 0 })
+    fireEvent.pointerMove(sheet, { pointerId: 1, clientY: 420, timeStamp: 100 })
+    fireEvent.pointerUp(sheet, { pointerId: 1, clientY: 480, timeStamp: 120 })   // a quick flick down
+    expect(screen.getByRole('button', { name: 'Show more' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('cancelling asks first, then calls help off and goes home', async () => {
+    const fetch = fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, COMING],
+      '/api/me/help': [204, undefined], '/api/patients/m-1/vitals?hours=1': [200, []] })
+    vi.stubGlobal('fetch', fetch)
+    openAt('/patient/m-1/help')
+
+    fireEvent.click(await screen.findByRole('button', { name: "I'm all right, cancel help" }))
+    expect(screen.getByText(/The ambulance will turn back/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel help' }))
+
+    await waitFor(() => expect(fetch.mock.calls.some((c) => String(c[0]) === '/api/me/help'
+      && (c[1] as RequestInit).method === 'DELETE')).toBe(true))
+  })
+
+  it('no cancel once the crew is there', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME],
+      '/api/patients/m-1/help': [200, { ...COMING, tripStatus: 'ARRIVED', driverName: null, driverPhone: null }] }))
+    openAt('/patient/m-1/help')
+
+    expect(await screen.findByRole('heading', { name: 'The crew is with you' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "I'm all right, cancel help" })).not.toBeInTheDocument()
+  })
+})

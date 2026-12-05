@@ -11,6 +11,7 @@ import com.medidispatch.core.domain.Location;
 import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.CaseStatus;
 import com.medidispatch.core.domain.Resource;
+import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.ResourceStatus;
 import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.core.domain.VitalsReading;
@@ -201,35 +202,97 @@ public class DispatchService {
     public synchronized Optional<HelpInfo> helpFor(String patientId) {
         return tx.execute(status -> {
             Patient patient = requirePatient(patientId);
-            Optional<Case> open = cases.findOpenByPatientId(patientId);
-            if (open.isEmpty()) {
-                return Optional.<HelpInfo>empty();
+            return cases.findOpenByPatientId(patientId).map(c -> helpInfo(c, patient));
+        });
+    }
+
+    /**
+     * The patient asked for help from the app (the help button, after its 10-second countdown). Opens a HIGH case
+     * (any ambulance), or marks their open case as asked for and raises it to HIGH; such a case is never stood down
+     * by a calm reading. If the phone sent where the patient is, help goes there instead of home. The unit is sent
+     * on the next {@link #tick()}, like any case.
+     *
+     * <p>Safe to repeat: a second press changes nothing more (one open case per patient).
+     *
+     * @param patientId the patient
+     * @param where     where they are now, from the phone; null to send help to their saved position (home)
+     * @return their case as they should see it
+     * @throws NotFoundException if there is no such patient
+     */
+    public synchronized HelpInfo askForHelp(String patientId, Location where) {
+        return tx.execute(status -> {
+            Patient patient = requirePatient(patientId);
+            if (where != null) {
+                patient.updateLocation(where);
+                patients.save(patient);
             }
-            Case c = open.get();
-            Assignment trip = null;
+            Case c = caseManager.askForHelp(patientId, RiskBand.HIGH);
+            log.info("Patient {} asked for help from the app (case {})", patientId, c.id());
+            return helpInfo(c, patient);
+        });
+    }
+
+    /**
+     * The patient says they are okay and calls their help off, before the crew reaches them. The case is cancelled
+     * as a dispatcher's cancel would be (its unit is freed), with the reason "Cancelled by the patient".
+     *
+     * @param patientId the patient
+     * @throws NotFoundException     if there is no such patient, or they have no open case
+     * @throws IllegalStateException if the crew is already with them or taking them to hospital (409)
+     */
+    public synchronized void cancelMyHelp(String patientId) {
+        tx.executeWithoutResult(status -> {
+            requirePatient(patientId);
+            Case c = cases.findOpenByPatientId(patientId)
+                    .orElseThrow(() -> new NotFoundException("You have no open request for help"));
             for (Assignment a : assignments.findActiveByCaseId(c.id())) {
-                if (a.role() == AssignmentRole.PRIMARY) {
-                    trip = a;
+                if (a.status() == AssignmentStatus.ARRIVED || a.status() == AssignmentStatus.TRANSPORTING) {
+                    throw new IllegalStateException("The crew is already with you, so help can't be cancelled here");
                 }
             }
-            if (trip == null) {
-                return Optional.of(new HelpInfo(c.id(), c.status(), c.band(), null, null, null, null, clock.instant()));
-            }
-            Resource unit = resources.findById(trip.resourceId()).orElseThrow();
-            Facility hospital = null;
-            if (trip.hospitalId().isPresent()) {
-                hospital = facilities.findById(trip.hospitalId().get()).orElse(null);
-            }
-            // on the way to the patient: minutes to them; once transporting: minutes to the hospital
-            Long eta = null;
-            if (trip.status() == AssignmentStatus.ASSIGNED || trip.status() == AssignmentStatus.EN_ROUTE) {
-                eta = etaMinutes(unit.location(), patient.location());
-            } else if (trip.status() == AssignmentStatus.TRANSPORTING && hospital != null) {
-                eta = etaMinutes(unit.location(), hospital.location());
-            }
-            return Optional.of(new HelpInfo(c.id(), c.status(), c.band(), unit.type(), trip.status(), eta,
-                    hospital == null ? null : hospital.name(), clock.instant()));
+            overrides.cancelCase(c.id(), "Cancelled by the patient");
+            log.info("Patient {} cancelled their help (case {})", patientId, c.id());
         });
+    }
+
+    // what the patient sees of their case; the driver's name and phone only while the unit is coming to them
+    private HelpInfo helpInfo(Case c, Patient patient) {
+        Location home = patient.location();
+        Assignment trip = null;
+        for (Assignment a : assignments.findActiveByCaseId(c.id())) {
+            if (a.role() == AssignmentRole.PRIMARY) {
+                trip = a;
+            }
+        }
+        if (trip == null) {
+            return new HelpInfo(c.id(), c.status(), c.band(), c.askedForHelp(), null, null, null, null, null, null, null, null,
+                    home.latitude(), home.longitude(), null, null, null, null, clock.instant());
+        }
+        Resource unit = resources.findById(trip.resourceId()).orElseThrow();
+        Facility hospital = null;
+        if (trip.hospitalId().isPresent()) {
+            hospital = facilities.findById(trip.hospitalId().get()).orElse(null);
+        }
+        boolean coming = trip.status() == AssignmentStatus.ASSIGNED || trip.status() == AssignmentStatus.EN_ROUTE;
+        // on the way to the patient: minutes to them; once transporting: minutes to the hospital
+        Long eta = null;
+        if (coming) {
+            eta = etaMinutes(unit.location(), home);
+        } else if (trip.status() == AssignmentStatus.TRANSPORTING && hospital != null) {
+            eta = etaMinutes(unit.location(), hospital.location());
+        }
+        String driverName = null;
+        String driverPhone = null;
+        if (coming && unit.driver().isPresent()) {
+            driverName = unit.driver().get().name().strip().split("\\s+")[0];
+            driverPhone = unit.driver().get().phone();
+        }
+        return new HelpInfo(c.id(), c.status(), c.band(), c.askedForHelp(), unit.type(), unit.id(), trip.status(), eta,
+                hospital == null ? null : hospital.name(), hospital == null ? null : hospital.phone(),
+                hospital == null ? null : hospital.location().latitude(),
+                hospital == null ? null : hospital.location().longitude(),
+                home.latitude(), home.longitude(), unit.location().latitude(), unit.location().longitude(),
+                driverName, driverPhone, clock.instant());
     }
 
     /**

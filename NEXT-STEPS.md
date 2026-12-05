@@ -16,7 +16,8 @@ into the first message on the new machine, or keep it in CLAUDE.md.
   - **(F) fast:** Claude says in one line what it is about to do and waits for my ok. Then it writes the files and
     the tests, runs them, and walks me through what it did.
 - **I commit.** Claude never commits. When I ask, it gives me a one-line commit message.
-- **"update docs"** means updating CLAUDE.md, README.md, PLAN.md and BACKLOG.md.
+- **"update docs"** means updating CLAUDE.md, README.md, PLAN.md, BACKLOG.md and this file (NEXT-STEPS.md).
+  Claude then gives a one-line commit message and lists the untracked files.
 - **Java style:** explicit lambdas (no `::` method references) and plain loops. Proper Javadoc on every main class.
 - Work in small pieces: one class or layer at a time. I create Maven modules myself.
 - Don't pace the work by PLAN.md's week dates.
@@ -33,6 +34,8 @@ into the first message on the new machine, or keep it in CLAUDE.md.
   count up, a soft pulse on live things. Keep them short (150-300 ms) and switch them off when the device asks for
   reduced motion.
   Backend-only pieces do not touch the front end.
+- **Design first (Dec 5).** Before building any new front-end screen, Claude shows it in Claude design (a canvas of
+  phone screens) and waits for my ok.
 
 ## 2. Setting up the new laptop
 
@@ -51,13 +54,16 @@ into the first message on the new machine, or keep it in CLAUDE.md.
 7. Web app: `cd web`, `npm install`, `npm run dev`, then open http://localhost:5173. `npm test` runs the web tests.
 
 Useful pages with the city running: `/control` (dispatcher), `/control/patients/p001` (a patient file),
-`/hospital/blr-h-jayanagar`, `/crew/als-1`, `/patient/p001`. (The old debug map, map.html, was retired with login.)
+`/hospital/blr-h-jayanagar`, `/crew/als-1`, `/patient/p001`. The simulator's demo map is back at
+http://localhost:8080/map.html (it asks for a sign-in first: the operator's number and the code).
 
 **Login (since SEC1a):** set the same environment variables on BOTH the service and `HttpSimulatorMain` (IntelliJ:
 Run, Edit Configurations, Environment variables): `MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345`. Any 6 digits work as long
 as both match. Put them on BOTH run configurations and right-click each, Save Configuration (IntelliJ drops
 temporary ones). Hospitals sign in with their phone (Jayanagar: 80 4100 1002), crews with the driver's phone. The web app opens on its sign-in page: number 98450 12345, then the demo code (without the demo code
-set on the service, the real code is printed in the service's console by `LogOtpSender`).
+set on the service, the real code is printed in the service's console by `LogOtpSender`). Simulated patients sign
+in with +91 70000 00001 (p001), 00002 and so on. Any other number makes a new account: the code is in the
+IntelliJ Run console ("Login code for the phone ending ..."), then About you, band, emergency contact.
 
 ## 3. Done so far
 
@@ -88,7 +94,19 @@ set on the service, the real code is printed in the service's console by `LogOtp
 - **SEC2a (Dec 4):** roles and scoping: the control room sees everything; a hospital its own arrivals and the
   patients brought to it (30 days); a crew its own unit and trip. Refusals are 403 with plain words; every hospital
   and crew look at patient data goes into an access log; "This screen isn't yours" page.
-- Tests: about 1,140 Java and 87 web, all passing at the time of writing.
+- **SEC2b (Dec 5):** patients sign in with their own phone and see only themselves (their help status, ETA,
+  vitals and record); wearables send readings with their own device key; map.html restored for the simulator.
+- **Member app A1, sign-up (Dec 5):** anyone can make an account with their phone (codes limited to 3 an hour per
+  number, 10 per address); About you (with the home location from GPS), Your band (tested bands only, a demo band
+  for now) and Your people (emergency contact). Design approved in Claude design first.
+- **Member app step 1 (Dec 5):** Home (how you are, the vitals tiles, no-band cards) and Settings, in a member shell
+  with a floating bottom bar you can drag across. `npm run dev:phone` serves the web app over HTTPS on the Wi-Fi so
+  a phone can use it (GPS needs HTTPS).
+- **Member app step 2 (Dec 5):** hold for help, a 10-second countdown, then help goes to where the phone is (band
+  HIGH; a calm reading never stands it down). Help is coming looks like a ride app: a live map with the ambulance
+  gliding and turning, a sheet you pull to three heights, the driver to call, cancel until the crew arrives, and
+  after pickup the hospital as the destination with you riding along. Migration V9.
+- Tests: 1,202 Java and 110 web, all passing at the time of writing.
 
 ## 4. What comes next, in order
 
@@ -114,9 +132,25 @@ operators may run crew steps; map.html retired; 12-hour tokens with no refresh; 
 - **SEC1b: done** (web sign-in page).
 - **SEC2a: done** (roles and scoping: each person sees only their own; refusals in plain words; hospitals read a
   patient's file from us while they are coming in and for 30 days after; every look is logged).
-- **SEC2b (L, next):** a patient sign-in (patients have no phone of their own yet: V7 + the simulator), device keys
-  for the wearables' readings.
-- **Lost phone / new number (after SEC2b):** see BACKLOG.
+- **SEC2b: done** (patient sign-in, device keys for the wearables).
+- **Lost phone / new number:** see BACKLOG.
+
+### Step 3b: the member app (approved Dec 5, design: https://claude.ai/artifact/FxQjTGFuKtCvhZJAjzsbAZ)
+
+One account type for everyone; family sign up the same way.
+- **A1 sign-up: done.**
+- **Step 1, Home and Settings: done.**
+- **Step 2, hold for help + Help is coming: done** (the emergency contact is a Call button; telling the circle comes
+  with My people).
+- **Step 3 (next):** Add a reading: typed readings (blood sugar, blood pressure, pulse, oxygen, temperature) with a
+  photo of the meter as proof ("checked from photo"), and "How did you sleep?" when there is no band. Needs a small
+  backend part to store typed readings. Goals (from the person, from us by condition, later their doctor) after.
+- **Step 4, A2 my people (L):** invite family and friends; each person chooses per person what they share
+  (location, medical record, insurance); vitals and "needs help" are always shared; the circle is told on help.
+- **Step 5, the case chat:** one chat per case (patient, crew, family, control room); the Message pill on Help is
+  coming becomes real (it calls the driver until then).
+- **Later:** Google sign-in (a learning session on OAuth first), real SMS (needs an SMS provider; India needs DLT
+  registration, or Twilio's international route), real band pairing.
 
 ### Step 4: the hospital's tools
 
@@ -143,7 +177,10 @@ The clickable design of every screen ("MediDispatch screens") was made as a clau
 account**: https://claude.ai/artifact/NxEN5uV5sRWHTV5DZXCkpD. It is private, so the new account cannot open it.
 Before switching, either share it with the new account from the page's Share menu, or rely on the copy in this repo.
 
-Its source files are copied into `design/canvas/` (one `.dc.html` per screen plus `canvas.json`). They only render
+The member app's design (Dec 5, 13 phone screens) is on the new account:
+https://claude.ai/artifact/FxQjTGFuKtCvhZJAjzsbAZ ("MediDispatch member app flow").
+
+The old canvas's source files are copied into `design/canvas/` (one `.dc.html` per screen plus `canvas.json`). They only render
 inside the artifact's design editor, but they hold the exact layouts, colours, text and sample data, so the screens
 can be rebuilt from them. The story in them: Asha Rao, 68, possible sepsis, NEWS2 13, taken by als-3 to Jayanagar
 Heart and Stroke Centre.

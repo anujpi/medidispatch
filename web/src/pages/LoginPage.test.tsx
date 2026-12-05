@@ -27,7 +27,7 @@ describe('signing in', () => {
   it('sends someone not signed in to the sign-in page', () => {
     openAt('/control')
 
-    expect(screen.getByRole('heading', { name: 'Sign in to MediDispatch' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
   })
 
   it('asks for all ten digits', () => {
@@ -79,7 +79,7 @@ describe('signing out', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
 
-    expect(screen.getByRole('heading', { name: 'Sign in to MediDispatch' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
     expect(currentSession()).toBeNull()
   })
 
@@ -89,6 +89,6 @@ describe('signing out', () => {
 
     act(() => signedOut())
 
-    expect(screen.getByRole('heading', { name: 'Sign in to MediDispatch' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
   })
 })

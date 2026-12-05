@@ -53,7 +53,8 @@ public class CaseManager {
      *   <li>No open case and MEDIUM or worse: opens an ALERTED case and queues it.</li>
      *   <li>No open case and LOW: nothing happens.</li>
      *   <li>MONITORING and now MEDIUM or worse: alerts the case and queues it.</li>
-     *   <li>ALERTED: re-queues it with the new band, or back to MONITORING and out of the queue if LOW.</li>
+     *   <li>ALERTED: re-queues it with the new band, or back to MONITORING and out of the queue if LOW (unless the
+     *       patient asked for help: then a lower band is ignored, see {@link #askForHelp}).</li>
      *   <li>RESPONDING or STABILISED: only the band is updated.</li>
      * </ul>
      *
@@ -82,6 +83,9 @@ public class CaseManager {
         }
 
         Case c = existing.get();
+        if (c.askedForHelp() && band.compareTo(c.band()) < 0) {
+            return Optional.of(c);                    // asked for help: a calmer reading never stands it down
+        }
         changeBand(c, band, events);
         switch (c.status()) {
             case MONITORING -> {
@@ -103,6 +107,50 @@ public class CaseManager {
         cases.save(c);
         publishAll(events);
         return Optional.of(c);
+    }
+
+    /**
+     * The patient asked for help themselves (the app's help button, after its countdown). With no open case, opens
+     * an ALERTED case at {@code band} and queues it. With one, marks it as asked for, raises its band to
+     * {@code band} if it was lower, and alerts and queues it if it was only being watched. From now on readings can
+     * raise the case's band but never lower it or stand it down.
+     *
+     * <p>Safe to repeat: pressing help again changes nothing more.
+     *
+     * @param patientId the patient
+     * @param band      how urgent a request for help is (the service uses HIGH: any ambulance)
+     * @return the patient's case
+     * @throws IllegalArgumentException if an argument is missing
+     */
+    public Case askForHelp(String patientId, RiskBand band) {
+        if (patientId == null || patientId.isBlank() || band == null) {
+            throw new IllegalArgumentException("patientId and band are required");
+        }
+        List<DomainEvent> events = new ArrayList<>();
+        Optional<Case> existing = cases.findOpenByPatientId(patientId);
+        Case c;
+        if (existing.isEmpty()) {
+            c = new Case(UUID.randomUUID().toString(), patientId, band, clock.instant());
+            changeStatus(c, CaseStatus.ALERTED, events);
+            c.markAskedForHelp();
+            cases.save(c);
+            queue.enqueue(c);
+        } else {
+            c = existing.get();
+            c.markAskedForHelp();
+            if (c.band().compareTo(band) < 0) {
+                changeBand(c, band, events);
+            }
+            if (c.status() == CaseStatus.MONITORING) {
+                changeStatus(c, CaseStatus.ALERTED, events);
+            }
+            cases.save(c);
+            if (c.status() == CaseStatus.ALERTED) {
+                queue.enqueue(c);                     // re-ranked with its new band
+            }
+        }
+        publishAll(events);
+        return c;
     }
 
     /**

@@ -22,6 +22,18 @@ describe('the session', () => {
     expect(homeFor({ ...NURSE, role: 'CREW', facilityId: null, unitId: 'als-1' })).toBe('/crew/als-1')
     expect(homeFor({ ...NURSE, role: 'OPERATOR', facilityId: null })).toBe('/control')
     expect(homeFor({ ...NURSE, role: 'PATIENT', facilityId: null, patientId: 'p001' })).toBe('/patient/p001')
+    expect(homeFor({ ...NURSE, role: 'NEWCOMER', facilityId: null })).toBe('/welcome/about')
+  })
+
+  it('lets a newcomer open only About you, and a new patient the steps after it', () => {
+    const newcomer: Session = { ...NURSE, role: 'NEWCOMER', facilityId: null }
+    const patient: Session = { ...NURSE, role: 'PATIENT', facilityId: null, patientId: 'm-1' }
+    expect(canOpen(newcomer, '/welcome/about')).toBe(true)
+    expect(canOpen(newcomer, '/welcome/band')).toBe(false)
+    expect(canOpen(newcomer, '/control')).toBe(false)
+    expect(canOpen(patient, '/welcome/band')).toBe(true)
+    expect(canOpen(patient, '/welcome/people')).toBe(true)
+    expect(canOpen(patient, '/welcome/about')).toBe(false)
   })
 })
 

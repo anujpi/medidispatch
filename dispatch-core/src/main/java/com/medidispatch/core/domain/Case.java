@@ -8,6 +8,9 @@ import java.time.Instant;
  * A patient has at most one open case at a time. The case carries the current {@link RiskBand}, which
  * can change while it is open (the patient gets worse or better), and its {@link CaseStatus}. Status
  * changes go through {@link #transitionTo(CaseStatus)}, which refuses illegal moves.
+ * <p>
+ * A case the patient asked for themselves ({@link #askedForHelp()}, the app's help button) is never stood down by
+ * a calm reading: a person who feels wrong may still read normal.
  */
 public class Case {
     private final String id;
@@ -15,6 +18,7 @@ public class Case {
     private CaseStatus status;
     private RiskBand band;
     private final Instant openedAt;
+    private boolean askedForHelp;
 
     /**
      * Creates a case in {@link CaseStatus#MONITORING}.
@@ -70,6 +74,31 @@ public class Case {
     }
 
     /**
+     * Like {@link #restore(String, String, CaseStatus, RiskBand, Instant)}, with whether the patient asked for help.
+     *
+     * @param askedForHelp the patient pressed the help button for this case
+     * @return the rebuilt case
+     */
+    public static Case restore(String id, String patientId, CaseStatus status, RiskBand band, Instant openedAt,
+                               boolean askedForHelp) {
+        Case c = restore(id, patientId, status, band, openedAt);
+        c.askedForHelp = askedForHelp;
+        return c;
+    }
+
+    /**
+     * The patient asked for help for this case (the app's help button). It stays marked until the case ends.
+     *
+     * @throws IllegalStateException if the case is already closed or cancelled
+     */
+    public void markAskedForHelp() {
+        if (status.isTerminal()) {
+            throw new IllegalStateException("Case " + id + " is " + status + ", nobody can ask for help on it");
+        }
+        askedForHelp = true;
+    }
+
+    /**
      * Moves the case to a new status, if the move is allowed.
      *
      * @param next the status to move to
@@ -107,5 +136,7 @@ public class Case {
     public CaseStatus status()  { return status; }
     public RiskBand band()      { return band; }
     public Instant openedAt()   { return openedAt; }
+    /** @return true if the patient asked for help themselves; such a case is never stood down by a reading */
+    public boolean askedForHelp() { return askedForHelp; }
 
 }

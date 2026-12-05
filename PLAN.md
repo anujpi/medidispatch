@@ -221,7 +221,7 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] SEC1a: OTP login and JWT on the service and the simulator (L)
 - [x] SEC1b: the web sign-in page (F, 21st.dev; Dec 4)
 - [x] SEC2a: roles, hospital and crew scoping, access log, refusals in words (L; Dec 4)
-- [ ] SEC2b: patient sign-in, device keys for wearables (L)
+- [x] SEC2b: patient sign-in, device keys for wearables (L; Dec 5)
 - [x] screens Step 1 (F): patient file with vitals trends, hospital arrivals with countdown and diversion switch,
       crew phone with working steps, patient phone; design canvas for the rest
 - [ ] crew PWA: manifest, service worker, GPS, offline, quick messages (F) — TLS on the LAN lesson (L)
@@ -235,7 +235,20 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] NEWS2 scorer (L), with the oxygen flag on readings
 - [ ] trend analysis + early-warning ladder (L)
 - [ ] "no contact" state instead of an instant fail (L)
-- [ ] patient PWA: SOS, status, ETA (F)
+- [ ] patient PWA: SOS, status, ETA (F) — now the member app below
+
+### The member app (approved Dec 5; design first in Claude design)
+- [x] A1: sign-up for anyone with a phone: newcomer token, rate-limited codes, About you with GPS home, tested
+      bands (demo band), emergency contact (L; Dec 5)
+- [ ] A2: my people: invites, per-person sharing of location, record and insurance (L)
+- [x] step 1: member shell, Home (how you are, tiles) and Settings; HTTPS on the LAN for phones (F; Dec 5)
+- [ ] step 3: typed readings with photo proof, sleep check-in, goals (F)
+- [x] step 2: hold for help, 10-second cancel countdown, help sent to the phone's GPS (HIGH, never stood down by
+      calm readings), emergency contact as a Call button (L; Dec 5)
+- [x] Help is coming, ride-app style: live map, gliding ambulance, three-height sheet, pickup -> hospital (Dec 5)
+- [ ] circle notified on help (with A2)
+- [ ] one chat per case (patient, crew, family, control room) (L)
+- [ ] Google sign-in (L, OAuth learning session); real SMS; real band pairing
 - [ ] docker-compose for the whole stack (F) — Docker networking lesson (L)
 - [ ] design pass, README, demo video (F)
 - [ ] weak-network test (DevTools Slow 3G) and a Wireshark session (L)

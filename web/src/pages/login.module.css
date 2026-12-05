@@ -46,6 +46,38 @@
   letter-spacing: -0.02em;
 }
 
+/* the headline whose last words roll up, one every 2.5 s, with a small spring */
+.head .hero {
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.roll {
+  display: block;
+  height: 1.15em;
+  overflow: hidden;
+  color: var(--accent);
+}
+
+.roll > span {
+  display: flex;
+  flex-direction: column;
+  animation: roll 10s cubic-bezier(.5, 1.6, .4, 1) infinite;
+}
+
+@keyframes roll {
+  0%, 20% { transform: translateY(0); }
+  25%, 45% { transform: translateY(-1.15em); }
+  50%, 70% { transform: translateY(-2.3em); }
+  75%, 95% { transform: translateY(-3.45em); }
+  100% { transform: translateY(-4.6em); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll > span { animation: none; }
+}
+
 .head p {
   color: var(--muted);
   font-size: var(--fs-md);
@@ -240,6 +272,27 @@
 .countdown {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.help {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.help summary {
+  width: fit-content;
+  color: var(--link);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.help ul {
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  line-height: 1.45;
 }
 
 /* ---- the panel ---- */

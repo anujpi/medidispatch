@@ -706,8 +706,12 @@ SEC security (L: login, roles operator/hospital/crew/device, hospital scoping) -
 S1, S2, M1, routing R1-R5, M1b, A1 and A2a-c (web app, control room map, alerts, case card, operator overrides; see
 "Web app") are done, screens Step 1 (see "Screens plan"), 2a NEWS2 (see "NEWS2") and 2b-1 the medical record (see
 "Medical record"), 2b-2 simulator records, SEC1a login on the service and SEC1b the web sign-in page (see "Login"). 2c hospitals by
-age is DEFERRED (user: finish the product first). SEC2a roles and scoping is done (see "Roles and scoping"). Next: SEC2b patient sign-in + device keys (L), the lost-phone
-flow, 2b-3 record screens (F, 21st), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
+age is DEFERRED (user: finish the product first). SEC2a roles and scoping, SEC2b patient sign-in + device keys, A1 member sign-up, member step 1 (Home, Settings) and
+step 2 (hold for help, countdown, the ride-app Help-is-coming screen) are done (see "Roles and scoping", "Patient
+sign-in and device keys", "Member app", "Member app steps 1-2"). Next (member app): step 3 typed readings with photo
+proof + the sleep check-in, step 4 A2 my people (invites, per-person sharing), step 5 the case chat; also the
+lost-phone / changed-number flow, Google sign-in (an OAuth learning session the user asked for), real SMS (deferred
+Dec 5: codes stay in the IntelliJ console), 2b-3 record screens (F, 21st), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
 (map views: Streets/Plain/Dark/Satellite, layer toggles, bigger markers, live speed control in the simulator
 console), then SEC security (L): login, roles (operator, hospital, crew, device), hospital scoping, personal data
 only for roles that need it, non-guessable patient ids; the simulator and map then need to log in. Then the screens.
@@ -868,6 +872,11 @@ routes and the map draws them.
   Nagar, the Silk Board closure drawn red, no console errors.
 
 ## Live map (M1, DONE)
+- RESTORED Dec 5 (user: "that was the point of the simulator, to show how it works; it isn't part of the
+  product"). The page from cd6e995^ plus a sign-in overlay (#signin: phone -> Send code -> code ->
+  /api/auth/token; token in sessionStorage "medidispatch.map.token"); api(path) adds the Bearer header and a 401
+  shows the overlay again; the live feed is read with fetch + TextDecoderStream (EventSource cannot send a header),
+  SSE blocks split by hand, retry after 2 s. Dev/demo only, never linked from the web app.
 - dispatch-service/src/main/resources/static/map.html: served by Spring Boot from static/ (no controller), open
   http://localhost:8080/map.html. One self-contained page: Leaflet 1.9.4 from unpkg with SRI integrity hashes
   (decided: Leaflet for this viewer; MapLibre stays planned for the React control room), OpenStreetMap raster tiles
@@ -1103,7 +1112,7 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
 ## Login (SEC1a DONE, Dec 3), dispatch-service package service.auth
 - User's go-ahead = Claude's recommended answers to the 5 SEC decisions: no user table (operators from config,
   hospitals by their phone, crews by the driver's phone); operators may run crew steps; map.html RETIRED (deleted
-  with ApiTest.theLiveMapPageIsServed; resources/static is gone); 12 h tokens, no refresh/revocation; no HTTPS yet.
+  with ApiTest.theLiveMapPageIsServed; RESTORED Dec 5 as the simulator's demo viewer, see "Live map"); 12 h tokens, no refresh/revocation; no HTTPS yet.
   Device-key login moved to SEC2 (only matters once roles are enforced).
 - Deps (in the local Maven cache, 4.1.1): spring-boot-starter-security-oauth2-resource-server (Boot 4 name),
   spring-boot-starter-security-test (test).
@@ -1151,7 +1160,7 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
     waving at the hospital, drifting clouds, an ECG line drawing itself; token colours; still under reduced
     motion) + role chips.
   - Checked in the browser Dec 4 with the code from the service log (demo code was not set on the service run).
-  - Patients cannot sign in yet (no PATIENT role): /patient/:id needs someone else's session until SEC2b.
+  - Patients sign in with their own phone since SEC2b (see "Patient sign-in and device keys").
 
 ## Roles and scoping (SEC2a DONE, Dec 4)
 - Decisions (user, Dec 4): 403 with a reason code AND plain words for every refusal; checks as @PreAuthorize on the
@@ -1186,3 +1195,113 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   service's words. Route /hospital/:facilityId/patients/:patientId -> PatientFilePage (no live case/timeline or
   connection badge for non-operators); HospitalPage names link there.
 - Checked in the browser Dec 4 as Jayanagar (+91 80 4100 1002, demo code) and as the operator.
+
+## Patient sign-in and device keys (SEC2b DONE, Dec 5)
+- V7__patient_phone_and_devices.sql: patients.phone (last 10 digits, unique partial index); table devices (id,
+  patient_id, key_hash UNIQUE, created_at, last_seen_at, revoked_at).
+- Role PATIENT (claim patientId; Caller.patientId) and DEVICE (never in a token). PhoneDirectory.find ends with
+  DispatchService.findPatientByPhone. Access.patient: a patient reads only themselves (details, vitals, record,
+  news2, case, help), read-only.
+- DeviceKeys (@Component): pair(patientId) -> "mdk_" + 256 random bits, shown once; only SHA-256 stored (fast hash is
+  fine for random keys); revoke(id). DeviceKeyFilter (before BearerTokenAuthenticationFilter) reads
+  "Authorization: Device <key>" and puts a DEVICE Caller in the SecurityContext; a device may only POST
+  /api/readings for its own patient. DeviceController: POST/GET /api/patients/{id}/devices, DELETE
+  /api/devices/{id} (operator).
+- GET /api/patients/{id}/help -> HelpInfo {caseId, status, band, unitType, tripStatus, etaMinutes, hospitalName,
+  at}; 404 = no open case. No other patients' data and no crew phone numbers.
+- Simulator: patient n signs in with +91 70000 nnnnn (BangaloreCity; p001 = +91 70000 00001); HttpLink.setUp pairs
+  one device per patient and sends each patient's readings with its own key.
+- Web: Role PATIENT, Session.patientId, homeFor -> /patient/{id}; PatientPage polls the patient, /help (404 -> none)
+  and vitals; HelpStatus with a lucide Ambulance/Stethoscope icon and a pulse ring while help is live; Eta counts to
+  the new value in 250 ms (rAF). Tests: NotYourScreen "a patient signed in", pages patient tests answer /help.
+
+## Member app (approved Dec 5; A1 sign-up DONE Dec 5)
+- Design: Claude design canvas "MediDispatch member app flow" (13 phone boards, private to the user):
+  https://claude.ai/artifact/FxQjTGFuKtCvhZJAjzsbAZ. Rule from the user (Dec 5): show every new front-end screen in
+  Claude design and get an ok before building it.
+- Decisions (user, Dec 5): ONE account type for everyone (family sign up the same way); every member IS a patient
+  row; codes go to any 10-digit number, with limits; the home position comes from GPS; Google sign-in later, in a
+  learning session (the user wants to learn OAuth); bands approved by hand in the DB; no passwords (a fresh code
+  every time) with a "Can't get the code?" help instead of "forgot password".
+- Bands: only bands tested for accuracy can be paired, the rest show "Being tested". The plan: test each band
+  against real medical machines; the team will also make its own band. Until then a "MediDispatch Demo band"
+  (approved in V8) shows the pairing; pairing stores nothing yet.
+- V8__members.sql: patients + date_of_birth, address_text, insurance_provider, insurance_policy,
+  insurance_valid_until, created_at; band_models (id, brand, model, measures text[], approved, approved_at), seeded
+  medidispatch-demo (approved), apple-watch, galaxy-watch, fitbit-charge (not approved). Approve:
+  UPDATE band_models SET approved = true, approved_at = now() WHERE id = '...'.
+- Auth: Role NEWCOMER (a proved phone with no account; Identity.newcomer; token 30 min,
+  TokenIssuer.NEWCOMER_LIFETIME). AuthController.code: any 10-digit number gets a code, always 202, if
+  CodeLimiter allows "ip:<remoteAddr>" (codes-per-address-hour=10) and "phone:<10 digits>" (codes-per-phone-hour=3)
+  (record AuthController.CodeLimits, bean in SecurityConfig). token: verify on the normalised phone, then
+  directory.find(phone).orElse(newcomer). CodeLimiter: per key Deque<Instant> over 1 h, in memory (ponytail-marked).
+  Note: with the demo code on, ANY number can become a newcomer (dev only; the startup warning says so).
+- SecurityConfig URL rules: POST /api/me hasRole NEWCOMER; GET /api/bands authenticated; /api/** for OPERATOR,
+  HOSPITAL, CREW, PATIENT (so a newcomer gets 403 elsewhere).
+- service.Members (@Service): create(patient, record, extras) @Transactional (409 via IllegalStateException if the
+  phone has an account; registerPatient + saveRecord + UPDATE of the V8 columns); newId() "m-" + 8 hex;
+  setEmergencyContact (UPDATE emergency_name/phone; 404 if none); bands() approved first. Records Extras, BandModel.
+- api.SignUpRequest(name, dateOfBirth, sex, bloodGroup, home Coordinates, address, allergies, conditions,
+  insuranceProvider, insurancePolicy, insuranceValidUntil): checks in the constructor (400), age from the birthday,
+  toPatient(phone) / toRecord() / toExtras(). api.MeController: POST /api/me -> 201 PATIENT Token; PUT
+  /api/me/emergency-contact (core Contact) -> 204; GET /api/bands.
+- Tests: AuthTest (+newcomer token only opens sign-up, +no code for a short number; limits set high via
+  properties; CatchCodes is public), CodeLimiterTest 2, SignUpRequestTest 2, MeTest 4.
+- Web: Role NEWCOMER, homeFor -> /welcome/about; canOpen: /welcome/band and /welcome/people only for PATIENT.
+  api/me.ts (signUp, setEmergencyContact, bands). LoginPage kept (21st.dev split form): "New here? The same code
+  makes your account." and a "Can't get the code?" <details>. pages/welcome/: AboutPage (name, date of birth, sex
+  and blood-group chips, "Use my location" via navigator.geolocation with a settings hint when refused, address,
+  TagInput for allergies and conditions, insurance in a <details>; saving swaps the session for the patient's),
+  BandPage (tested bands pickable, others "Being tested"; demo pairing "Looking for your band" PAIRING_MS 1600 ->
+  "Paired. This is a demo"; "I don't have a band"), PeoplePage (emergency contact -> home; "Skip for now"; invites
+  "come next"), Steps (3 bars), welcome.module.css (tokens only; chips/buttons press to .97, ticks pop, the pairing
+  dot breathes; all off under reduced motion). welcome.test.tsx 7, auth.test +1.
+- Checked in the browser Dec 5 by the user: a new number goes through all three steps to the patient screen, and
+  signs straight in the second time.
+- Totals Dec 5: about 1,194 Java tests and 98 web tests, all passing.
+
+## Member app steps 1-2 and the Help-is-coming screen (DONE Dec 5)
+- Step 1, the member shell: member/MemberShell.tsx (bottom bar Home, Vitals, My people, Settings), initials.ts,
+  SoonPage (Vitals and My people placeholders), SettingsPage (profile, Band -> /welcome/band, Emergency contact ->
+  /welcome/people, ThemePicker, Sign out). pages/PatientPage.tsx is Home: date and greeting, the HowYouAre ring
+  (VITAL_SIGNS / outOfRange from vitals.ts), tiles (TILE_LABEL Heart, Oxygen, Blood pressure, Temperature), NoBand
+  cards, HelpStatus with "See who is coming", and HoldButton when there is no open help.
+- Bottom bar: a floating pill; the open tab widens and shows its name (expandable-tabs idea from 21st.dev, rebuilt
+  in CSS: no Tailwind, shadcn or framer-motion in this project). Touch drag across it like the iOS 26 tab bar: a
+  glass .bubble follows the finger, the tab under it becomes the open one (so the bar grows and shrinks), letting go
+  navigates (navigator.vibrate on Android). Mouse and keyboard are plain NavLinks.
+- Page changes: react-router viewTransition on member links and navigate calls; base.css cross-fades the root in
+  .18 s; the bar has view-transition-name tab-bar so it stays and morphs. Off under reduced motion; old browsers just
+  switch pages.
+- Sign-in page: the h1 is a rolling headline "Help that comes" + in minutes / to your door / day and night / when
+  you're alone (CSS keyframes, aria-label HERO_NAME, tests match /^Help that comes/).
+- HTTPS for phones: @vitejs/plugin-basic-ssl in mode "phone"; `npm run dev:phone` = vite --mode phone --host
+  (https://<laptop LAN IP>:5173; the phone accepts the self-signed certificate once). The Browser pane cannot open it
+  (untrusted certificate).
+- Step 2, asking for help: Case.askedForHelp (markAskedForHelp; restore overload), V9__asked_for_help.sql (cases
+  .asked_for_help boolean). CaseManager.askForHelp(patientId, band): opens an ALERTED case or raises the open one
+  (band never lowered, MONITORING -> ALERTED), enqueues; handle() never stands down an asked-for case on a calm
+  reading. DispatchService.askForHelp(patientId, Location) (moves the patient to the phone's GPS if given, band HIGH:
+  any ambulance) and cancelMyHelp (409 once ARRIVED or TRANSPORTING; "Cancelled by the patient"). MeController:
+  POST /api/me/help (optional {latitude, longitude}, both or neither) -> 201 HelpInfo; DELETE /api/me/help -> 204.
+- HelpInfo (GET /api/patients/{id}/help) now: caseId, status, band, askedForHelp, unitType, unitId, tripStatus,
+  etaMinutes, hospitalName, hospitalPhone, hospitalLatitude, hospitalLongitude, patient lat/lon, unit lat/lon,
+  driverName (first name) and driverPhone (only while ASSIGNED or EN_ROUTE), at.
+- Web step 2: HoldButton (HOLD_MS 1500, pointer and keyboard), CountdownPage (/patient/:id/sos, 10 s, GPS into a ref,
+  phases counting/sending/sent/cancelled/failed, "Call 108" on failure), emergency.ts (108), helperWords.ts.
+- Help is coming (/patient/:id/help, EmergencyPage), redesigned ride-app style after the user compared it with
+  Rapido and Uber: full-screen HelpMap, a white back button, a red 108 button riding on the sheet, and BottomSheet
+  (member/BottomSheet.tsx) resting at three heights (down: status, title like "Ambulance arriving in 6 min", rolling
+  tips, a progress bar; middle, the start: + the crew with the unit id as a big plate and a Call pill; up: + call the
+  emergency contact and "I'm all right, cancel help" with a confirm). Drag, flick (one height) or tap the handle;
+  rubber-band past the ends; focus inside raises it. Polls every 2 s (REFRESH_MS).
+- HelpMap: the app's Esri grey map from map/tiles.ts (shared with the control room's LiveMap) plus the Esri
+  reference (street names) layer; a dark route (askRoute/ahead); the ambulance seen from above, rotated to its
+  heading (ignores moves under ~2 m); each position glided over 2 s with requestAnimationFrame and the view following
+  (fitBounds animate). Coming: your dot at home with a black minutes box. Riding (TRANSPORTING): an H hospital
+  marker gets the minutes, the route goes there, and your dot rides with the ambulance.
+- Lesson (Dec 5): free sim units do not report positions while parked (only busy ones do), and the sim makes some
+  crews never answer on purpose. A "skip silent units" dispatcher rule was tried and reverted: it made parked units
+  unsendable (SimulationTest caught it).
+- Design canvas boards updated: 1 Welcome (rolling hero), 6 Home (expandable tabs), 12 Help is coming (ride-app).
+- Totals Dec 5: 1,202 Java tests (core 735, sim 109, fx 22, routing 78, service 258) and 110 web tests, all passing.

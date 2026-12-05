@@ -56,10 +56,27 @@ export interface HelpInfo {
   caseId: string
   status: CaseStatus
   band: RiskBand
+  /** the patient pressed the help button for this case */
+  askedForHelp: boolean
   unitType: ResourceType | null
+  /** that unit's id, shown where a number plate would be */
+  unitId: string | null
   tripStatus: TripStatus | null
   etaMinutes: number | null
   hospitalName: string | null
+  hospitalPhone: string | null
+  /** where that hospital is: the destination once the patient is picked up */
+  hospitalLatitude: number | null
+  hospitalLongitude: number | null
+  /** where help is going (the patient's position) */
+  patientLatitude: number
+  patientLongitude: number
+  /** where the unit is now; null while none is sent */
+  unitLatitude: number | null
+  unitLongitude: number | null
+  /** the driver's first name and phone, only while the unit is on its way to the patient */
+  driverName: string | null
+  driverPhone: string | null
   at: string
 }
 

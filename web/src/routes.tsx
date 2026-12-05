@@ -8,6 +8,13 @@ import { PatientFilePage } from './pages/PatientFilePage'
 import { PatientPage } from './pages/PatientPage'
 import { LoginPage } from './pages/LoginPage'
 import { RequireLogin } from './components/RequireLogin'
+import { CountdownPage } from './member/CountdownPage'
+import { EmergencyPage } from './member/EmergencyPage'
+import { SettingsPage } from './member/SettingsPage'
+import { SoonPage } from './member/SoonPage'
+import { AboutPage } from './pages/welcome/AboutPage'
+import { BandPage } from './pages/welcome/BandPage'
+import { PeoplePage } from './pages/welcome/PeoplePage'
 
 /**
  * Address -> page. The four apps share this one web app; each has its own address. Every page but /login needs a
@@ -26,6 +33,14 @@ export function AppRoutes() {
         <Route path="/hospital/:facilityId/patients/:patientId" element={<PatientFilePage />} />
         <Route path="/crew/:unitId" element={<CrewPage />} />
         <Route path="/patient/:patientId" element={<PatientPage />} />
+        <Route path="/patient/:patientId/settings" element={<SettingsPage />} />
+        <Route path="/patient/:patientId/sos" element={<CountdownPage />} />
+        <Route path="/patient/:patientId/help" element={<EmergencyPage />} />
+        <Route path="/patient/:patientId/vitals" element={<SoonPage what="vitals" />} />
+        <Route path="/patient/:patientId/people" element={<SoonPage what="people" />} />
+        <Route path="/welcome/about" element={<AboutPage />} />
+        <Route path="/welcome/band" element={<BandPage />} />
+        <Route path="/welcome/people" element={<PeoplePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

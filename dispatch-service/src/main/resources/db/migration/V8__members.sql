@@ -18,6 +18,10 @@ CREATE TABLE band_models (
     approved_at timestamptz
 );
 
+-- The demo band stands in for the band we will make, so the pairing screen can be shown before any real band passes.
+INSERT INTO band_models (id, brand, model, measures, approved, approved_at) VALUES
+    ('medidispatch-demo', 'MediDispatch', 'Demo band', ARRAY['HEART_RATE', 'SPO2', 'SLEEP'], true, now());
+
 INSERT INTO band_models (id, brand, model, measures) VALUES
     ('apple-watch',   'Apple',   'Watch Series 9+', ARRAY['HEART_RATE', 'SPO2', 'SLEEP']),
     ('galaxy-watch',  'Samsung', 'Galaxy Watch 6+', ARRAY['HEART_RATE', 'SPO2', 'SLEEP']),

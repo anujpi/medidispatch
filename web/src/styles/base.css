@@ -55,7 +55,26 @@ a:hover {
   background: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
+/* moving between pages (links with viewTransition): a quick cross-fade; parts with their own name, such as the
+   member app's bottom bar, stay put and morph to their new size */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: .18s;
+  animation-timing-function: ease-out;
+}
+
+::view-transition-group(*) {
+  animation-duration: .3s;
+  animation-timing-function: cubic-bezier(.25, 1.2, .4, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;

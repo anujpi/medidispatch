@@ -75,7 +75,7 @@ public class JdbcCaseQueue implements CaseQueue {
         return jdbc.sql("""
                 UPDATE cases SET queued = false
                 WHERE id = (SELECT id FROM cases %s LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING id, patient_id, status, band, opened_at
+                RETURNING id, patient_id, status, band, opened_at, asked_for_help
                 """.formatted(MOST_URGENT_FIRST))
                 .query((rs, rowNum) -> JdbcCaseRepository.toCase(rs))
                 .optional();
@@ -112,7 +112,7 @@ public class JdbcCaseQueue implements CaseQueue {
      */
     @Override
     public Optional<Case> peekNext() {
-        return jdbc.sql("SELECT id, patient_id, status, band, opened_at FROM cases " + MOST_URGENT_FIRST + " LIMIT 1")
+        return jdbc.sql("SELECT id, patient_id, status, band, opened_at, asked_for_help FROM cases " + MOST_URGENT_FIRST + " LIMIT 1")
                 .query((rs, rowNum) -> JdbcCaseRepository.toCase(rs))
                 .optional();
     }

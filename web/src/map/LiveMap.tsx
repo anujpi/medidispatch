@@ -5,23 +5,10 @@ import type { LiveSnapshot } from '../api/types'
 import { BAND, UNIT_TYPE } from '../labels'
 import css from './map.module.css'
 import { ahead, askRoute, type LatLon, type Leg } from './routes'
-
-/**
- * Esri's grey canvas maps: no labels and no colour, so the markers carry the meaning (ISA-101: a neutral base).
- * Light for the cream theme, dark for navy and charcoal. They stop at zoom 16; closer in their tiles are enlarged.
- */
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/'
-const LIGHT = ESRI + 'World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'
-const DARK = ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
-const CREDIT = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+import { TILE_CREDIT, TILE_MAX_NATIVE_ZOOM, tileUrl } from './tiles'
 
 const BENGALURU: LatLon = [12.97, 77.59]
 const CROSS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1h5v4.5H15v5h-4.5V15h-5v-4.5H1v-5h4.5z"/></svg>'
-
-function tileUrl(): string {
-  const theme = document.documentElement.dataset.theme
-  return theme === 'navy' || theme === 'charcoal' ? DARK : LIGHT
-}
 
 /** One thing to show as a marker: where, how it looks (CSS classes), its size, and its hover text. */
 interface Spot {
@@ -73,7 +60,7 @@ export function LiveMap({ snapshot, selectedCaseId, onSelectCase }: {
   // the map itself: made once, its base map following the theme
   useEffect(() => {
     const map = L.map(box.current!, { zoomSnap: 0.5 }).setView(BENGALURU, 12)
-    const tiles = L.tileLayer(tileUrl(), { maxZoom: 19, maxNativeZoom: 16, attribution: CREDIT }).addTo(map)
+    const tiles = L.tileLayer(tileUrl(), { maxZoom: 19, maxNativeZoom: TILE_MAX_NATIVE_ZOOM, attribution: TILE_CREDIT }).addTo(map)
     const themeWatch = new MutationObserver(() => {
       tiles.setUrl(tileUrl())
     })

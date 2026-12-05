@@ -25,7 +25,7 @@ import java.util.Optional;
  */
 public class JdbcCaseRepository implements CaseRepository {
 
-    private static final String COLUMNS = "id, patient_id, status, band, opened_at";
+    private static final String COLUMNS = "id, patient_id, status, band, opened_at, asked_for_help";
 
     private final JdbcClient jdbc;
 
@@ -49,17 +49,18 @@ public class JdbcCaseRepository implements CaseRepository {
             throw new IllegalArgumentException("case is required");
         }
         jdbc.sql("""
-                INSERT INTO cases (id, patient_id, status, band, opened_at)
-                VALUES (:id, :patientId, :status, :band, :openedAt)
+                INSERT INTO cases (id, patient_id, status, band, opened_at, asked_for_help)
+                VALUES (:id, :patientId, :status, :band, :openedAt, :askedForHelp)
                 ON CONFLICT (id) DO UPDATE SET
                     patient_id = excluded.patient_id, status = excluded.status, band = excluded.band,
-                    opened_at = excluded.opened_at
+                    opened_at = excluded.opened_at, asked_for_help = excluded.asked_for_help
                 """)
                 .param("id", c.id())
                 .param("patientId", c.patientId())
                 .param("status", c.status().name())
                 .param("band", c.band().name())
                 .param("openedAt", DbTime.toDb(c.openedAt()))
+                .param("askedForHelp", c.askedForHelp())
                 .update();
     }
 
@@ -115,6 +116,7 @@ public class JdbcCaseRepository implements CaseRepository {
                 rs.getString("patient_id"),
                 CaseStatus.valueOf(rs.getString("status")),
                 RiskBand.valueOf(rs.getString("band")),
-                DbTime.fromDb(rs, "opened_at"));
+                DbTime.fromDb(rs, "opened_at"),
+                rs.getBoolean("asked_for_help"));
     }
 }

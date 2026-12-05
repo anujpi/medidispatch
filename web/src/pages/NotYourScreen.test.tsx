@@ -47,7 +47,7 @@ describe('a hospital signed in', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in as someone else' }))
 
     expect(currentSession()).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Sign in to MediDispatch' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
   })
 
   it('reads a refused patient file in the service\'s words', async () => {
@@ -77,8 +77,8 @@ describe('a patient signed in', () => {
   it('is taken from Home to their own screen', async () => {
     openAt('/')
 
-    expect(await screen.findByText('Hello, Asha')).toBeInTheDocument()
-    expect(screen.getByText('Your readings look normal')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /, Asha$/ })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
 
   it("is told another patient's screen is not theirs", () => {

@@ -1,0 +1,46 @@
+import { del, getJson, postJson, putJson } from './client'
+import type { Session } from './auth'
+import type { HelpInfo } from './types'
+
+/** The member's own account (A1): POST /api/me, PUT /api/me/emergency-contact, GET /api/bands; help (step 2). */
+
+export type Sex = 'FEMALE' | 'MALE' | 'OTHER'
+
+/** The "About you" answers, as POST /api/me takes them. */
+export interface SignUp {
+  name: string
+  dateOfBirth: string
+  sex: Sex
+  bloodGroup: string | null
+  home: { latitude: number; longitude: number }
+  address: string
+  allergies: string[]
+  conditions: string[]
+  insuranceProvider: string
+  insurancePolicy: string
+  insuranceValidUntil: string | null
+}
+
+/** A band someone can pick; only approved ones (tested for accuracy) can be paired. */
+export interface BandModel {
+  id: string
+  brand: string
+  model: string
+  measures: string[]
+  approved: boolean
+}
+
+/** @returns the new patient's session, which replaces the newcomer's */
+export const signUp = (body: SignUp) => postJson<Session>('/api/me', body)
+
+export const setEmergencyContact = (name: string, phone: string) =>
+  putJson('/api/me/emergency-contact', { name, phone })
+
+export const bands = () => getJson<BandModel[]>('/api/bands')
+
+/** Asks for help (after the countdown); `where` is the phone's position, or null to send help home. */
+export const askForHelp = (where: { latitude: number; longitude: number } | null) =>
+  postJson<HelpInfo>('/api/me/help', where ?? undefined)
+
+/** The member is okay: calls the help off (409 once the crew is with them). */
+export const cancelHelp = () => del('/api/me/help')

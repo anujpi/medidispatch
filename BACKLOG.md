@@ -130,14 +130,12 @@ Ordered roughly by priority inside each group.
       list only the units that can serve the case.
 - [ ] **Audit trail.** Overrides are an event and a log line; who did it, and a stored record, come with the
       login (SEC).
-- [ ] **Control room map: incidents and a legend.** The dev map (map.html) shows road incidents and a legend;
-      the control room's map has neither yet.
+- [ ] **Control room map: incidents and a legend.** The simulator's demo map (map.html, restored Dec 5) shows road
+      incidents and a legend; the control room's map has neither yet.
 - [ ] **Alert sound, vitals in the case card, "unit not answering" alerts.**
 
 ## Login (after SEC1a)
 
-- [ ] **Patients cannot sign in.** There is no PATIENT role, so the patient screen needs someone else's sign-in
-      (planned in SEC2b).
 - [ ] **Sign-in is per tab.** The token is in sessionStorage: a new tab means signing in again. Fine for shared
       control-room machines; revisit with refresh tokens.
 - [ ] **Lost phone or new number (the "forgot password" of a phone login).** There is no password to forget: the
@@ -151,17 +149,45 @@ Ordered roughly by priority inside each group.
 - [ ] **Care link is 30 days from dispatch.** Counted from when the ambulance was sent (assigned_at), not from
       arrival; and a patient re-admitted elsewhere stays visible to the first hospital until then.
 - [ ] **Real SMS.** Login codes go to the service log (`LogOtpSender`); production needs an SMS `OtpSender`, and no
-      codes in the log.
+      codes in the log. India requires DLT registration (a registered business, sender name and message template,
+      2-4 weeks) for normal routes. Options looked at Dec 5: (A) Twilio's international route, no DLT, costs more,
+      the trial only texts verified numbers: one `TwilioSmsSender`, switched on by env vars; (B) Firebase phone
+      sign-in (Google sends and checks the code; 10 free a day), fits with the Google sign-in session; (C) MSG91
+      with DLT, cheapest, once there is a company. Recommended A now, C later. Deferred: codes stay in the console.
 - [ ] **Staff accounts.** One login per hospital (its phone) and per unit (the driver's phone); several people per
       hospital, and crews beyond the driver, need a users table.
 - [ ] **Refresh and revocation.** A token works until it expires (12 h). Log out everywhere / a stolen phone needs a
       revocation list or short tokens with refresh.
 - [ ] **Codes kept in memory.** A restart forgets pending codes and several service copies would not share them.
-- [ ] **Rate limits on `/api/auth/*`.** Per phone there is a 30 s resend gap and 5 tries; nothing limits one caller
-      trying many phones.
-- [ ] **HTTPS.** Tokens travel in clear text over plain HTTP; with the crew app on the LAN (TLS lesson).
-- [ ] **Road incidents in the control room.** `map.html` (retired with login) drew them; the control room's map
-      does not yet.
+- [ ] **Rate limits are per copy and in memory.** Since A1: 3 codes an hour per number and 10 per address
+      (CodeLimiter), plus the 30 s resend gap and 5 tries per code. A restart forgets the counts, several copies
+      would not share them, and old keys are never removed. A shared store (Redis) when there are several copies.
+      Behind a proxy, the address is the proxy's: read X-Forwarded-For from a trusted proxy then.
+- [ ] **The demo code makes anyone a newcomer.** With MEDIDISPATCH_DEMO_CODE set, any number can sign in and make an
+      account without receiving a code. Dev only; never set it on a real server.
+- [ ] **Changed number or lost phone for members.** A member who changes number has to make a new account; moving
+      the old account over (proved some other way: Google, the emergency contact, or the control room) is to design.
+- [ ] **Google sign-in.** Planned as a learning session on OAuth / OpenID Connect first (user, Dec 5).
+- [ ] **Band pairing is a demo.** "Pair this band" stores nothing; real pairing binds a device key (SEC2b) to the
+      band model. Bands are approved by hand in the database (band_models.approved); an admin screen later.
+- [ ] **Sign-up asks once.** No screen yet to edit About you, insurance or the emergency contact after sign-up
+      (Settings in the design).
+- [ ] **HTTPS.** Tokens travel in clear text over plain HTTP; with the crew app on the LAN (TLS lesson). For phone
+      testing, `npm run dev:phone` serves the web app over HTTPS with a self-signed certificate (dev only); the
+      service itself is still plain HTTP behind Vite's proxy.
+- [ ] **Help is coming: what is not real yet.** The "Message" pill calls the driver until the case chat exists; the
+      emergency contact is a Call button (nobody is called for the patient); the circle is not told (A2). Units have
+      no number plate stored, so the unit id is shown in its place. The screen polls every 2 s; the live feed (SSE)
+      would be lighter. The road on the patient's map is drawn by askRoute, not the trip's real route.
+- [ ] **Map tiles.** Both maps use Esri's public grey Canvas tiles (and the reference labels on the patient's);
+      check Esri's terms or get a tile agreement before real use.
+- [ ] **Old browsers.** Page cross-fades need View Transitions (recent Chrome, Safari 18+); older ones switch pages
+      without them. Dragging across the tab bar is for touch; iPhones give no vibration.
+- [ ] **Free units do not report while parked** (simulator, and probably real crews' phones to save battery). The
+      dispatcher cannot tell a parked unit from a dead one; a heartbeat from idle units would let it skip silent
+      ones (a plain "skip silent" rule was tried Dec 5 and broke the simulator).
+- [ ] **Road incidents in the control room.** `map.html` (the simulator's demo map) draws them; the control room's
+      map does not yet.
 
 ## Simulator (planned runs)
 

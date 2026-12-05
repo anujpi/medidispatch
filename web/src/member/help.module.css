@@ -1,0 +1,559 @@
+/* Asking for help (design screens 11 and 12): the hold button, the red countdown, and "Help is coming".
+   Motion: the hold ring fills over --hold-ms, the countdown ring winds down by the second, the tick pops, the home dot
+   breathes; all off under reduced motion (the countdown still counts). */
+
+.hold {
+  position: relative;
+  overflow: hidden;
+  margin-top: auto;
+  height: 60px;
+  border: none;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--critical);
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  animation: halo 2.4s ease-in-out infinite;
+  transition: transform .12s;
+}
+
+.hold > :not(.holdFill) { position: relative; }
+
+.holdFill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: rgba(0, 0, 0, .22);
+}
+
+.holding { transform: scale(.98); }
+
+.holding .holdFill {
+  transform: scaleX(1);
+  transition: transform var(--hold-ms) linear;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* ---- the countdown ---- */
+.red {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 64px 24px calc(28px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  background: var(--critical);
+  color: #fff;
+  text-align: center;
+}
+
+.red h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.red p {
+  max-width: 320px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.spaced { margin-top: 100px !important; }
+
+.timer {
+  position: relative;
+  width: 220px;
+  height: 220px;
+}
+
+.timer b {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 84px;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.timerBack,
+.timerLeft {
+  fill: none;
+  stroke-width: 12;
+}
+
+.timerBack { stroke: rgba(255, 255, 255, .22); }
+
+.timerLeft {
+  stroke: #fff;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.white {
+  margin-top: auto;
+  width: 100%;
+  max-width: 420px;
+  height: 60px;
+  border: none;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  background: #fff;
+  color: #a12a2e;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform .12s;
+}
+
+.white:active { transform: scale(.97); }
+
+.plain {
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tick {
+  margin-top: 80px;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--critical);
+  animation: pop .3s ease-out;
+}
+
+/* ---- help is coming: a ride-app screen, a quiet map with a white sheet over it ---- */
+.page {
+  max-width: 460px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--s8) var(--s5) var(--s6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.track {
+  --ink: #1c1b19;
+  --grey: #5e6670;
+  --soft: #eef0f2;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* where help is going: a dark dot with a fading ring */
+.mapHome span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: #1c1b19;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .3), 0 0 0 0 rgba(28, 27, 25, .35);
+  animation: breathe 2s ease-out infinite;
+}
+
+.mapUnit svg {
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3));
+  transition: transform .4s ease-out;
+}
+
+/* the destination hospital, once you are picked up */
+.mapHospital span {
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 2px solid #d13438;
+  background: #fff;
+  color: #d13438;
+  font: 800 14px/1 Inter, system-ui, sans-serif;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
+}
+
+.mapLine {
+  stroke: #1c1b19;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+/* the minutes in a black box over the dot */
+.mapLabel {
+  min-width: 44px;
+  padding: 6px 8px 5px;
+  border: 0;
+  border-radius: 10px;
+  background: #1c1b19;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: 600 10px/1 Inter, system-ui, sans-serif;
+}
+
+.mapLabel b { font-size: 20px; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.mapLabel::before { border-top-color: #1c1b19; }
+
+.round {
+  position: absolute;
+  top: calc(var(--s5) + env(safe-area-inset-top));
+  left: var(--s4);
+  z-index: 500;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #1c1b19;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
+}
+
+/* the sheet: white, square-ish corners, no animation so it is simply there */
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 500;
+  max-width: 460px;
+  max-height: 70vh;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, .12);
+  touch-action: none;
+  will-change: transform;
+  transition: transform .34s cubic-bezier(.2, .9, .3, 1);
+}
+
+/* white under the sheet, for when it is pulled up past the top */
+.sheet::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 80px;
+  background: #fff;
+}
+
+/* following the finger: no easing, or it lags behind */
+.sheetDragging { transition: none; }
+
+.sos {
+  position: absolute;
+  top: -52px;
+  left: var(--s4);
+  height: 40px;
+  padding: 0 14px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 20px;
+  background: #fff;
+  color: #d13438;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.handle {
+  align-self: stretch;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+}
+
+.handle span {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #d5d9de;
+}
+
+/* the part that shows when the sheet is pulled up */
+.more {
+  display: flex;
+  flex-direction: column;
+}
+
+.statusBlock {
+  padding: 10px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-bottom: 1px solid var(--soft);
+}
+
+.statusBlock h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* one tip at a time, rolling up every 3 seconds */
+.tips {
+  height: 20px;
+  overflow: hidden;
+  color: var(--grey);
+  font-size: 14px;
+}
+
+.tips > div {
+  display: flex;
+  flex-direction: column;
+  animation: tips 9s cubic-bezier(.6, 0, .3, 1) infinite;
+}
+
+.tips span { height: 20px; line-height: 20px; }
+
+.progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #1c1b19;
+  transition: width 1.8s linear;
+}
+
+.crew {
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.who > span { font-size: 13px; color: var(--grey); }
+.who > span:first-child { font-size: 14px; }
+
+.plate {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vehicle {
+  position: relative;
+  width: 92px;
+  height: 56px;
+  flex: none;
+}
+
+.vehicle svg { position: absolute; right: 0; top: 6px; }
+
+.vehicle span {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #dfe8f4;
+  color: #3867a8;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.talk {
+  padding: 0 18px 14px;
+  display: flex;
+  gap: 10px;
+}
+
+.pill,
+.circle {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 24px;
+  background: var(--soft);
+  color: #1c1b19;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform .12s ease-out;
+}
+
+.pill { flex: 1; padding: 0 18px; }
+.circle { width: 48px; flex: none; justify-content: center; }
+
+.row {
+  min-height: 52px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 0;
+  border-top: 1px solid var(--soft);
+  background: none;
+  color: #1c1b19;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .12s;
+}
+
+.row span { flex: 1; }
+.row > svg:last-child:not(:first-child) { color: #9aa0a8; }
+.row:active { background: var(--soft); }
+.pill:active, .circle:active, .sos:active, .round:active { transform: scale(.95); }
+
+.confirm {
+  margin: 0 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: 14px;
+  background: #fbeceb;
+}
+
+.confirm p { margin: 0; font-size: var(--fs-md); }
+
+.cancelYes,
+.keep {
+  height: 46px;
+  border: 0;
+  border-radius: 24px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancelYes { background: #d13438; color: #fff; }
+.keep { background: #fff; color: #1c1b19; }
+
+.back {
+  align-self: center;
+  padding: var(--s2);
+  color: var(--link);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.problem {
+  margin: 0 18px;
+  color: var(--critical);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.page .problem { margin: 0; }
+
+.muted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+@keyframes tips {
+  0%, 30% { transform: translateY(0); }
+  33%, 63% { transform: translateY(-20px); }
+  66%, 96% { transform: translateY(-40px); }
+  100% { transform: translateY(-60px); }
+}
+
+@keyframes halo {
+  0%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--critical) 14%, transparent); }
+  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--critical) 8%, transparent); }
+}
+
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@keyframes breathe {
+  from { box-shadow: 0 1px 4px rgba(0, 0, 0, .3), 0 0 0 0 rgba(28, 27, 25, .35); }
+  to { box-shadow: 0 1px 4px rgba(0, 0, 0, .3), 0 0 0 18px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hold, .tick, .mapHome span, .tips > div { animation: none; }
+  .holding .holdFill, .timerLeft, .white, .hold, .mapUnit svg, .progress span, .sheet, .pill, .circle, .row { transition: none; }
+}

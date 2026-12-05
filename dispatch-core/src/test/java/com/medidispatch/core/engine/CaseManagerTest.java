@@ -477,4 +477,62 @@ public class CaseManagerTest {
         assertEquals(ResourceStatus.ASSIGNED, resources.findById("als-1").get().status());
         assertEquals(0, queue.size());
     }
+
+    // ---------- asking for help (the app's help button) ----------
+
+    @Test
+    void askingForHelpWithNoCaseOpensAnAlertedQueuedCaseMarkedAsAskedFor() {
+        Case c = manager.askForHelp("p1", RiskBand.HIGH);
+
+        assertEquals(CaseStatus.ALERTED, c.status());
+        assertEquals(RiskBand.HIGH, c.band());
+        assertTrue(reload(c).askedForHelp());
+        assertEquals(1, queue.size());
+    }
+
+    @Test
+    void aCalmReadingNeverStandsDownACaseThePatientAskedFor() {
+        Case c = manager.askForHelp("p1", RiskBand.HIGH);
+
+        manager.handle(assessment("p1", RiskBand.LOW));
+
+        assertEquals(CaseStatus.ALERTED, reload(c).status());
+        assertEquals(RiskBand.HIGH, reload(c).band());
+        assertEquals(1, queue.size());
+    }
+
+    @Test
+    void aWorseReadingStillRaisesACaseThePatientAskedFor() {
+        Case c = manager.askForHelp("p1", RiskBand.HIGH);
+
+        manager.handle(assessment("p1", RiskBand.CRITICAL));
+
+        assertEquals(RiskBand.CRITICAL, reload(c).band());
+    }
+
+    @Test
+    void askingForHelpOnAWatchedCaseAlertsItAndRaisesItsBand() {
+        Case c = manager.handle(assessment("p1", RiskBand.MEDIUM)).orElseThrow();
+        manager.handle(assessment("p1", RiskBand.LOW));             // back to MONITORING, out of the queue
+        assertEquals(CaseStatus.MONITORING, reload(c).status());
+
+        Case again = manager.askForHelp("p1", RiskBand.HIGH);
+
+        assertEquals(c.id(), again.id());
+        assertEquals(CaseStatus.ALERTED, reload(c).status());
+        assertEquals(RiskBand.HIGH, reload(c).band());
+        assertEquals(1, queue.size());
+    }
+
+    @Test
+    void askingTwiceKeepsOneCaseAndNeverLowersItsBand() {
+        manager.handle(assessment("p1", RiskBand.CRITICAL));
+
+        Case c = manager.askForHelp("p1", RiskBand.HIGH);
+        Case again = manager.askForHelp("p1", RiskBand.HIGH);
+
+        assertEquals(c.id(), again.id());
+        assertEquals(RiskBand.CRITICAL, reload(c).band());
+        assertEquals(1, queue.size());
+    }
 }
