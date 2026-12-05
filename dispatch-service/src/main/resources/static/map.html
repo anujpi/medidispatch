@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediDispatch live map</title>
+<!--
+  The live map: a viewer for the service's live feed (GET /api/live, a full picture every second), drawn on
+  OpenStreetMap streets with Leaflet. Served by Spring Boot from static/, so it needs no controller.
+  Everything shown comes from the feed, plus two read-only questions: the way by road for each trip
+  (GET /api/route, asked once per trip leg, the same question the simulated crew asks, so both get the same line)
+  and the incidents on the roads (GET /api/incidents, every 5 seconds). Nothing here changes anything in the service.
+
+  Safety: names and phone numbers come from the API, so they are always inserted as TEXT (textContent), never as
+  HTML: a name like "<script>" must show as those characters, not run.
+  Map styles (top right): Streets (OpenStreetMap), Plain and Dark (Esri's light and dark grey canvas), Satellite (Esri
+  World Imagery), each with the credit it requires; layer toggles for each kind of marker. Both choices are
+  remembered in this browser (localStorage).
+  ponytail: these public tile servers are fine for development and a demo (light use, credited); production needs
+  its own tile server or a paid provider.
+  Sign-in: a demo tool for watching the simulator, not part of the product (the React control room is). Every /api
+  call needs a token since SEC1, so the page asks for the control-room phone and its code once, keeps the token for
+  this tab (sessionStorage), sends it as a header, and reads the live feed with fetch (EventSource cannot send one).
+-->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root {
+    --panel: #14181f; --panel-2: #1d232c; --text: #e8ebef; --muted: #9aa3ad; --line: #2c3440;
+    --medium: #e0b400; --high: #f07c00; --critical: #d62828; --low: #8a8a8a;
+    --available: #2a9d4b; --assigned: #2f6fde; --offline: #8a8f96; --hospital: #c8102e; --clinic: #11998e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display: flex; background: var(--panel); color: var(--text); }
+  #map { flex: 1; height: 100%; }
+  #panel { width: 320px; height: 100%; overflow-y: auto; padding: 16px; background: var(--panel);
+           border-left: 1px solid var(--line); }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; }
+  #connection { font-size: 12px; color: var(--muted); }
+  #connection.live::before { content: "\25CF  "; color: var(--available); }
+  #connection.down::before { content: "\25CF  "; color: var(--critical); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .hospital-row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-bottom: 6px;
+                  background: var(--panel-2); border-radius: 8px; cursor: pointer; }
+  .hospital-row:hover { outline: 1px solid var(--line); }
+  .hospital-row small { color: var(--muted); display: block; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 10px; white-space: nowrap; align-self: center; }
+  .tag.open { background: #1f3d2a; color: #7fdc9c; }
+  .tag.diverting { background: #45202a; color: #ff9aa8; }
+  .legend div { display: flex; align-items: center; gap: 8px; margin: 3px 0; color: var(--muted); font-size: 12px; }
+  .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  /* markers (Leaflet divIcons: plain HTML, styled here) */
+  /* every icon is centred on its point (iconSize null puts the icon's top-left corner there) */
+  .facility { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700;
+              border: 2px solid #fff; outline: 1px solid rgba(0,0,0,.6); box-shadow: 0 1px 5px rgba(0,0,0,.6);
+              transform: translate(-50%, -50%); }
+  .facility.hospital { width: 34px; height: 34px; border-radius: 8px; background: var(--hospital); font-size: 18px; }
+  .facility.hospital.diverting { background: #7d7d7d; }
+  .facility.clinic { width: 26px; height: 26px; border-radius: 50%; background: var(--clinic); font-size: 15px; }
+  .case { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; outline: 1px solid rgba(0,0,0,.6);
+          box-shadow: 0 0 5px rgba(0,0,0,.7); transform: translate(-50%, -50%); }
+  .case.MEDIUM { background: var(--medium); } .case.HIGH { background: var(--high); }
+  .case.CRITICAL { background: var(--critical); } .case.LOW { background: var(--low); }
+  .case.waiting { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { scale: 1.5; } }                   /* "scale", so the centring transform stays */
+  .unit { padding: 2px 6px; border-radius: 5px; color: #fff; font-size: 12px; font-weight: 700;
+          border: 2px solid #fff; outline: 1px solid rgba(0,0,0,.6); box-shadow: 0 1px 4px rgba(0,0,0,.6);
+          white-space: nowrap; transform: translate(-50%, -50%); display: inline-block; }
+  .unit.AVAILABLE { background: var(--available); } .unit.ASSIGNED { background: var(--assigned); }
+  .unit.OFFLINE { background: var(--offline); }
+  .popup b { display: block; margin-bottom: 2px; }
+  .popup div { color: #444; }
+
+  @media (max-width: 760px) {
+    body { flex-direction: column; }
+    #map { height: 60%; flex: none; }
+    #panel { width: 100%; height: 40%; border-left: none; border-top: 1px solid var(--line); }
+  }
+  #signin { position: fixed; inset: 0; z-index: 2000; display: none; place-items: center;
+            background: rgba(10, 12, 16, .82); }
+  #signin.open { display: grid; }
+  #signin form { width: 300px; padding: 20px; border-radius: 12px; background: var(--panel-2);
+                 border: 1px solid var(--line); display: grid; gap: 10px; }
+  #signin input, #signin button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
+  #signin input { background: var(--panel); color: var(--text); }
+  #signin button { background: var(--assigned); color: #fff; border: 0; cursor: pointer; }
+  #signin small { color: var(--muted); }
+  #signin .error { color: #ff9aa8; }
+</style>
+</head>
+<body>
+<div id="signin">
+  <form id="signin-form">
+    <h1>Sign in to watch the city</h1>
+    <small>The control-room phone. The code is printed in the service's console.</small>
+    <input id="signin-phone" type="tel" placeholder="Phone" autocomplete="tel" required>
+    <input id="signin-code" inputmode="numeric" placeholder="6-digit code" autocomplete="one-time-code" hidden>
+    <button id="signin-go" type="submit">Send code</button>
+    <small id="signin-error" class="error"></small>
+  </form>
+</div>
+<div id="map"></div>
+<aside id="panel">
+  <h1>MediDispatch live map</h1>
+  <div id="connection" class="down">connecting…</div>
+
+  <h2>Right now</h2>
+  <div class="grid">
+    <div class="stat"><b id="units-available">0</b><span>units available</span></div>
+    <div class="stat"><b id="units-busy">0</b><span>units busy</span></div>
+    <div class="stat"><b id="cases-open">0</b><span>open cases</span></div>
+    <div class="stat"><b id="cases-critical">0</b><span>critical</span></div>
+    <div class="stat"><b id="trips-active">0</b><span>trips under way</span></div>
+    <div class="stat"><b id="trips-transporting">0</b><span>to hospital</span></div>
+  </div>
+
+  <h2>Hospitals</h2>
+  <div id="hospitals"></div>
+
+  <h2>Legend</h2>
+  <div class="legend">
+    <div><span class="swatch" style="background:var(--critical)"></span>critical case (pulses while waiting)</div>
+    <div><span class="swatch" style="background:var(--high)"></span>high</div>
+    <div><span class="swatch" style="background:var(--medium)"></span>medium</div>
+    <div><span class="swatch" style="background:var(--available)"></span>unit available</div>
+    <div><span class="swatch" style="background:var(--assigned)"></span>unit on a trip</div>
+    <div><span class="swatch" style="background:var(--offline)"></span>unit offline</div>
+    <div><span class="swatch" style="background:var(--hospital);border-radius:3px"></span>hospital (grey: diversion)</div>
+    <div><span class="swatch" style="background:var(--clinic)"></span>clinic</div>
+    <div><span class="swatch" style="background:#2f6fde;border-radius:2px;height:4px"></span>route still to drive (red: patient on board)</div>
+    <div><span class="swatch" style="background:rgba(240,124,0,.35);border:2px solid #f07c00"></span>traffic jam</div>
+    <div><span class="swatch" style="background:rgba(214,40,40,.35);border:2px solid #d62828"></span>road closed</div>
+  </div>
+</aside>
+
+<script>
+  // ---- sign-in: the token for this tab, sent with every call; a 401 asks again ----
+  const TOKEN_KEY = 'medidispatch.map.token';
+  let token = sessionStorage.getItem(TOKEN_KEY);
+  const signin = document.getElementById('signin');
+  const phoneInput = document.getElementById('signin-phone');
+  const codeInput = document.getElementById('signin-code');
+  const go = document.getElementById('signin-go');
+  const signinError = document.getElementById('signin-error');
+
+  function askSignIn() {
+    token = null;
+    sessionStorage.removeItem(TOKEN_KEY);
+    codeInput.hidden = true; codeInput.required = false; codeInput.value = '';
+    go.textContent = 'Send code';
+    signin.classList.add('open');
+  }
+
+  function post(path, body) {
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  }
+
+  document.getElementById('signin-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    signinError.textContent = '';
+    try {
+      if (codeInput.hidden) {
+        await post('/api/auth/code', { phone: phoneInput.value });
+        codeInput.hidden = false; codeInput.required = true; codeInput.focus();
+        go.textContent = 'Sign in';
+        return;
+      }
+      const r = await post('/api/auth/token', { phone: phoneInput.value, code: codeInput.value.trim() });
+      if (!r.ok) { signinError.textContent = 'That code is wrong or has expired.'; return; }
+      token = (await r.json()).token;
+      sessionStorage.setItem(TOKEN_KEY, token);
+      signin.classList.remove('open');
+      start();
+    } catch {
+      signinError.textContent = 'The service is not answering.';
+    }
+  });
+
+  // a GET with the token; a 401 means the sign-in ended: ask again
+  function api(path) {
+    return fetch(path, { headers: { Authorization: 'Bearer ' + token } }).then(r => {
+      if (r.status === 401) askSignIn();
+      return r;
+    });
+  }
+
+  // ---- the map, starting over Bangalore ----
+  const map = L.map('map').setView([12.97, 77.59], 12);
+
+  // map styles: one is shown at a time
+  const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  // Plain and Dark are Esri's grey canvas maps (no labels, so the markers stand out); CARTO's free tiles now need an
+  // API key. The canvas maps stop at zoom 16, so closer in their tiles are enlarged (maxNativeZoom).
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const CANVAS = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community';
+  const styles = {
+    'Streets': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM }),
+    'Plain': L.tileLayer(ESRI + 'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                         { maxZoom: 19, maxNativeZoom: 16, attribution: CANVAS }),
+    'Dark': L.tileLayer(ESRI + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                        { maxZoom: 19, maxNativeZoom: 16, attribution: CANVAS }),
+    'Satellite': L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                             { maxZoom: 19, attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community' })
+  };
+
+  // what is drawn, one group per kind, so each can be switched off while it keeps updating
+  const facilityGroup = L.layerGroup(), caseGroup = L.layerGroup(), unitGroup = L.layerGroup(),
+        routeGroup = L.layerGroup(), incidentGroup = L.layerGroup();
+  const overlays = { 'Hospitals and clinics': facilityGroup, 'Patients': caseGroup, 'Units': unitGroup,
+                     'Routes': routeGroup, 'Incidents': incidentGroup };
+
+  // remembered choices; storage can be missing or blocked (private windows), so every use is guarded
+  function load(key, fallback) {
+    try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not remembered, that is all */ }
+  }
+  const chosenStyle = load('medidispatch.style', 'Streets');
+  (styles[chosenStyle] || styles['Streets']).addTo(map);
+  const hidden = load('medidispatch.hidden', []);
+  for (const [name, group] of Object.entries(overlays)) {
+    if (!hidden.includes(name)) group.addTo(map);
+  }
+  L.control.layers(styles, overlays, { collapsed: false }).addTo(map);
+  map.on('baselayerchange', e => save('medidispatch.style', e.name));
+  map.on('overlayadd overlayremove', () => {
+    save('medidispatch.hidden', Object.keys(overlays).filter(name => !map.hasLayer(overlays[name])));
+  });
+
+  // markers and lines by id, so each picture updates them in place instead of redrawing everything
+  const facilityMarkers = new Map();
+  const caseMarkers = new Map();
+  const unitMarkers = new Map();
+  const tripLines = new Map();
+  const incidentCircles = new Map();
+  // the way by road per trip leg ("trip|patient" or "trip|hospital"): { points, next } once fetched; points null
+  // while the question is out or if there was no answer (then the straight line is drawn)
+  const routes = new Map();
+  let fitted = false;
+
+  const UNIT_LABEL = { AMBULANCE_ALS: 'ALS', AMBULANCE_BLS: 'BLS', NURSE: 'N', DOCTOR: 'D', COURIER: 'C' };
+  const TRIP_COLOUR = { ASSIGNED: '#8fb3ff', EN_ROUTE: '#2f6fde', ARRIVED: '#2f6fde', TRANSPORTING: '#c8102e' };
+
+  // ---- safe HTML building: every value goes in as text ----
+  function node(tag, className, text) {
+    const n = document.createElement(tag);
+    if (className) n.className = className;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+
+  function popup(title, lines) {
+    const box = node('div', 'popup');
+    box.appendChild(node('b', null, title));
+    for (const line of lines) {
+      if (line) box.appendChild(node('div', null, line));
+    }
+    return box;
+  }
+
+  // creates the marker the first time an id is seen, moves and refreshes it after that
+  function upsert(store, group, id, latLng, html, className, data, popupFor) {
+    let marker = store.get(id);
+    if (!marker) {
+      marker = L.marker(latLng, { icon: L.divIcon({ html: '', className: '' }) }).addTo(group);
+      marker.bindPopup(() => popupFor(marker.data));
+      store.set(id, marker);
+    }
+    marker.data = data;
+    marker.setLatLng(latLng);
+    if (marker.shown !== className + '|' + html) {           // only rebuild the icon when its look changes
+      const div = document.createElement('div');
+      div.className = className;
+      div.textContent = html;
+      marker.setIcon(L.divIcon({ html: div, className: '', iconSize: null }));
+      marker.shown = className + '|' + html;
+    }
+    return marker;
+  }
+
+  // removes markers whose ids are no longer in the picture
+  function prune(store, seen) {
+    for (const [id, layer] of store) {
+      if (!seen.has(id)) {
+        layer.remove();                                       // from its group (and the map, if shown)
+        store.delete(id);
+      }
+    }
+  }
+
+  // ---- one picture from the feed ----
+  function render(s) {
+    const facilities = new Map(s.facilities.map(f => [f.id, f]));
+    const cases = new Map(s.openCases.map(c => [c.id, c]));
+    const units = new Map(s.units.map(u => [u.id, u]));
+    const inbound = new Map();
+    for (const t of s.activeTrips) {
+      if (t.status === 'TRANSPORTING' && t.hospitalId) {
+        inbound.set(t.hospitalId, (inbound.get(t.hospitalId) || 0) + 1);
+      }
+    }
+
+    for (const f of s.facilities) {
+      const hospital = f.kind === 'HOSPITAL';
+      const cls = 'facility ' + (hospital ? 'hospital' : 'clinic') + (hospital && !f.accepting ? ' diverting' : '');
+      upsert(facilityMarkers, facilityGroup, f.id, [f.latitude, f.longitude], hospital ? 'H' : '+', cls,
+        { ...f, inbound: inbound.get(f.id) || 0 },
+        d => popup(d.name, [
+          d.kind === 'HOSPITAL' ? (d.accepting ? 'Accepting patients' : 'ON DIVERSION') : 'Clinic (no emergency department)',
+          d.capabilities.length ? 'Services: ' + d.capabilities.join(', ') : null,
+          d.kind === 'HOSPITAL' ? 'Patients on the way in: ' + d.inbound : null,
+          'Phone: ' + (d.phone || '-')
+        ])).setZIndexOffset(1000);
+    }
+    prune(facilityMarkers, facilities);
+
+    for (const c of s.openCases) {
+      const cls = 'case ' + c.band + (c.status === 'ALERTED' ? ' waiting' : '');
+      upsert(caseMarkers, caseGroup, c.id, [c.latitude, c.longitude], '', cls, c,
+        d => popup(d.patientName ? d.patientName + ', ' + d.age + ' ' + (d.sex || '').charAt(0) : d.patientId, [
+          d.band + ' - ' + d.status,
+          'Patient ' + d.patientId,
+          'Case opened ' + new Date(d.openedAt).toLocaleTimeString()
+        ])).setZIndexOffset(500);
+    }
+    prune(caseMarkers, cases);
+
+    for (const u of s.units) {
+      upsert(unitMarkers, unitGroup, u.id, [u.latitude, u.longitude], UNIT_LABEL[u.type] || '?', 'unit ' + u.status, u,
+        d => popup(d.id + ' (' + d.type + ')', [
+          d.status,
+          d.driver ? 'Driver: ' + d.driver.name + ', ' + d.driver.phone : 'Driver: -',
+          'Base: ' + (facilities.get(d.baseId) ? facilities.get(d.baseId).name : (d.baseId || '-'))
+        ]));
+    }
+    prune(unitMarkers, units);
+
+    // trips: the road still ahead of the unit, to where it is going (the patient, or the hospital while transporting)
+    const tripIds = new Set();
+    const legKeys = new Set();
+    for (const t of s.activeTrips) {
+      const unit = units.get(t.unitId);
+      const target = t.status === 'TRANSPORTING' ? facilities.get(t.hospitalId) : cases.get(t.caseId);
+      if (!unit || !target) continue;
+      tripIds.add(t.id);
+      const key = t.id + '|' + (t.status === 'TRANSPORTING' ? 'hospital' : 'patient');
+      legKeys.add(key);
+      if (!routes.has(key)) askRoute(key, unit, target);
+      const points = ahead(routes.get(key), [unit.latitude, unit.longitude], [target.latitude, target.longitude]);
+      const style = { color: TRIP_COLOUR[t.status] || '#2f6fde', weight: 4, opacity: 0.85,
+                      dashArray: t.role === 'SUPPORT' ? '6 6' : null };
+      let line = tripLines.get(t.id);
+      if (!line) {
+        line = L.polyline(points, style).addTo(routeGroup);
+        tripLines.set(t.id, line);
+      } else {
+        line.setLatLngs(points);
+        line.setStyle(style);
+      }
+    }
+    prune(tripLines, tripIds);
+    for (const key of routes.keys()) {
+      if (!legKeys.has(key)) routes.delete(key);              // the leg is over
+    }
+
+    // the side panel
+    const count = (list, test) => list.filter(test).length;
+    setText('units-available', count(s.units, u => u.status === 'AVAILABLE'));
+    setText('units-busy', count(s.units, u => u.status === 'ASSIGNED'));
+    setText('cases-open', s.openCases.length);
+    setText('cases-critical', count(s.openCases, c => c.band === 'CRITICAL'));
+    setText('trips-active', s.activeTrips.length);
+    setText('trips-transporting', count(s.activeTrips, t => t.status === 'TRANSPORTING'));
+    renderHospitals(s.facilities.filter(f => f.kind === 'HOSPITAL'), inbound);
+    document.getElementById('connection').textContent = 'live, ' + new Date(s.at).toLocaleTimeString();
+
+    if (!fitted && s.facilities.length) {                     // zoom to the city once
+      // re-measure first: if the page was laid out while hidden or tiny, Leaflet would think the map has almost no
+      // size and zoom in to a single street; maxZoom keeps it at city level whatever happens
+      map.invalidateSize();
+      map.fitBounds(L.latLngBounds(s.facilities.map(f => [f.latitude, f.longitude])),
+        { padding: [40, 40], maxZoom: 13 });
+      fitted = true;
+    }
+  }
+
+  // asks the service once for this leg's way by road, from where the unit is now (siren on, like the crew)
+  function askRoute(key, unit, target) {
+    const leg = { points: null, next: 0 };
+    routes.set(key, leg);
+    const q = new URLSearchParams({ fromLat: unit.latitude, fromLon: unit.longitude,
+                                    toLat: target.latitude, toLon: target.longitude, emergency: true });
+    api('/api/route?' + q)
+      .then(r => r.ok ? r.json() : null)
+      .then(answer => { if (answer) leg.points = answer.points; })
+      .catch(() => {});                                       // no answer: the straight line stays
+  }
+
+  // the part of the route still ahead: from the unit, through the route points after the one it is nearest to.
+  // The search only moves forward, so a road that passes near itself cannot make the line jump back.
+  function ahead(leg, unitPoint, targetPoint) {
+    if (!leg || !leg.points) return [unitPoint, targetPoint];
+    const pts = leg.points;
+    const cos = Math.cos(unitPoint[0] * Math.PI / 180);
+    let best = leg.next, bestDist = Infinity;
+    for (let i = leg.next; i < pts.length; i++) {
+      const dLat = pts[i][0] - unitPoint[0], dLon = (pts[i][1] - unitPoint[1]) * cos;
+      const d = dLat * dLat + dLon * dLon;
+      if (d < bestDist) { bestDist = d; best = i; }
+    }
+    leg.next = best;
+    return [unitPoint, ...pts.slice(best + 1)];
+  }
+
+  // ---- incidents on the roads: circles, red when closed, orange for a jam ----
+  function renderIncidents(list) {
+    const seen = new Set();
+    for (const i of list) {
+      seen.add(i.id);
+      const closed = i.speedFactor === 0;
+      const style = { color: closed ? '#d62828' : '#f07c00', fillOpacity: 0.25, weight: 2 };
+      let circle = incidentCircles.get(i.id);
+      if (!circle) {
+        circle = L.circle([i.centre.latitude, i.centre.longitude], { ...style, radius: i.radiusMetres }).addTo(incidentGroup);
+        incidentCircles.set(i.id, circle);
+      } else {
+        circle.setLatLng([i.centre.latitude, i.centre.longitude]);
+        circle.setRadius(i.radiusMetres);
+        circle.setStyle(style);
+      }
+      circle.bindPopup(popup(i.id, [
+        closed ? 'Road closed' : 'Traffic jam: ' + Math.round(i.speedFactor * 100) + '% of normal speed',
+        Math.round(i.radiusMetres) + ' m around'
+      ]));
+    }
+    prune(incidentCircles, seen);
+  }
+
+  function pollIncidents() {
+    if (!token) return;
+    api('/api/incidents')
+      .then(r => r.ok ? r.json() : null)
+      .then(list => { if (list) renderIncidents(list); })
+      .catch(() => {});
+  }
+  setInterval(pollIncidents, 5000);
+
+  let hospitalsShown = '';
+
+  // rebuilds the list only when something in it changed: rebuilding every second would swallow clicks
+  function renderHospitals(hospitals, inbound) {
+    const key = JSON.stringify(hospitals.map(h => [h.id, h.name, h.accepting, h.capabilities, inbound.get(h.id) || 0]));
+    if (key === hospitalsShown) return;
+    hospitalsShown = key;
+    const list = document.getElementById('hospitals');
+    list.replaceChildren();
+    for (const h of hospitals) {
+      const row = node('div', 'hospital-row');
+      const left = node('div');
+      left.appendChild(node('div', null, h.name));
+      const coming = inbound.get(h.id) || 0;
+      left.appendChild(node('small', null,
+        (h.capabilities.length ? h.capabilities.join(', ') : 'emergency only') + ' · ' + coming + ' on the way'));
+      row.appendChild(left);
+      row.appendChild(node('span', 'tag ' + (h.accepting ? 'open' : 'diverting'), h.accepting ? 'open' : 'diversion'));
+      row.addEventListener('click', () => {
+        map.setView([h.latitude, h.longitude], 15);
+        if (!map.hasLayer(facilityGroup)) facilityGroup.addTo(map);   // a popup needs its marker on the map
+        facilityMarkers.get(h.id).openPopup();
+      });
+      list.appendChild(row);
+    }
+  }
+
+  function setText(id, value) {
+    document.getElementById(id).textContent = value;
+  }
+
+  // ---- the live feed: one full picture every second, read with fetch so the token goes as a header ----
+  const connection = document.getElementById('connection');
+
+  function down() {
+    connection.className = 'down';
+    connection.textContent = 'reconnecting…';
+  }
+
+  async function readFeed() {
+    if (!token) return;
+    try {
+      const r = await api('/api/live');
+      if (r.status === 401) return;                          // the sign-in box is open; start() runs again after
+      if (!r.ok || !r.body) throw new Error('feed ' + r.status);
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      let rest = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        rest = (rest + value).replace(/\r\n/g, '\n');
+        let end;
+        while ((end = rest.indexOf('\n\n')) >= 0) {
+          const block = rest.slice(0, end);
+          rest = rest.slice(end + 2);
+          let name = 'message', data = '';
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) name = line.slice(6).trim();
+            else if (line.startsWith('data:')) data += line.slice(5).replace(/^ /, '');
+          }
+          if (name === 'snapshot' && data) {
+            connection.className = 'live';
+            connection.textContent = 'live';
+            render(JSON.parse(data));
+          }
+        }
+      }
+    } catch {
+      // dropped: try again below
+    }
+    down();
+    setTimeout(readFeed, 2000);
+  }
+
+  // after a sign-in: open the feed and fetch the incidents now (the 5 s timer keeps them fresh)
+  function start() {
+    readFeed();
+    pollIncidents();
+  }
+
+  if (token) start(); else askSignIn();
+</script>
+</body>
+</html>

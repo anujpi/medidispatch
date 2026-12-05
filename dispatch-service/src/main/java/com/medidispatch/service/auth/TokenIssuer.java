@@ -19,6 +19,9 @@ import java.time.Instant;
 // mitigation; a revocation list or refresh tokens come later (BACKLOG).
 public class TokenIssuer {
 
+    /** A newcomer's token only has to last through sign-up. */
+    public static final Duration NEWCOMER_LIFETIME = Duration.ofMinutes(30);
+
     private final JwtEncoder encoder;
     private final Clock clock;
     private final Duration lifetime;
@@ -40,7 +43,7 @@ public class TokenIssuer {
      */
     public Token issue(Identity who) {
         Instant now = clock.instant();
-        Instant expires = now.plus(lifetime);
+        Instant expires = now.plus(who.role() == Role.NEWCOMER ? NEWCOMER_LIFETIME : lifetime);
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer("medidispatch")
                 .subject(who.phone())
@@ -53,9 +56,12 @@ public class TokenIssuer {
         if (who.unitId() != null) {
             claims.claim("unitId", who.unitId());
         }
+        if (who.patientId() != null) {
+            claims.claim("patientId", who.patientId());
+        }
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
-        return new Token(token, who.role(), who.facilityId(), who.unitId(), expires);
+        return new Token(token, who.role(), who.facilityId(), who.unitId(), who.patientId(), expires);
     }
 
     /**
@@ -67,5 +73,5 @@ public class TokenIssuer {
      * @param unitId     their unit, or null
      * @param expiresAt  when it stops working
      */
-    public record Token(String token, Role role, String facilityId, String unitId, Instant expiresAt) {}
+    public record Token(String token, Role role, String facilityId, String unitId, String patientId, Instant expiresAt) {}
 }

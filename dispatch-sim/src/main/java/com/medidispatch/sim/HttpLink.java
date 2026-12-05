@@ -97,6 +97,7 @@ final class HttpLink implements CityLink {
     private final Map<String, Instant> onSceneSince = new LinkedHashMap<>();
     private final Set<String> transporting = new HashSet<>();
 
+    private final ConcurrentHashMap<String, String> deviceKeys = new ConcurrentHashMap<>();   // patient -> key
     private final AtomicLong readings = new AtomicLong();
     private final AtomicLong tripsSeen = new AtomicLong();
     private final AtomicLong tripsFinished = new AtomicLong();
@@ -175,6 +176,16 @@ final class HttpLink implements CityLink {
         for (Patient p : plan.patients()) {
             created("/api/patients", patientBody(p));
         }
+        // every patient's wearable is paired, and from now on sends its readings with its own key (SEC2b)
+        for (Patient p : plan.patients()) {
+            String path = "/api/patients/" + p.id() + "/devices";
+            ServiceClient.Response r = service.post(path, null);
+            if (!r.ok()) {
+                throw new IllegalStateException("POST " + path + " answered " + r.status()
+                        + (r.body() == null ? "" : ": " + ServiceClient.text(r.body(), "detail")));
+            }
+            deviceKeys.put(p.id(), ServiceClient.text(r.body(), "key"));
+        }
         for (Patient p : plan.patients()) {
             String path = "/api/patients/" + p.id() + "/record";
             ServiceClient.Response r = service.put(path, plan.medical().get(p.id()).body());
@@ -231,7 +242,10 @@ final class HttpLink implements CityLink {
     public void reading(VitalsReading reading) {
         VitalsReading now = retimed(reading, Instant.now());
         onSender(() -> {
-            if (call(service.post("/api/readings", now), "reading")) {
+            String key = deviceKeys.get(now.patientId());
+            ServiceClient.Response r = key == null ? service.post("/api/readings", now)
+                    : service.postAsDevice("/api/readings", now, key);
+            if (call(r, "reading")) {
                 readings.incrementAndGet();
             }
         });
@@ -592,6 +606,9 @@ final class HttpLink implements CityLink {
         body.put("sex", who.sex().name());
         if (p.emergencyContact().isPresent()) {
             body.put("emergencyContact", contact(p.emergencyContact().get()));
+        }
+        if (p.phone().isPresent()) {
+            body.put("phone", p.phone().get());
         }
         return body;
     }

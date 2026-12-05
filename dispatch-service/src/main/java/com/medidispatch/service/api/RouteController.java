@@ -8,6 +8,7 @@ import com.medidispatch.routing.Incident;
 import com.medidispatch.routing.RoadTravelTime;
 import com.medidispatch.routing.TrafficModel;
 import com.medidispatch.service.NotFoundException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -88,6 +89,7 @@ public class RouteController {
      *
      * @param request where, how big, how slow
      */
+    @PreAuthorize("@access.operator('close a road')")
     @PostMapping("/incidents")
     @ResponseStatus(HttpStatus.CREATED)
     public void addIncident(@RequestBody IncidentRequest request) {
@@ -110,6 +112,7 @@ public class RouteController {
      *
      * @param id the incident
      */
+    @PreAuthorize("@access.operator('reopen a road')")
     @DeleteMapping("/incidents/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeIncident(@PathVariable String id) {

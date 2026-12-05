@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { currentSession, SIGNED_OUT_EVENT } from '../api/auth'
+import { canOpen, currentSession, homeFor, SIGNED_OUT_EVENT } from '../api/auth'
+import { NotYourScreen } from '../pages/NotYourScreen'
 
 /**
  * Wraps every screen but the sign-in page: with no valid session it sends the person to /login, remembering where
  * they were going (?next=...). If the service ends the sign-in while they are on a screen (a 401), the app follows
- * the same way.
+ * the same way. Signed in but on someone else's screen (SEC2a): Home sends them to their own, anything else shows
+ * {@link NotYourScreen}.
  */
 export function RequireLogin() {
   const location = useLocation()
@@ -18,9 +20,14 @@ export function RequireLogin() {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut)
   }, [])
 
-  if (!currentSession()) {
+  const session = currentSession()
+  if (!session) {
     const next = location.pathname + location.search
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
+  }
+  if (!canOpen(session, location.pathname)) {
+    if (location.pathname === '/') return <Navigate to={homeFor(session)} replace />
+    return <NotYourScreen session={session} />
   }
   return <Outlet />
 }

@@ -103,7 +103,8 @@ final class BangaloreCity {
         List<Patient> patients = new ArrayList<>();
         for (int i = 1; i <= config.patientCount(); i++) {
             Contact emergency = dice.nextDouble() < 0.7 ? randomContact(dice) : null;
-            patients.add(new Patient(String.format("p%03d", i), randomPoint(dice), randomDetails(dice), emergency));
+            patients.add(new Patient(String.format("p%03d", i), randomPoint(dice), randomDetails(dice), emergency)
+                    .withPhone(patientPhone(i)));
         }
 
         // the records use their own randomness, so the city's layout stays exactly what the seed gave before
@@ -152,6 +153,17 @@ final class BangaloreCity {
         int age = dice.nextDouble() < 0.1 ? dice.nextInt(18) : 30 + dice.nextInt(56);
         String first = sex == Sex.MALE ? pick(MEN, dice) : pick(WOMEN, dice);
         return new PersonDetails(first + " " + pick(SURNAMES, dice), age, sex);
+    }
+
+    /**
+     * The phone patient number {@code n} signs in with: +91 70000 then n in five digits (p001 is +91 70000 00001).
+     * Starts with 7, so it never matches a made-up mobile (those start with 9).
+     *
+     * @param n the patient's number (1 for p001)
+     * @return the phone
+     */
+    static String patientPhone(int n) {
+        return String.format("+91 70000 %05d", n);
     }
 
     private static Contact randomContact(Random dice) {

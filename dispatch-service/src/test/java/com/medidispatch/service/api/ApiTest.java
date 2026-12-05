@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestDatabaseConfig.class)
-@WithMockUser   // signed in: these tests are about the API's behaviour; logging in is AuthTest's job
+@WithMockUser(roles = "OPERATOR")   // the control room, who may do everything: these tests are about the API's behaviour; who may do what is AccessTest's job
 class ApiTest {
 
     @Autowired

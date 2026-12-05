@@ -27,4 +27,17 @@ public class InMemoryPatientRepository implements PatientRepository {
         }
         return Optional.ofNullable(byId.get(id));
     }
+
+    @Override
+    public Optional<Patient> findByPhone(String phone) {
+        if(phone == null){
+            throw new IllegalArgumentException("phone is required");
+        }
+        for (Patient p : byId.values()) {
+            if (phone.equals(p.phone().orElse(null))) {
+                return Optional.of(p);
+            }
+        }
+        return Optional.empty();
+    }
 }

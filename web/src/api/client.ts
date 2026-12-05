@@ -3,15 +3,18 @@ import type { ProblemDetail } from './types'
 
 /**
  * A request that did not succeed. {@code status} is the HTTP status, or 0 when the service could not be reached at
- * all (it is down, or the network is), so screens can tell "not found" from "offline".
+ * all (it is down, or the network is), so screens can tell "not found" from "offline". {@code reason} is the
+ * service's short code for a refusal (e.g. NOT_YOUR_PATIENT), and the message its words for it.
  */
 export class ApiError extends Error {
   readonly status: number
+  readonly reason: string | null
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, reason: string | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.reason = reason
   }
 
   /** @returns true when no answer came back at all */
@@ -54,21 +57,21 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   const text = await response.text()
   if (!response.ok) {
-    throw new ApiError(response.status, problemMessage(text, response.status))
+    const problem = readProblem(text)
+    throw new ApiError(response.status, problem.detail ?? problem.title ?? `The service answered ${response.status}`,
+      problem.reason ?? null)
   }
   return (text === '' ? undefined : JSON.parse(text)) as T
 }
 
-// the ProblemDetail's "detail" if the body is one, else a plain message
-function problemMessage(text: string, status: number): string {
+// the ProblemDetail, if the body is one
+function readProblem(text: string): ProblemDetail {
   try {
-    const problem = JSON.parse(text) as ProblemDetail
-    if (problem.detail) return problem.detail
-    if (problem.title) return problem.title
+    const problem = JSON.parse(text) as ProblemDetail | null
+    return problem && typeof problem === 'object' ? problem : {}
   } catch {
-    // not JSON: fall through
+    return {}
   }
-  return `The service answered ${status}`
 }
 
 /** GET a JSON resource. */

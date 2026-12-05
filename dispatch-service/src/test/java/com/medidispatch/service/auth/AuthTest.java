@@ -37,15 +37,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Logging in over HTTP, the way the web app and the simulator do: ask for a code, trade it for a token, then use the
  * token. Codes are caught by a test sender instead of the log.
  */
-@SpringBootTest(properties = "medidispatch.security.operators=+91 98450 12345")
+@SpringBootTest(properties = {"medidispatch.security.operators=+91 98450 12345",
+        "medidispatch.security.codes-per-address-hour=1000"})
 @AutoConfigureMockMvc
 @Import({TestDatabaseConfig.class, AuthTest.CatchCodes.class})
-class AuthTest {
+public class AuthTest {
 
     /** Keeps every code "sent", by phone, so a test can type it in. */
     @TestConfiguration
-    static class CatchCodes {
-        static final Map<String, String> SENT = new ConcurrentHashMap<>();
+    public static class CatchCodes {
+        public static final Map<String, String> SENT = new ConcurrentHashMap<>();
 
         @Bean
         @Primary
@@ -111,10 +112,26 @@ class AuthTest {
     }
 
     @Test
-    void askingForACodeLooksTheSameForAnUnknownPhoneAndSendsNothing() throws Exception {
+    void anUnknownPhoneGetsACodeAndANewcomerTokenThatOnlyOpensSignUp() throws Exception {
         askForCode("+91 91234 00000");
+        String code = CatchCodes.SENT.get("9123400000");
+        assertNotNull(code);
 
-        assertNull(CatchCodes.SENT.get("9123400000"));
+        String answer = http.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\": \"91234 00000\", \"code\": \"" + code + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("NEWCOMER"))
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(answer, "$.token");
+
+        http.perform(get("/api/bands").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        http.perform(get("/api/facilities").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aNumberWithoutTenDigitsGetsNothing() throws Exception {
+        askForCode("12345");
+        assertFalse(CatchCodes.SENT.containsKey("12345"));
     }
 
     @Test

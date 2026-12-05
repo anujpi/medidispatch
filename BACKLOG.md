@@ -137,9 +137,19 @@ Ordered roughly by priority inside each group.
 ## Login (after SEC1a)
 
 - [ ] **Patients cannot sign in.** There is no PATIENT role, so the patient screen needs someone else's sign-in
-      (planned in SEC2).
+      (planned in SEC2b).
 - [ ] **Sign-in is per tab.** The token is in sessionStorage: a new tab means signing in again. Fine for shared
       control-room machines; revisit with refresh tokens.
+- [ ] **Lost phone or new number (the "forgot password" of a phone login).** There is no password to forget: the
+      code goes to the phone. What can go wrong is the phone: (1) a hospital or driver changes number: the control
+      room changes it (operator-only screen + endpoint, logged); (2) a phone is lost or stolen: the control room
+      blocks it at once, and its tokens stop working (needs the revocation list, see "Refresh and revocation");
+      (3) an operator loses their phone: another operator, or the config. Self-service "I lost my phone" by email
+      is a later option. Plan: after SEC2b.
+- [ ] **Control-room reads are not logged.** The access log holds hospital and crew looks only; operators' reads
+      (and writes to the record) should be logged too, and a screen should show "who has seen this patient".
+- [ ] **Care link is 30 days from dispatch.** Counted from when the ambulance was sent (assigned_at), not from
+      arrival; and a patient re-admitted elsewhere stays visible to the first hospital until then.
 - [ ] **Real SMS.** Login codes go to the service log (`LogOtpSender`); production needs an SMS `OtpSender`, and no
       codes in the log.
 - [ ] **Staff accounts.** One login per hospital (its phone) and per unit (the driver's phone); several people per

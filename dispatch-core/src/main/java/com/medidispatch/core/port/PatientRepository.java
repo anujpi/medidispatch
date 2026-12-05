@@ -23,4 +23,12 @@ public interface PatientRepository {
      * @return the patient, or empty if there is none with that id
      */
     Optional<Patient> findById(String id);
+
+    /**
+     * Finds the patient who signs in with this phone (SEC2b).
+     *
+     * @param phone the number exactly as stored (the service keeps the last 10 digits)
+     * @return the patient, or empty if no patient has this phone
+     */
+    Optional<Patient> findByPhone(String phone);
 }

@@ -1,5 +1,6 @@
 import { ClipboardList, Phone } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { currentSession } from '../api/auth'
 import { getJson } from '../api/client'
 import type { LiveSnapshot, PatientInfo, VitalsReading } from '../api/types'
 import { useLiveSnapshot } from '../api/useLiveSnapshot'
@@ -29,6 +30,8 @@ export function PatientFilePage() {
   const { patientId = '' } = useParams()
   const id = encodeURIComponent(patientId)
   const { snapshot, connected } = useLiveSnapshot()
+  // the live case and timeline come from the control room's city feed; a hospital sees the file without them
+  const live = currentSession()?.role === 'OPERATOR'
   const record = usePolling(`patient|${patientId}`, () => getJson<PatientInfo>(`/api/patients/${id}`), 60_000)
   const vitals = usePolling(`vitals|${patientId}`,
     () => getJson<VitalsReading[]>(`/api/patients/${id}/vitals?hours=${TREND_HOURS}`), VITALS_POLL_MS)
@@ -38,7 +41,7 @@ export function PatientFilePage() {
   const latest = history.length > 0 ? history[history.length - 1] : null
 
   return (
-    <AppShell app="Patient file" wide headerEnd={<ConnectionBadge connected={connected} />}>
+    <AppShell app="Patient file" wide headerEnd={live ? <ConnectionBadge connected={connected} /> : undefined}>
       {record.error && <ErrorPanel error={record.error} notFound={`No patient with the id "${patientId}"`} />}
       {record.loading && !patient && !record.error && <p className={styles.muted}>Loading</p>}
       {patient && (

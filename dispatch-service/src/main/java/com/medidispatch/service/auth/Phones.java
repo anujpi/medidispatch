@@ -5,7 +5,7 @@ package com.medidispatch.service.auth;
  * "9845012345" are the same number. (Indian mobile and landline numbers are 10 digits after the country or trunk
  * prefix.)
  */
-final class Phones {
+public final class Phones {
 
     private Phones() {}
 
@@ -13,7 +13,7 @@ final class Phones {
      * @param phone a number as someone typed it, or null
      * @return its last 10 digits, fewer if it has fewer, or "" for null
      */
-    static String normalise(String phone) {
+    public static String normalise(String phone) {
         if (phone == null) {
             return "";
         }

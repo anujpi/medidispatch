@@ -7,7 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -16,8 +17,11 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -29,11 +33,17 @@ import java.util.List;
 /**
  * The login rules (SEC1): every /api call needs a valid token, except /api/auth/**. Stateless: no server session
  * and no cookie, so CSRF protection (which guards cookies) is off; each request carries
- * {@code Authorization: Bearer <token>}. A missing, broken or expired token is a 401. What each role may do comes
- * in SEC2.
+ * {@code Authorization: Bearer <token>}, or a paired wearable {@code Authorization: Device <key>}
+ * ({@link DeviceKeyFilter}). A missing, broken or expired token, or a bad device key, is a 401 ({@link SignInProblems}).
+ *
+ * <p>The one URL rule about roles: a device may only call {@code POST /api/readings}. Everything else each role may
+ * do (SEC2a) is not in the URL rules here: every controller method carries a
+ * {@code @PreAuthorize("@access...")} ({@link Access}), turned on by {@code @EnableMethodSecurity}. Spring wraps the
+ * controller in a proxy that asks {@link Access} before the method runs; a refusal is a 403 ({@link Refused}).
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
@@ -47,17 +57,41 @@ public class SecurityConfig {
      * @throws Exception as HttpSecurity declares
      */
     @Bean
-    SecurityFilterChain api(HttpSecurity http) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, JsonMapper json, DeviceKeys keys) throws Exception {
+        SignInProblems problems = new SignInProblems(json);
         http
+                .addFilterBefore(new DeviceKeyFilter(keys, problems), BearerTokenAuthenticationFilter.class)
                 .csrf((csrf) -> csrf.disable())
                 .sessionManagement((s) -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests((auth) -> auth
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                        // a wearable may only send readings: everything else needs a person
+                        .requestMatchers(HttpMethod.POST, "/api/readings").authenticated()
+                        // a newcomer (a proved phone with no account) may only make the account and see the bands
+                        .requestMatchers(HttpMethod.POST, "/api/me").hasRole("NEWCOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/bands").authenticated()
+                        .requestMatchers("/api/**").hasAnyRole("OPERATOR", "HOSPITAL", "CREW", "PATIENT")
                         .anyRequest().permitAll())
-                .oauth2ResourceServer((rs) -> rs.jwt((jwt) -> { }))
-                .exceptionHandling((e) -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                .oauth2ResourceServer((rs) -> rs
+                        .jwt((jwt) -> jwt.jwtAuthenticationConverter(roles()))
+                        .authenticationEntryPoint(problems))
+                .exceptionHandling((e) -> e.authenticationEntryPoint(problems).accessDeniedHandler(problems));
         return http.build();
+    }
+
+    /**
+     * Reads the token's {@code role} claim ("HOSPITAL") as the Spring authority ROLE_HOSPITAL, so the person carries
+     * their role like any Spring Security user.
+     *
+     * @return the token-to-person converter
+     */
+    static JwtAuthenticationConverter roles() {
+        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
+        authorities.setAuthoritiesClaimName("role");
+        authorities.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        return converter;
     }
 
     /**
@@ -101,9 +135,29 @@ public class SecurityConfig {
     @Bean
     OtpStore otpStore(Clock clock, @Value("${medidispatch.security.demo-code}") String demoCode) {
         if (!demoCode.isBlank()) {
-            log.warn("The demo login code is ON: every registered phone can log in with it");
+            log.warn("The demo login code is ON: every phone can log in with it, new numbers too");
         }
         return new OtpStore(clock, demoCode);
+    }
+
+    /**
+     * @param clock the shared clock
+     * @return counts login-code requests
+     */
+    @Bean
+    CodeLimiter codeLimiter(Clock clock) {
+        return new CodeLimiter(clock);
+    }
+
+    /**
+     * @param perPhone   codes one number may ask for in an hour
+     * @param perAddress codes one address may ask for in an hour
+     * @return both limits
+     */
+    @Bean
+    AuthController.CodeLimits codeLimits(@Value("${medidispatch.security.codes-per-phone-hour}") int perPhone,
+                                         @Value("${medidispatch.security.codes-per-address-hour}") int perAddress) {
+        return new AuthController.CodeLimits(perPhone, perAddress);
     }
 
     /** @return how codes reach phones: the log, for now */

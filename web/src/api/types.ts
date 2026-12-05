@@ -48,6 +48,21 @@ export interface CaseInfo {
   sex: Sex | null
 }
 
+/**
+ * What the patient's own phone shows (GET /api/patients/{id}/help): their open case, and the main unit's trip if one
+ * was sent. The ETA is to the patient while the unit is coming, to the hospital once they are on the way there.
+ */
+export interface HelpInfo {
+  caseId: string
+  status: CaseStatus
+  band: RiskBand
+  unitType: ResourceType | null
+  tripStatus: TripStatus | null
+  etaMinutes: number | null
+  hospitalName: string | null
+  at: string
+}
+
 /** A trip: one unit sent to one case. */
 export interface TripInfo {
   id: string
@@ -148,4 +163,6 @@ export interface ProblemDetail {
   status?: number
   detail?: string
   instance?: string
+  /** why a 401/403 happened (SIGN_IN, SIGN_IN_ENDED, CONTROL_ROOM_ONLY, NOT_YOUR_HOSPITAL, NOT_YOUR_UNIT, NOT_YOUR_PATIENT) */
+  reason?: string
 }

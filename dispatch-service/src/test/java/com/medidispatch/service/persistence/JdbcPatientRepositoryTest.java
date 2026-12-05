@@ -39,6 +39,20 @@ class JdbcPatientRepositoryTest {
         assertEquals(DELHI, found.location());
     }
 
+    /** SEC2b: the patient's own phone is kept, found by, and unique. */
+    @Test
+    void aPatientIsFoundByTheirPhoneAndAPhoneBelongsToOnePatient() {
+        repo.save(new Patient("p1", DELHI).withPhone("7000000001"));
+        repo.save(new Patient("p2", MUMBAI));
+
+        assertEquals("p1", repo.findByPhone("7000000001").orElseThrow().id());
+        assertEquals(Optional.of("7000000001"), repo.findById("p1").orElseThrow().phone());
+        assertEquals(Optional.empty(), repo.findById("p2").orElseThrow().phone());
+        assertEquals(Optional.empty(), repo.findByPhone("7000000002"));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> repo.save(new Patient("p3", MUMBAI).withPhone("7000000001")));
+    }
+
     @Test
     void unknownIdIsEmpty() {
         assertEquals(Optional.empty(), repo.findById("nobody"));

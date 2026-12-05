@@ -23,6 +23,7 @@ export function AppRoutes() {
         <Route path="/control" element={<ControlRoomPage />} />
         <Route path="/control/patients/:patientId" element={<PatientFilePage />} />
         <Route path="/hospital/:facilityId" element={<HospitalPage />} />
+        <Route path="/hospital/:facilityId/patients/:patientId" element={<PatientFilePage />} />
         <Route path="/crew/:unitId" element={<CrewPage />} />
         <Route path="/patient/:patientId" element={<PatientPage />} />
         <Route path="*" element={<NotFoundPage />} />

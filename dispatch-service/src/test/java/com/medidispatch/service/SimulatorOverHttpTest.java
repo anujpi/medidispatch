@@ -77,6 +77,11 @@ class SimulatorOverHttpTest {
             city.stop();
         }
         assertEquals(10, service.facilities().size());            // the six hospitals and four clinics
+        // SEC2b: every patient has a phone and a paired wearable, and the readings came in with the device keys
+        assertEquals(8, jdbc.sql("SELECT count(*) FROM patients WHERE phone IS NOT NULL").query(Integer.class).single());
+        assertEquals(8, jdbc.sql("SELECT count(*) FROM devices WHERE revoked_at IS NULL").query(Integer.class).single());
+        assertTrue(jdbc.sql("SELECT count(*) FROM devices WHERE last_seen_at IS NOT NULL").query(Integer.class).single() > 0);
+        assertEquals("p001", service.findPatientByPhone("7000000001").orElseThrow().id());
     }
 
     /**

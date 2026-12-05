@@ -3,13 +3,15 @@
  * sessionStorage: it survives a reload and is gone when the tab closes. A session past its expiry counts as none.
  */
 
-export type Role = 'OPERATOR' | 'HOSPITAL' | 'CREW'
+export type Role = 'OPERATOR' | 'HOSPITAL' | 'CREW' | 'PATIENT'
 
 export interface Session {
   token: string
   role: Role
   facilityId: string | null
   unitId: string | null
+  /** set for a patient signed in with their own phone (SEC2b); absent in sessions kept before it */
+  patientId?: string | null
   expiresAt: string
 }
 
@@ -58,11 +60,23 @@ export function signedOut() {
   window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
 }
 
-/** @returns where this person works: the control room, their hospital's arrivals, or their unit's call */
+/** @returns where this person works: the control room, their hospital's arrivals, their unit's call, or (a patient) their own screen */
 export function homeFor(session: Session): string {
   if (session.role === 'HOSPITAL' && session.facilityId) return `/hospital/${encodeURIComponent(session.facilityId)}`
   if (session.role === 'CREW' && session.unitId) return `/crew/${encodeURIComponent(session.unitId)}`
+  if (session.role === 'PATIENT' && session.patientId) return `/patient/${encodeURIComponent(session.patientId)}`
   return '/control'
+}
+
+/**
+ * May this person open this screen? The control room opens everything; a hospital, a crew and a patient only their own screen
+ * and what lies under it (a hospital's /hospital/{id}/patients/{patientId}). The service checks every call as well;
+ * this only keeps people from landing on a screen full of refusals.
+ */
+export function canOpen(session: Session, path: string): boolean {
+  if (session.role === 'OPERATOR') return true
+  const home = homeFor(session)
+  return path === home || path.startsWith(home + '/')
 }
 
 /** The words for a role, in the header. */
@@ -70,4 +84,5 @@ export const ROLE_NAME: Record<Role, string> = {
   OPERATOR: 'Control room',
   HOSPITAL: 'Hospital',
   CREW: 'Crew',
+  PATIENT: 'Patient',
 }

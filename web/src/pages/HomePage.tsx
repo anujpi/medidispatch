@@ -82,9 +82,6 @@ export function HomePage() {
           </div>
         </section>
 
-        <p className={styles.footnote}>
-          A demonstration. Every patient, crew and call you see here is simulated.
-        </p>
       </div>
     </AppShell>
   )

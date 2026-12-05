@@ -4,6 +4,7 @@ import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.NotFoundException;
 import com.medidispatch.service.TripInfo;
 import com.medidispatch.service.UnitInfo;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,6 +42,7 @@ public class UnitController {
      * @param request the id, type and position
      * @return the new unit
      */
+    @PreAuthorize("@access.operator('register a unit')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public UnitInfo register(@RequestBody UnitRequest request) {
@@ -54,6 +56,7 @@ public class UnitController {
      * @param id the unit
      * @return the unit
      */
+    @PreAuthorize("@access.unit(#id)")
     @GetMapping("/{id}")
     public UnitInfo find(@PathVariable String id) {
         return service.findUnit(id).orElseThrow(() -> new NotFoundException("Unit " + id + " not found"));
@@ -69,6 +72,7 @@ public class UnitController {
      * @param id the unit
      * @return the trip, or an empty 204 response
      */
+    @PreAuthorize("@access.unit(#id)")
     @GetMapping("/{id}/trip")
     public ResponseEntity<TripInfo> currentTrip(@PathVariable String id) {
         find(id);
@@ -89,6 +93,7 @@ public class UnitController {
      * @param id    the unit
      * @param where the position
      */
+    @PreAuthorize("@access.unit(#id)")
     @PutMapping("/{id}/position")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reportPosition(@PathVariable String id, @RequestBody Coordinates where) {
@@ -102,6 +107,7 @@ public class UnitController {
      * @param id the unit
      * @return the updated unit
      */
+    @PreAuthorize("@access.unit(#id)")
     @PostMapping("/{id}/back-in-service")
     public UnitInfo backInService(@PathVariable String id) {
         return service.backInService(id);

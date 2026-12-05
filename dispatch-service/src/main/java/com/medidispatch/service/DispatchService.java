@@ -181,6 +181,58 @@ public class DispatchService {
     }
 
     /**
+     * Finds the patient who signs in with this phone (SEC2b).
+     *
+     * @param phone the last 10 digits
+     * @return the patient, or empty if no patient has this phone
+     */
+    public synchronized Optional<PatientInfo> findPatientByPhone(String phone) {
+        return tx.execute(status -> patients.findByPhone(phone).map(p -> PatientInfo.from(p)));
+    }
+
+    /**
+     * What the patient's own screen shows: is help coming, what kind, how far away, and to which hospital. Only this
+     * patient's case; nothing about other patients and no crew phone numbers (unlike the live feed).
+     *
+     * @param patientId the patient
+     * @return the patient's open case as they should see it, or empty if they have none
+     * @throws NotFoundException if there is no such patient
+     */
+    public synchronized Optional<HelpInfo> helpFor(String patientId) {
+        return tx.execute(status -> {
+            Patient patient = requirePatient(patientId);
+            Optional<Case> open = cases.findOpenByPatientId(patientId);
+            if (open.isEmpty()) {
+                return Optional.<HelpInfo>empty();
+            }
+            Case c = open.get();
+            Assignment trip = null;
+            for (Assignment a : assignments.findActiveByCaseId(c.id())) {
+                if (a.role() == AssignmentRole.PRIMARY) {
+                    trip = a;
+                }
+            }
+            if (trip == null) {
+                return Optional.of(new HelpInfo(c.id(), c.status(), c.band(), null, null, null, null, clock.instant()));
+            }
+            Resource unit = resources.findById(trip.resourceId()).orElseThrow();
+            Facility hospital = null;
+            if (trip.hospitalId().isPresent()) {
+                hospital = facilities.findById(trip.hospitalId().get()).orElse(null);
+            }
+            // on the way to the patient: minutes to them; once transporting: minutes to the hospital
+            Long eta = null;
+            if (trip.status() == AssignmentStatus.ASSIGNED || trip.status() == AssignmentStatus.EN_ROUTE) {
+                eta = etaMinutes(unit.location(), patient.location());
+            } else if (trip.status() == AssignmentStatus.TRANSPORTING && hospital != null) {
+                eta = etaMinutes(unit.location(), hospital.location());
+            }
+            return Optional.of(new HelpInfo(c.id(), c.status(), c.band(), unit.type(), trip.status(), eta,
+                    hospital == null ? null : hospital.name(), clock.instant()));
+        });
+    }
+
+    /**
      * Adds a new unit (ambulance, nurse, doctor and so on). It starts out AVAILABLE.
      *
      * @param id    the unit id, unique
@@ -673,10 +725,7 @@ public class DispatchService {
                 Patient patient = patients.findById(c.patientId()).orElseThrow();
                 Resource unit = resources.findById(trip.resourceId()).orElseThrow();
                 double km = unit.location().distanceKmTo(hospital.location());
-                OptionalDouble seconds = travel.seconds(unit.location(), hospital.location(), true);
-                double etaSeconds = seconds.isPresent() ? seconds.getAsDouble()
-                        : km / StraightLineTravelTime.SPEED_KMH * 3600;
-                long etaMinutes = (long) Math.ceil(etaSeconds / 60);
+                long etaMinutes = etaMinutes(unit.location(), hospital.location());
                 VitalsReading latest = vitals.latestFor(c.patientId()).orElse(null);
                 inbound.add(InboundPatient.from(trip, c, patient, unit, km, etaMinutes, latest));
             }
@@ -769,6 +818,14 @@ public class DispatchService {
             all.add(FacilityInfo.from(f));
         }
         return all;
+    }
+
+    // driving minutes with lights on (the road graph, or a straight line at the planning speed), rounded up
+    private long etaMinutes(Location from, Location to) {
+        OptionalDouble seconds = travel.seconds(from, to, true);
+        double etaSeconds = seconds.isPresent() ? seconds.getAsDouble()
+                : from.distanceKmTo(to) / StraightLineTravelTime.SPEED_KMH * 3600;
+        return (long) Math.ceil(etaSeconds / 60);
     }
 
     private Facility requireFacility(String facilityId) {

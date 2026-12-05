@@ -4,6 +4,7 @@ import com.medidispatch.service.CaseInfo;
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.TripInfo;
 import com.medidispatch.service.UnitInfo;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,6 +36,7 @@ public class OverrideController {
      * @param request the reason
      * @return the case, CANCELLED
      */
+    @PreAuthorize("@access.operator('cancel a case')")
     @PostMapping("/cases/{id}/cancel")
     public CaseInfo cancel(@PathVariable String id, @RequestBody OverrideRequest request) {
         return service.cancelCase(id, request.reason());
@@ -48,6 +50,7 @@ public class OverrideController {
      * @param request the unit and the reason
      * @return the unit's trip
      */
+    @PreAuthorize("@access.operator('send a unit')")
     @PostMapping("/cases/{id}/send")
     public TripInfo send(@PathVariable String id, @RequestBody OverrideRequest request) {
         if (request.unitId() == null || request.unitId().isBlank()) {
@@ -64,6 +67,7 @@ public class OverrideController {
      * @param request the reason
      * @return the unit, OFFLINE
      */
+    @PreAuthorize("@access.operator('take a unit out of service')")
     @PostMapping("/units/{id}/out-of-service")
     public UnitInfo outOfService(@PathVariable String id, @RequestBody OverrideRequest request) {
         return service.takeOutOfService(id, request.reason());

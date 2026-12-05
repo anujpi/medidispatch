@@ -1,6 +1,8 @@
 package com.medidispatch.service.api;
 
 import com.medidispatch.service.NotFoundException;
+import com.medidispatch.service.auth.Refused;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -31,6 +33,21 @@ public class ApiErrors {
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail unauthorised(AuthenticationException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
+    /**
+     * Signed in, but not allowed (SEC2a): 403 with the reason in words, and a short code in {@code reason} that the
+     * web app can act on ({@link Refused}; anything else from Spring Security says NOT_ALLOWED).
+     *
+     * @param e the refusal
+     * @return 403 Forbidden
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail refused(AccessDeniedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+        problem.setTitle("Not allowed");
+        problem.setProperty("reason", e instanceof Refused r ? r.reason() : "NOT_ALLOWED");
+        return problem;
     }
 
     /**

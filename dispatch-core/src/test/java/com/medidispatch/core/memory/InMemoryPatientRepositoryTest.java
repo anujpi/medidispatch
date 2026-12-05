@@ -24,6 +24,15 @@ public class InMemoryPatientRepositoryTest {
     }
 
     @Test
+    void aPatientIsFoundByTheirPhone() {
+        repo.save(new Patient("p1", BANGALORE).withPhone("7000000001"));
+        repo.save(new Patient("p2", CHENNAI));
+
+        assertEquals("p1", repo.findByPhone("7000000001").get().id());
+        assertTrue(repo.findByPhone("7000000002").isEmpty());
+    }
+
+    @Test
     void unknownIdIsEmpty() {
         assertTrue(repo.findById("nope").isEmpty());
     }

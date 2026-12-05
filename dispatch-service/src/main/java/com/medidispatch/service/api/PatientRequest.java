@@ -4,6 +4,7 @@ import com.medidispatch.core.domain.Contact;
 import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.PersonDetails;
 import com.medidispatch.core.domain.Sex;
+import com.medidispatch.service.auth.Phones;
 
 /**
  * Body of {@code POST /api/patients}:
@@ -16,9 +17,11 @@ import com.medidispatch.core.domain.Sex;
  * @param age              in years, 0 to 120; required
  * @param sex              FEMALE, MALE or OTHER; required
  * @param emergencyContact whom to call; optional
+ * @param phone            the patient's own phone, which they sign in with; optional, 10 digits once spaces and
+ *                         the +91 are taken off (stored that way)
  */
 public record PatientRequest(String id, Coordinates home, String name, Integer age, Sex sex,
-                             Contact emergencyContact) {
+                             Contact emergencyContact, String phone) {
 
     /**
      * @throws IllegalArgumentException if the home or age is missing, or the name, age or sex is not valid (a blank
@@ -32,10 +35,16 @@ public record PatientRequest(String id, Coordinates home, String name, Integer a
             throw new IllegalArgumentException("age is required");
         }
         new PersonDetails(name, age, sex);                    // checks name, age and sex now, while Jackson reads
+        if (phone != null) {
+            phone = Phones.normalise(phone);
+            if (phone.length() != 10) {
+                throw new IllegalArgumentException("phone must have 10 digits");
+            }
+        }
     }
 
     /** @return the domain patient */
     Patient toPatient() {
-        return new Patient(id, home.toLocation(), new PersonDetails(name, age, sex), emergencyContact);
+        return new Patient(id, home.toLocation(), new PersonDetails(name, age, sex), emergencyContact).withPhone(phone);
     }
 }

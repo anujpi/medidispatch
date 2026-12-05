@@ -3,6 +3,7 @@ package com.medidispatch.service.auth;
 import com.medidispatch.core.domain.FacilityKind;
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.FacilityInfo;
+import com.medidispatch.service.PatientInfo;
 import com.medidispatch.service.UnitInfo;
 
 import java.util.ArrayList;
@@ -12,7 +13,7 @@ import java.util.Optional;
 /**
  * Who a phone number belongs to, from what the system already knows: there is no user table yet. An operator's
  * number is in the configuration ({@code medidispatch.security.operators}), a hospital logs in with its registered
- * phone, and a crew with its driver's phone.
+ * phone, a crew with its driver's phone, and a patient with their own (SEC2b).
  */
 // ponytail: one login per hospital and per unit, looked up by scanning facilities and units on every login (a few
 // dozen of each). Real staff accounts, several people per hospital, need a users table (BACKLOG).
@@ -57,6 +58,10 @@ public class PhoneDirectory {
             if (u.driver() != null && Phones.normalise(u.driver().phone()).equals(number)) {
                 return Optional.of(new Identity(number, Role.CREW, null, u.id()));
             }
+        }
+        Optional<PatientInfo> patient = service.findPatientByPhone(number);
+        if (patient.isPresent()) {
+            return Optional.of(new Identity(number, Role.PATIENT, null, null, patient.get().id()));
         }
         return Optional.empty();
     }

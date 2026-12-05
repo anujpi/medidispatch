@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CircleCheck, Phone } from 'lucide-react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { ApiError, getJson, putJson } from '../api/client'
 import type { FacilityInfo, InboundPatient } from '../api/types'
 import { usePolling } from '../api/usePolling'
@@ -97,7 +97,7 @@ function Arrival({ patient: p, fetchedAt }: { patient: InboundPatient; fetchedAt
       <div className={css.arrivalBody}>
         <div className={css.arrivalWho}>
           <TriageTag band={p.band} />
-          <h3>{p.patientName ?? p.patientId}</h3>
+          <h3><Link to={`patients/${encodeURIComponent(p.patientId)}`}>{p.patientName ?? p.patientId}</Link></h3>
           {p.age !== null && <span className={styles.muted}>{p.age}{p.sex ? ' ' + p.sex.charAt(0) : ''}</span>}
           <span className={css.arrivalUnit}>{p.unitId}, {UNIT_TYPE[p.unitType]}, {p.distanceKm.toFixed(1)} km away</span>
         </div>

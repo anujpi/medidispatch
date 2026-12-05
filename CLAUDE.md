@@ -706,7 +706,8 @@ SEC security (L: login, roles operator/hospital/crew/device, hospital scoping) -
 S1, S2, M1, routing R1-R5, M1b, A1 and A2a-c (web app, control room map, alerts, case card, operator overrides; see
 "Web app") are done, screens Step 1 (see "Screens plan"), 2a NEWS2 (see "NEWS2") and 2b-1 the medical record (see
 "Medical record"), 2b-2 simulator records, SEC1a login on the service and SEC1b the web sign-in page (see "Login"). 2c hospitals by
-age is DEFERRED (user: finish the product first). Next: SEC2 roles and scoping (L), 2b-3 record screens (F, 21st), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
+age is DEFERRED (user: finish the product first). SEC2a roles and scoping is done (see "Roles and scoping"). Next: SEC2b patient sign-in + device keys (L), the lost-phone
+flow, 2b-3 record screens (F, 21st), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
 (map views: Streets/Plain/Dark/Satellite, layer toggles, bigger markers, live speed control in the simulator
 console), then SEC security (L): login, roles (operator, hospital, crew, device), hospital scoping, personal data
 only for roles that need it, non-guessable patient ids; the simulator and map then need to log in. Then the screens.
@@ -936,7 +937,8 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   cream (cream, ink, burnt orange; default, light), navy (navy, white, hot pink), charcoal (charcoal, sand,
   electric blue). --link separate from --accent for contrast; tabular-nums only on .time/.metricValue/.clock
   (Inter widens hyphens in "als-1" otherwise). CSS Modules per folder (components/, pages/).
-- Tests (80): auth 8 (session, token header, 401 signs out, parseEvents), LoginPage 6, client 6, useLiveSnapshot 4, pages, vitals 7, map/routes 3, control/alerts 5, control/CaseActions 4,
+- Tests (87): auth 11 (session, token header, 401 signs out, parseEvents, canOpen, 403 reason, no feed for a
+  hospital), NotYourScreen 4, LoginPage 6, client 6, useLiveSnapshot 4, pages, vitals 7, map/routes 3, control/alerts 5, control/CaseActions 4,
   journey (Annanya's start page and journey strip, see "Collaborator changes")
   (FakeEventSource = a fake LiveConnection installed with setLiveOpener, + fakeFetch, in src/test/fakes.ts;
   src/test/setup.ts signs an OPERATOR in before every test and clears sessionStorage after; Leaflet runs in jsdom,
@@ -1149,4 +1151,38 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
     waving at the hospital, drifting clouds, an ECG line drawing itself; token colours; still under reduced
     motion) + role chips.
   - Checked in the browser Dec 4 with the code from the service log (demo code was not set on the service run).
-  - Patients cannot sign in yet (no PATIENT role): /patient/:id needs someone else's session until SEC2.
+  - Patients cannot sign in yet (no PATIENT role): /patient/:id needs someone else's session until SEC2b.
+
+## Roles and scoping (SEC2a DONE, Dec 4)
+- Decisions (user, Dec 4): 403 with a reason code AND plain words for every refusal; checks as @PreAuthorize on the
+  controllers calling one bean (@access); MediDispatch KEEPS the patient file and hospitals read it from us (no
+  copies), for 30 days after an ambulance was sent there with the patient; every hospital/crew look is logged;
+  crew sees its patient only during the trip; SEC2 split into SEC2a (this) and SEC2b (patient sign-in, device keys).
+- service.auth: Caller (phone, role, facilityId, unitId from the JWT; Caller.current() from the SecurityContext, a
+  mock ROLE_OPERATOR counts as operator); Refused extends AccessDeniedException (reason + message); Access
+  (@Component("access")): operator(action), hospital(id), unit(id), trip(id, step), patient(id, what), caseOf(id);
+  each returns true or THROWS Refused (never false: Spring would answer a generic "Access Denied"); something that
+  does not exist is let through so the controller 404s (a non-operator asking for an unknown PATIENT gets 403).
+  Care link = SQL EXISTS over assignments JOIN cases where patient, hospital_id and assigned_at >= now - 30 days
+  (Access.CARE_WINDOW). Crew link = the unit's active trip's case has this patient.
+- AccessLog (V6__access_log.sql: id, at, phone, role, patient_id, what, allowed; index (patient_id, at DESC)):
+  written by Access.patient for HOSPITAL and CREW, allowed or refused; operators not logged yet (BACKLOG).
+- SecurityConfig: @EnableMethodSecurity; JwtAuthenticationConverter turns claim "role" into ROLE_*; URL rules only
+  say /api/** authenticated. SignInProblems (AuthenticationEntryPoint) writes the 401 ProblemDetail: reason SIGN_IN
+  (no Authorization header) or SIGN_IN_ENDED. ApiErrors maps AccessDeniedException -> 403 "Not allowed" + reason
+  (NOT_ALLOWED if not a Refused). Body binding runs BEFORE the check, so a broken body is 400 first.
+- Rules: operator everything (crew steps too); /api/live, overrides, registering facilities/units/patients,
+  PUT record, POST readings, incidents add/remove: operator only. Hospital: own /facilities/{id}/units|inbound|
+  accepting; GET a trip heading to it; patient details/vitals/record/news2/case + /cases/{id} via the care link.
+  Crew: own /units/{id}, /trip, /position, /back-in-service; its trips' steps; its trip's patient. Open to anyone
+  signed in: /route, GET /incidents, GET /facilities and /facilities/{id}.
+- Tests: AccessTest 7 (a small city per test at its own latitude, real TokenIssuer tokens; 29 vs 31 days by
+  UPDATE assignments.assigned_at), CallerTest 2; ApiTest is @WithMockUser(roles = "OPERATOR"). Service 234.
+- Web: auth.canOpen(session, path) (operator all; others homeFor(session) and below); RequireLogin: "/" -> own
+  home, other not-yours paths -> pages/NotYourScreen (layout from 21st.dev "Access Denied Error Page" + the moving
+  picture of "Not Found Page"; components/WrongWayDoodle: ambulance at a signpost, sign wiggles once, siren blinks;
+  card rises 260 ms; buttons scale 0.97 on press; "Go to my screen", "Sign in as someone else"). useLiveSnapshot
+  opens no stream unless OPERATOR. ApiError.reason; ErrorPanel shows a 403 as "This is closed to you" + the
+  service's words. Route /hospital/:facilityId/patients/:patientId -> PatientFilePage (no live case/timeline or
+  connection badge for non-operators); HospitalPage names link there.
+- Checked in the browser Dec 4 as Jayanagar (+91 80 4100 1002, demo code) and as the operator.

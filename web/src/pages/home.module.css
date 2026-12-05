@@ -224,10 +224,3 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
-
-.footnote {
-  padding-top: var(--s5);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}

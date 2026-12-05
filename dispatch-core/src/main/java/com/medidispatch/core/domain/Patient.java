@@ -18,6 +18,7 @@ public class Patient {
     private final PersonDetails details;
     private final Contact emergencyContact;
     private boolean spo2TargetLowered;
+    private String phone;
 
     /**
      * Creates an anonymous patient (no details, no emergency contact).
@@ -86,4 +87,16 @@ public class Patient {
      * @param lowered true for the 88 to 92% target (NEWS2 scale 2), false for the usual one
      */
     public void setSpo2TargetLowered(boolean lowered) { this.spo2TargetLowered = lowered; }
+
+    /** @return the patient's own phone, which they sign in with (SEC2b); empty if not on file */
+    public Optional<String> phone() { return Optional.ofNullable(phone); }
+
+    /**
+     * @param phone the patient's own phone (the service stores its last 10 digits), or null for none
+     * @return this patient, for chaining after the constructor
+     */
+    public Patient withPhone(String phone) {
+        this.phone = phone;
+        return this;
+    }
 }

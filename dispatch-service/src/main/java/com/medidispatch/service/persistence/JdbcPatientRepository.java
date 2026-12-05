@@ -15,7 +15,8 @@ import java.util.Optional;
 
 /**
  * {@link PatientRepository} on Postgres: table {@code patients}, home stored as a PostGIS {@code geography} point.
- * Column ownership: this adapter writes the identity, home, details, contact and {@code spo2_target_lowered}; never
+ * Column ownership: this adapter writes the identity, home, details, contact, {@code phone} and
+ * {@code spo2_target_lowered}; never
  * {@code blood_group} or {@code medical_record} (those belong to {@link JdbcMedicalRecords}).
  *
  * <p>PostGIS takes LONGITUDE first ({@code ST_Point(lon, lat, 4326)}); reading back, {@code ST_Y} is the latitude
@@ -47,13 +48,14 @@ public class JdbcPatientRepository implements PatientRepository {
         PersonDetails details = patient.details().orElse(null);
         Contact emergency = patient.emergencyContact().orElse(null);
         jdbc.sql("""
-                INSERT INTO patients (id, home, name, age, sex, emergency_name, emergency_phone, spo2_target_lowered)
+                INSERT INTO patients (id, home, name, age, sex, emergency_name, emergency_phone, spo2_target_lowered,
+                                      phone)
                 VALUES (:id, ST_Point(:lon, :lat, 4326)::geography, :name, :age, :sex, :emergencyName, :emergencyPhone,
-                        :lowered)
+                        :lowered, :phone)
                 ON CONFLICT (id) DO UPDATE SET
                     home = excluded.home, name = excluded.name, age = excluded.age, sex = excluded.sex,
                     emergency_name = excluded.emergency_name, emergency_phone = excluded.emergency_phone,
-                    spo2_target_lowered = excluded.spo2_target_lowered
+                    spo2_target_lowered = excluded.spo2_target_lowered, phone = excluded.phone
                 """)
                 .param("id", patient.id())
                 .param("lon", patient.location().longitude())
@@ -65,6 +67,7 @@ public class JdbcPatientRepository implements PatientRepository {
                 .param("emergencyName", emergency == null ? null : emergency.name(), Types.VARCHAR)
                 .param("emergencyPhone", emergency == null ? null : emergency.phone(), Types.VARCHAR)
                 .param("lowered", patient.spo2TargetLowered())
+                .param("phone", patient.phone().orElse(null), Types.VARCHAR)
                 .update();
     }
 
@@ -80,10 +83,30 @@ public class JdbcPatientRepository implements PatientRepository {
         }
         return jdbc.sql("""
                 SELECT id, ST_Y(home::geometry) AS lat, ST_X(home::geometry) AS lon,
-                       name, age, sex, emergency_name, emergency_phone, spo2_target_lowered
+                       name, age, sex, emergency_name, emergency_phone, spo2_target_lowered, phone
                 FROM patients WHERE id = :id
                 """)
                 .param("id", id)
+                .query((rs, rowNum) -> toPatient(rs))
+                .optional();
+    }
+
+    /**
+     * @param phone the number as stored (last 10 digits)
+     * @return the patient with this phone; at most one (unique index patients_phone, V7)
+     * @throws IllegalArgumentException if {@code phone} is null
+     */
+    @Override
+    public Optional<Patient> findByPhone(String phone) {
+        if (phone == null) {
+            throw new IllegalArgumentException("phone is required");
+        }
+        return jdbc.sql("""
+                SELECT id, ST_Y(home::geometry) AS lat, ST_X(home::geometry) AS lon,
+                       name, age, sex, emergency_name, emergency_phone, spo2_target_lowered, phone
+                FROM patients WHERE phone = :phone
+                """)
+                .param("phone", phone)
                 .query((rs, rowNum) -> toPatient(rs))
                 .optional();
     }
@@ -101,6 +124,6 @@ public class JdbcPatientRepository implements PatientRepository {
         Patient patient = new Patient(rs.getString("id"), new Location(rs.getDouble("lat"), rs.getDouble("lon")),
                 details, emergency);
         patient.setSpo2TargetLowered(rs.getBoolean("spo2_target_lowered"));
-        return patient;
+        return patient.withPhone(rs.getString("phone"));
     }
 }

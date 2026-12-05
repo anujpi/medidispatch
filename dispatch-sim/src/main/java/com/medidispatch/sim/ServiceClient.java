@@ -73,6 +73,21 @@ final class ServiceClient {
      * @return the answer
      * @throws UncheckedIOException if the service cannot be reached
      */
+    /**
+     * POSTs as a patient's paired wearable: {@code Authorization: Device <key>} instead of the login token.
+     *
+     * @param path the path, e.g. /api/readings
+     * @param body the JSON body
+     * @param key  the device key from pairing
+     * @return the answer
+     */
+    Response postAsDevice(String path, Object body, String key) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(base.resolve(path)).timeout(TIMEOUT)
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Device " + key);
+        return send(builder.POST(bodyOf(body)));
+    }
+
     Response put(String path, Object body) {
         return send(request(path).PUT(bodyOf(body)));
     }

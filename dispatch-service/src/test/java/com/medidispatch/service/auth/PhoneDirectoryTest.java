@@ -6,6 +6,8 @@ import com.medidispatch.core.domain.ResourceStatus;
 import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.FacilityInfo;
+import com.medidispatch.service.PatientInfo;
+import com.medidispatch.core.domain.Sex;
 import com.medidispatch.service.LiveSnapshot;
 import com.medidispatch.service.UnitInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +44,15 @@ class PhoneDirectoryTest {
         when(service.facilities()).thenReturn(List.of(hospital, clinic));
         when(service.snapshot()).thenReturn(new LiveSnapshot(Instant.now(), List.of(als1, nurse), List.of(),
                 List.of(), List.of(hospital, clinic)));
+        when(service.findPatientByPhone("7000000001")).thenReturn(Optional.of(new PatientInfo("p001", 12.94, 77.6,
+                "Asha Rao", 68, Sex.FEMALE, null)));
         directory = new PhoneDirectory(List.of("+91 98450 12345", " "), service);
+    }
+
+    @Test
+    void aPatientIsRecognisedByTheirOwnPhone() {
+        assertEquals(new Identity("7000000001", Role.PATIENT, null, null, "p001"),
+                directory.find("+91 70000 00001").orElseThrow());
     }
 
     @Test

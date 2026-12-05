@@ -55,7 +55,8 @@ Useful pages with the city running: `/control` (dispatcher), `/control/patients/
 
 **Login (since SEC1a):** set the same environment variables on BOTH the service and `HttpSimulatorMain` (IntelliJ:
 Run, Edit Configurations, Environment variables): `MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345`. Any 6 digits work as long
-as both match. The web app opens on its sign-in page: number 98450 12345, then the demo code (without the demo code
+as both match. Put them on BOTH run configurations and right-click each, Save Configuration (IntelliJ drops
+temporary ones). Hospitals sign in with their phone (Jayanagar: 80 4100 1002), crews with the driver's phone. The web app opens on its sign-in page: number 98450 12345, then the demo code (without the demo code
 set on the service, the real code is printed in the service's console by `LogOtpSender`).
 
 ## 3. Done so far
@@ -84,7 +85,10 @@ set on the service, the real code is printed in the service's console by `LogOtp
 - **SEC1b (Dec 4):** the web sign-in page (phone, then the 6-digit code, with the doodle street beside it); every
   screen needs a sign-in, the token goes with every call and the live feed, a 401 goes back to sign-in, Sign out in
   the header.
-- Tests: about 1,130 Java and 80 web, all passing at the time of writing.
+- **SEC2a (Dec 4):** roles and scoping: the control room sees everything; a hospital its own arrivals and the
+  patients brought to it (30 days); a crew its own unit and trip. Refusals are 403 with plain words; every hospital
+  and crew look at patient data goes into an access log; "This screen isn't yours" page.
+- Tests: about 1,140 Java and 87 web, all passing at the time of writing.
 
 ## 4. What comes next, in order
 
@@ -108,8 +112,11 @@ operators may run crew steps; map.html retired; 12-hour tokens with no refresh; 
 
 - **SEC1a: done** (service and simulator).
 - **SEC1b: done** (web sign-in page).
-- **SEC2 (L, next):** a patient sign-in (patients cannot sign in yet), role rules, hospital and crew scoping, personal data only for the roles that need it, device logins
-  for wearables.
+- **SEC2a: done** (roles and scoping: each person sees only their own; refusals in plain words; hospitals read a
+  patient's file from us while they are coming in and for 30 days after; every look is logged).
+- **SEC2b (L, next):** a patient sign-in (patients have no phone of their own yet: V7 + the simulator), device keys
+  for the wearables' readings.
+- **Lost phone / new number (after SEC2b):** see BACKLOG.
 
 ### Step 4: the hospital's tools
 

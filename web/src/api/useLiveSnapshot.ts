@@ -16,7 +16,8 @@ const RETRY_MS = 2_000
  * Listens to the service's live feed (GET /api/live): a "snapshot" event with the whole picture once a second, sent
  * with the signed-in person's token. After a drop it reconnects every 2 seconds; meanwhile {@code connected} is false
  * and the last picture stays on screen. A 401 means the sign-in has ended: the app goes back to the sign-in page.
- * The stream is closed when the component using this goes away.
+ * The stream is closed when the component using this goes away. The live city is the control room's: for anyone
+ * else no stream is opened, and the state stays empty.
  *
  * <p>Every screen that calls this opens its own stream. ponytail: fine for one screen per tab; share one stream
  * through a React context if a page ever shows several live widgets.
@@ -28,6 +29,7 @@ export function useLiveSnapshot(): LiveState {
     let stopped = false
     let connection: LiveConnection | null = null
     let retry: ReturnType<typeof setTimeout> | undefined
+    if (currentSession()?.role !== 'OPERATOR') return
 
     const connect = () => {
       connection = openLive('/api/live', currentSession()?.token ?? null, {

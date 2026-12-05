@@ -5,6 +5,13 @@
   height: auto;
 }
 
+.small {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+}
+
 .ink {
   fill: none;
   stroke: var(--text);
@@ -66,6 +73,16 @@
 .cloudSlow { animation: drift 12s ease-in-out infinite reverse; }
 .bob { animation: bob 1.1s ease-in-out infinite; }
 
+.sign { fill: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+
+/* the sign wiggles once, a moment after the page opens */
+.signpost {
+  transform-box: fill-box;
+  transform-origin: 30% 50%;
+  animation: wiggle 900ms ease-in-out 300ms 1 both;
+}
+
+@keyframes wiggle { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-7deg); } 55% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
 @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 30% { transform: scale(1); } 45% { transform: scale(1.14); } }
 @keyframes drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(18px); } }
 @keyframes draw { 0% { stroke-dashoffset: 520; } 60%, 100% { stroke-dashoffset: 0; } }
@@ -74,6 +91,6 @@
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .heart, .ecg, .siren, .wave, .cloud, .cloudSlow, .bob { animation: none; }
+  .heart, .ecg, .siren, .wave, .cloud, .cloudSlow, .bob, .signpost { animation: none; }
   .siren { fill: var(--critical); }
 }

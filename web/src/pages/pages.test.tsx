@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch, sampleSnapshot } from '../test/fakes'
-import type { FacilityInfo, InboundPatient, PatientInfo, VitalsReading } from '../api/types'
+import type { FacilityInfo, HelpInfo, InboundPatient, PatientInfo, VitalsReading } from '../api/types'
 import { routeQuery } from '../map/routes'
 import { STORY_STEP_MS } from './HomePage'
 
@@ -337,60 +337,52 @@ describe('the crew page', () => {
 })
 
 describe('the patient page', () => {
-  beforeEach(() => FakeEventSource.install())
+  const HELP: HelpInfo = { caseId: 'c-critical', status: 'RESPONDING', band: 'CRITICAL', unitType: 'AMBULANCE_ALS',
+    tripStatus: 'EN_ROUTE', etaMinutes: 6, hospitalName: null, at: '2026-12-04T10:00:00Z' }
 
-  it('a patient without an open case is fine, not an error', async () => {
+  function answering(help: HelpInfo | null) {
     vi.stubGlobal('fetch', fakeFetch({
       '/api/patients/p001': [200, ASHA_RECORD],
+      ...(help ? { '/api/patients/p001/help': [200, help] as [number, unknown] } : {}),
       '/api/patients/p001/vitals?hours=1': [200, [READING]],
     }))
-
     openAt('/patient/p001')
+  }
+
+  it('a patient without an open case is fine, not an error', async () => {
+    answering(null)
 
     expect(await screen.findByText('Your readings look normal')).toBeInTheDocument()
     expect(screen.getByText('Hello, Asha')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('tells the patient an ambulance is coming', async () => {
-    vi.stubGlobal('fetch', fakeFetch({
-      '/api/patients/p001': [200, ASHA_RECORD],
-      '/api/patients/p001/case': [200, sampleSnapshot().openCases[1]],
-      '/api/patients/p001/vitals?hours=1': [200, [READING]],
-    }))
-    openAt('/patient/p001')
-    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
+  it('tells the patient an ambulance is coming, and in how many minutes', async () => {
+    answering(HELP)
 
     expect(await screen.findByRole('heading', { name: 'An ambulance is coming to you' })).toBeInTheDocument()
-    expect(screen.getByText('als-1, driven by Ravi Kumar')).toBeInTheDocument()
+    expect(screen.getByLabelText('6 min')).toBeInTheDocument()
     expect(screen.getByText('While you wait')).toBeInTheDocument()
   })
 
   it('says a nurse is coming when the unit is a nurse, not an ambulance', async () => {
-    const snapshot = sampleSnapshot()
-    snapshot.units[0] = { ...snapshot.units[0], id: 'nurse-1', type: 'NURSE' }
-    snapshot.activeTrips[0] = { ...snapshot.activeTrips[0], unitId: 'nurse-1' }
-    vi.stubGlobal('fetch', fakeFetch({
-      '/api/patients/p001': [200, ASHA_RECORD],
-      '/api/patients/p001/case': [200, snapshot.openCases[1]],
-      '/api/patients/p001/vitals?hours=1': [200, [READING]],
-    }))
-    openAt('/patient/p001')
-    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(snapshot)))
+    answering({ ...HELP, unitType: 'NURSE' })
 
     expect(await screen.findByRole('heading', { name: 'A nurse is coming to you' })).toBeInTheDocument()
     expect(screen.queryByText(/ambulance/i)).not.toBeInTheDocument()
   })
 
+  it('names the hospital once they are on the way there', async () => {
+    answering({ ...HELP, tripStatus: 'TRANSPORTING', hospitalName: 'Jayanagar Heart & Stroke Centre', etaMinutes: 9 })
+
+    expect(await screen.findByRole('heading', { name: 'On the way to Jayanagar Heart & Stroke Centre' }))
+      .toBeInTheDocument()
+    expect(screen.getByLabelText('9 min')).toBeInTheDocument()
+    expect(screen.queryByText('While you wait')).not.toBeInTheDocument()
+  })
+
   it('promises nobody when the case is low and no unit will be sent', async () => {
-    const low = { ...sampleSnapshot().openCases[1], id: 'c-low', status: 'MONITORING', band: 'LOW' }
-    vi.stubGlobal('fetch', fakeFetch({
-      '/api/patients/p001': [200, ASHA_RECORD],
-      '/api/patients/p001/case': [200, low],
-      '/api/patients/p001/vitals?hours=1': [200, [READING]],
-    }))
-    openAt('/patient/p001')
-    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
+    answering({ ...HELP, status: 'MONITORING', band: 'LOW', unitType: null, tripStatus: null, etaMinutes: null })
 
     expect(await screen.findByRole('heading', { name: 'We are keeping a close eye on you' })).toBeInTheDocument()
     expect(screen.queryByText(/finding/i)).not.toBeInTheDocument()
@@ -398,30 +390,14 @@ describe('the patient page', () => {
   })
 
   it('says the patient has been seen once the crew has finished, not that help is being found', async () => {
-    const done = { ...sampleSnapshot().openCases[1], status: 'STABILISED' }
-    const snapshot = { ...sampleSnapshot(), activeTrips: [] }
-    vi.stubGlobal('fetch', fakeFetch({
-      '/api/patients/p001': [200, ASHA_RECORD],
-      '/api/patients/p001/case': [200, done],
-      '/api/patients/p001/vitals?hours=1': [200, [READING]],
-    }))
-    openAt('/patient/p001')
-    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(snapshot)))
+    answering({ ...HELP, status: 'STABILISED', unitType: null, tripStatus: null, etaMinutes: null })
 
     expect(await screen.findByRole('heading', { name: 'You have been seen' })).toBeInTheDocument()
     expect(screen.queryByText('While you wait')).not.toBeInTheDocument()
   })
 
   it('says help is being found for an alerted case without a unit yet', async () => {
-    const waiting = { ...sampleSnapshot().openCases[1], status: 'ALERTED' }
-    const snapshot = { ...sampleSnapshot(), activeTrips: [] }
-    vi.stubGlobal('fetch', fakeFetch({
-      '/api/patients/p001': [200, ASHA_RECORD],
-      '/api/patients/p001/case': [200, waiting],
-      '/api/patients/p001/vitals?hours=1': [200, [READING]],
-    }))
-    openAt('/patient/p001')
-    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(snapshot)))
+    answering({ ...HELP, status: 'ALERTED', unitType: null, tripStatus: null, etaMinutes: null })
 
     expect(await screen.findByRole('heading', { name: 'We are finding help for you' })).toBeInTheDocument()
     expect(screen.getByText('While you wait')).toBeInTheDocument()

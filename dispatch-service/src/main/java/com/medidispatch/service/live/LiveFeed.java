@@ -2,6 +2,7 @@ package com.medidispatch.service.live;
 
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.LiveSnapshot;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.MediaType;
@@ -63,6 +64,7 @@ public class LiveFeed {
      * @return the open stream
      * @throws IOException if the first message cannot be sent
      */
+    @PreAuthorize("@access.operator('see the live city map')")
     @GetMapping(path = "/api/live", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter subscribe() throws IOException {
         SseEmitter screen = new SseEmitter(CONNECTION_TIMEOUT_MS);

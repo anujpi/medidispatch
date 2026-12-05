@@ -5,6 +5,7 @@ import com.medidispatch.service.FacilityInfo;
 import com.medidispatch.service.InboundPatient;
 import com.medidispatch.service.NotFoundException;
 import com.medidispatch.service.UnitInfo;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,6 +43,7 @@ public class FacilityController {
      * @param request the facility
      * @return the stored facility
      */
+    @PreAuthorize("@access.operator('register a hospital')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public FacilityInfo register(@RequestBody FacilityRequest request) {
@@ -76,6 +78,7 @@ public class FacilityController {
      * @param id the facility
      * @return the units based there, sorted by id
      */
+    @PreAuthorize("@access.hospital(#id)")
     @GetMapping("/{id}/units")
     public List<UnitInfo> fleet(@PathVariable String id) {
         return service.fleetOf(id);
@@ -88,6 +91,7 @@ public class FacilityController {
      * @param id the hospital
      * @return the patients on their way, with ETA and newest vitals
      */
+    @PreAuthorize("@access.hospital(#id)")
     @GetMapping("/{id}/inbound")
     public List<InboundPatient> inbound(@PathVariable String id) {
         return service.inboundTo(id);
@@ -102,6 +106,7 @@ public class FacilityController {
      * @param request the new value
      * @return the updated facility
      */
+    @PreAuthorize("@access.hospital(#id)")
     @PutMapping("/{id}/accepting")
     public FacilityInfo setAccepting(@PathVariable String id, @RequestBody AcceptingRequest request) {
         return service.setAccepting(id, request.accepting());

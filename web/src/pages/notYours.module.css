@@ -1,0 +1,96 @@
+/* "This screen isn't yours": a calm centred card on the page background. */
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: var(--s6);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s7) var(--s6);
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: center;
+  animation: rise 260ms ease-out both;
+}
+
+.card h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.card p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-lg);
+  padding: 0 var(--s5);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 120ms ease, background 150ms ease;
+}
+
+.primary {
+  border: none;
+  background: var(--text);
+  color: var(--surface);
+  text-decoration: none;
+}
+
+.primary:hover {
+  background: color-mix(in srgb, var(--text) 85%, var(--surface));
+  text-decoration: none;
+}
+
+.secondary {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.secondary:hover {
+  background: var(--surface-2);
+}
+
+/* a press that gives a little */
+.primary:active,
+.secondary:active {
+  transform: scale(0.97);
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+  .primary, .secondary { transition: none; }
+  .primary:active, .secondary:active { transform: none; }
+}
