@@ -1,7 +1,35 @@
 # MediDispatch: where we are and what comes next
 
 A handover note for picking the work up on another computer or account. Read this first, then CLAUDE.md (the detailed
-project notes), PLAN.md (the plan) and BACKLOG.md (known gaps). Written 25 Nov 2026.
+project notes), PLAN.md (the plan) and BACKLOG.md (known gaps). Written 25 Nov 2026, updated 6 Dec 2026 for the
+move to a new laptop and a new Claude account.
+
+## 0. Moving to the new laptop and account: do these in order
+
+**On the old laptop, before you switch:**
+
+1. Check everything is pushed: `git status` says clean and `git log origin/master -1` shows the same commit as
+   `git log -1`. (On 6 Dec both were `64edfaf updates to the ui`, branch `master`, remote
+   https://github.com/anujpi/medidispatch.git.)
+2. Copy `data/bangalore.graph` (15.7 MB, git-ignored) to a USB stick or cloud drive. `data/bangalore-roads.json` too
+   if you want to rebuild the graph later without downloading the roads again.
+3. Write down the two IntelliJ run configurations' environment variables (section 2 below has them).
+4. **The design canvas** (https://claude.ai/artifact/FxQjTGFuKtCvhZJAjzsbAZ) belongs to the OLD Claude account and is
+   private. In claude.ai, open it, Share, and share it with the new account's email (or make it link-visible).
+   Otherwise the new account cannot open it, and Claude cannot add new screens to it; it would have to start a new
+   canvas.
+5. Optional: if the 21st.dev account changes too, nothing to move; just `21st login` again on the new laptop.
+
+**On the new laptop:**
+
+6. Follow section 2 (install, clone, copy the graph in, database, build, run configs, web app).
+7. Install the Claude Code plugins again: 21st (and `npm install -g @21st-dev/cli`, `21st login`), frontend-design,
+   design. You install plugins yourself.
+8. Start Claude Code in the project folder. First message: "Read NEXT-STEPS.md section 0 and 1, then CLAUDE.md. Follow
+   the rules in section 1." Claude's memory from the old account does not move; section 1 is that memory.
+9. Check it works: run the service and the simulator, `npm run dev` in `web`, sign in as the operator
+   (98450 12345, code 246810 if you set the demo code), and see the control room fill up.
+10. Then continue with **section 4a** below, step by step.
 
 ## 1. How we work (tell Claude this on the new machine)
 
@@ -36,6 +64,14 @@ into the first message on the new machine, or keep it in CLAUDE.md.
   Backend-only pieces do not touch the front end.
 - **Design first (Dec 5).** Before building any new front-end screen, Claude shows it in Claude design (a canvas of
   phone screens) and waits for my ok.
+- **It must not look like AI made it.** No gradient washes, no all-caps eyebrow labels, no emoji icons, no identical
+  card grids. Smooth like a ride app (Uber, Rapido): maps that glide, sheets you pull.
+- **"show" means no tools at all**, only the code in the chat.
+- Claude never runs dev servers from the shell; it uses its browser pane (`preview_start "web"`, from
+  `.claude/launch.json`). I sign in myself; Claude never types the login code.
+- `MEDIDISPATCH_DEMO_CODE` is only for my laptop. It must never be set on a real server. `LogOtpSender` printing codes
+  is for development only.
+- Don't stop my Windows Postgres service (the project's database is Docker's, on port 5433).
 
 ## 2. Setting up the new laptop
 
@@ -123,6 +159,21 @@ IntelliJ Run console ("Login code for the phone ending ..."), then About you, ba
 - Tests: 1,193 Java and 137 web, all passing at the time of writing.
 
 ## 4. What comes next, in order
+
+### 4a. The first sessions on the new laptop, step by step
+
+1. **Finish the browser check (small).** Start the service, the simulator and the web app. Tell Claude "browser
+   check: crew page and control room". Sign in as the operator yourself, then Claude looks at `/control`, a case
+   card, `/crew/als-1` and the case chat from the crew's and control room's side, and fixes what is off. Also check
+   the laptop dock by hand: hover (tiles grow, the name shows above) and click (a small bounce).
+   Then "update docs" and commit.
+2. **Canvas catch-up (small, needs section 0 step 4).** Ask Claude to update boards D1 and D2 on the canvas to the
+   new macOS-style dock, so the design matches the app.
+3. **Step 2b-3, the medical record on the screens (F).** See "Step 2" below: the allergy box at the top of the
+   patient file, the NEWS2 score with its factors, conditions, medicines and reports; the allergy and score on the
+   crew phone and the hospital card. Design first on the canvas, then build. "update docs", commit.
+4. **Step 4, the hospital's tools (L).** See "Step 4" below. Learn-deep: what and why, spec, LLD, then stop.
+5. After that, the small member-app extras in Step 3b's "Later" lines (unread counts in the control room first).
 
 ### Step 2: the medical record (2a NEWS2 and 2b-1 are done)
 
