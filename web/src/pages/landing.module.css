@@ -61,18 +61,19 @@
 }
 .go:focus-visible, .ghost:focus-visible, .signIn:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
-.hero { position: relative; z-index: 1; width: min(560px, calc(100% - 48px)); margin: 120px 0 0 80px; }
+.hero { position: relative; z-index: 1; width: min(660px, calc(100% - 48px)); margin: 120px 0 0 80px; }
 .hero h1 { margin: 0 0 20px; font-size: 84px; line-height: .95; letter-spacing: -.045em; font-weight: 900; }
 .hero p { margin: 0 0 30px; max-width: 470px; font-size: 18px; line-height: 1.55; color: var(--text-2); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 
 .float {
-  position: absolute; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px;
+  position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px;
   border-radius: 16px; background: var(--surface); box-shadow: 0 14px 34px rgba(40, 30, 20, .14);
   animation: bob 5s ease-in-out infinite;
 }
-.float[data-n="0"] { left: 48%; top: 66%; animation-delay: -2s; }
-.float[data-n="1"] { right: 60px; top: 150px; }
+/* both overlap the phone's edges, in front of it */
+.float[data-n="0"] { right: 360px; top: 440px; animation-delay: -2s; }
+.float[data-n="1"] { right: 36px; top: 170px; }
 .float i { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; }
 .float b { display: block; font-size: 13px; }
 .float small { color: var(--muted); font-size: 12px; }

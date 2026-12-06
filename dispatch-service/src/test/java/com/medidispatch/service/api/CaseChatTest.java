@@ -209,8 +209,8 @@ class CaseChatTest {
         City c = city();
         String asha = patient(c, 1);
         as(asha, get("/api/cases/" + c.caseId() + "/chat"), null)
-                .andExpect(jsonPath("$.messages[?(@.kind == 'EVENT')].text", hasItem(c.u1() + " has been sent")))
-                .andExpect(jsonPath("$.messages[?(@.kind == 'EVENT')].text", hasItem(c.u1() + " is on its way")))
+                .andExpect(jsonPath("$.messages[?(@.kind == 'EVENT')].text", hasItem(c.u1().toUpperCase() + " has been sent")))
+                .andExpect(jsonPath("$.messages[?(@.kind == 'EVENT')].text", hasItem(c.u1().toUpperCase() + " is on its way")))
                 .andExpect(jsonPath("$.messages[?(@.kind == 'EVENT')].name", hasItem("MediDispatch")));
 
         as(operator(c.n()), post("/api/cases/" + c.caseId() + "/cancel"), "{\"reason\": \"test\"}")

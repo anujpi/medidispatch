@@ -554,8 +554,8 @@ a.tile:active { transform: scale(.97); }
 .nightShort { background: color-mix(in srgb, var(--high) 40%, var(--surface)); }
 @keyframes barUp { from { transform: scaleY(0); } to { transform: none; } }
 .feed { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; font-size: var(--fs-sm); color: var(--text-2); }
-.feed li { display: grid; grid-template-columns: 52px 1fr; gap: var(--s2); }
-.feed time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.feed li { display: grid; grid-template-columns: 64px 1fr; gap: var(--s2); }
+.feed time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .night, .nightShort { animation: none; }
   .call { transition: none; }

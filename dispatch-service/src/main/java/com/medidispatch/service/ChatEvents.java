@@ -63,18 +63,18 @@ public class ChatEvents implements EventPublisher {
     static Line lineFor(DomainEvent event) {
         if (event instanceof UnitAssigned u) {
             String text = u.role() == AssignmentRole.PRIMARY
-                    ? u.resourceId() + " has been sent"
-                    : u.resourceId() + " is coming to help too";
+                    ? plate(u.resourceId()) + " has been sent"
+                    : plate(u.resourceId()) + " is coming to help too";
             return new Line(u.caseId(), u.occurredAt(), text);
         }
         if (event instanceof AssignmentStatusChanged s) {
             String text = switch (s.to()) {
-                case EN_ROUTE -> s.resourceId() + " is on its way";
-                case ARRIVED -> s.resourceId() + " has arrived";
-                case TRANSPORTING -> s.resourceId() + " is taking the patient to hospital";
-                case DONE -> s.resourceId() + " has finished";
-                case FAILED -> s.resourceId() + " can't make it; another unit is being sent";
-                case CANCELLED -> s.resourceId() + " was called away; another unit is being sent";
+                case EN_ROUTE -> plate(s.resourceId()) + " is on its way";
+                case ARRIVED -> plate(s.resourceId()) + " has arrived";
+                case TRANSPORTING -> plate(s.resourceId()) + " is taking the patient to hospital";
+                case DONE -> plate(s.resourceId()) + " has finished";
+                case FAILED -> plate(s.resourceId()) + " can't make it; another unit is being sent";
+                case CANCELLED -> plate(s.resourceId()) + " was called away; another unit is being sent";
                 default -> null;
             };
             return text == null ? null : new Line(s.caseId(), s.occurredAt(), text);
@@ -88,5 +88,10 @@ public class ChatEvents implements EventPublisher {
             return text == null ? null : new Line(c.caseId(), c.occurredAt(), text);
         }
         return null;
+    }
+
+    /** A unit as its plate reads on the member's screen: "als-3" becomes "ALS-3". */
+    private static String plate(String resourceId) {
+        return resourceId.toUpperCase(java.util.Locale.ROOT);
     }
 }

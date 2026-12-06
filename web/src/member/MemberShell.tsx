@@ -88,11 +88,11 @@ export function MemberShell({ patientId, children }: { patientId: string; childr
         <NavLink viewTransition to={`${base}/settings`} className={tab(3)}><Settings size={22} aria-hidden="true" /><span>Settings</span></NavLink>
       </nav>
       <Dock label="Dock" items={[
-        { label: 'Home', icon: <House size={24} aria-hidden="true" />, to: base, on: pathname === base },
-        { label: 'Vitals', icon: <Activity size={24} aria-hidden="true" />, to: `${base}/vitals`, on: pathname.startsWith(`${base}/vitals`) },
-        { label: 'My people', icon: <Users size={24} aria-hidden="true" />, to: `${base}/people`, on: pathname.startsWith(`${base}/people`) },
-        { label: 'Settings', icon: <Settings size={24} aria-hidden="true" />, to: `${base}/settings`, on: pathname.startsWith(`${base}/settings`) },
-        { label: 'Add a reading', icon: <Plus size={24} aria-hidden="true" />, to: `${base}/vitals/add`, gap: true },
+        { label: 'Home', icon: <House size={24} aria-hidden="true" />, to: base, on: pathname === base, tone: 'var(--accent)' },
+        { label: 'Vitals', icon: <Activity size={24} aria-hidden="true" />, to: `${base}/vitals`, on: pathname.startsWith(`${base}/vitals`), tone: 'var(--v-heart)' },
+        { label: 'My people', icon: <Users size={24} aria-hidden="true" />, to: `${base}/people`, on: pathname.startsWith(`${base}/people`), tone: 'var(--v-sugar)' },
+        { label: 'Settings', icon: <Settings size={24} aria-hidden="true" />, to: `${base}/settings`, on: pathname.startsWith(`${base}/settings`), tone: '#8e8e93' },
+        { label: 'Add a reading', icon: <Plus size={24} aria-hidden="true" />, to: `${base}/vitals/add`, gap: true, tone: 'var(--v-oxygen)' },
         { label: 'Get help', icon: <CircleAlert size={24} aria-hidden="true" />, to: `${base}/sos`, sos: true },
       ]} />
     </div>

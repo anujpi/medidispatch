@@ -117,7 +117,7 @@ IntelliJ Run console ("Login code for the phone ending ..."), then About you, ba
   On a laptop: a macOS-style dock (member app and control room) and a three-column Home with your contact, what the
   crew will see, the week's sugar and sleep, your people's map and today's events. Migration V11.
 - **Member app step 5 (Dec 6):** the case chat: one thread per call for help for the patient, their people, the crew
-  on the way and the control room, with the app's own lines ("als-3 has arrived"), quick replies and "I feel worse"
+  on the way and the control room, with the app's own lines ("ALS-3 has arrived"), quick replies and "I feel worse"
   in red for the control room. A landing page at / for anyone not signed in (a live paper map of Bengaluru and the
   app on a phone), five colour themes (Sunrise, Mint, Lilac, Navy, Charcoal) and one colour per vital. Migration V12.
 - Tests: 1,193 Java and 137 web, all passing at the time of writing.
@@ -162,7 +162,9 @@ One account type for everyone; family sign up the same way.
   location, medicine reminders on Home, your own insurance on Home.
 - **Step 5, the case chat: done**, plus the landing page and the themes. Later: unread counts in the control room,
   a typing indicator (with server push).
-- **Next:** restart the service (V10-V12) and go through steps 3-5 in a browser; none of it has been seen running.
+- **Browser check (Dec 6): the member side works** (landing, themes, Help is coming, chat, laptop Home, Vitals,
+  My people); four small fixes made. The laptop dock was redone macOS-style
+  (colourful tiles, cursor magnification, bounce on click). **Next:** sign in as the operator and check the crew page and the control room.
 - **Later:** Google sign-in (a learning session on OAuth first), real SMS (needs an SMS provider; India needs DLT
   registration, or Twilio's international route), real band pairing.
 

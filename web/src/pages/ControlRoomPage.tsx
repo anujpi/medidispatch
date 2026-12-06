@@ -42,11 +42,11 @@ export function ControlRoomPage() {
 
   return (
     <AppShell app="Control room" wide headerEnd={<ConnectionBadge connected={connected} />} dock={[
-      { label: 'City map', icon: <MapIcon size={24} aria-hidden="true" />, onClick: () => jump('city-map'), on: at === 'city-map' },
-      { label: 'Alerts', icon: <Bell size={24} aria-hidden="true" />, onClick: () => jump('alerts-title'), on: at === 'alerts-title',
+      { label: 'City map', icon: <MapIcon size={24} aria-hidden="true" />, onClick: () => jump('city-map'), on: at === 'city-map', tone: 'var(--v-sugar)' },
+      { label: 'Alerts', icon: <Bell size={24} aria-hidden="true" />, onClick: () => jump('alerts-title'), on: at === 'alerts-title', tone: 'var(--v-temp)',
         badge: alerts.alerts.length },
-      { label: 'Open cases', icon: <List size={24} aria-hidden="true" />, onClick: () => jump('queue-title'), on: at === 'queue-title' },
-      { label: 'Fleet', icon: <Truck size={24} aria-hidden="true" />, onClick: () => jump('fleet-title'), on: at === 'fleet-title' },
+      { label: 'Open cases', icon: <List size={24} aria-hidden="true" />, onClick: () => jump('queue-title'), on: at === 'queue-title', tone: 'var(--v-bp)' },
+      { label: 'Fleet', icon: <Truck size={24} aria-hidden="true" />, onClick: () => jump('fleet-title'), on: at === 'fleet-title', tone: 'var(--v-oxygen)' },
     ]}>
       <div className={styles.pageHeader}>
         <h1>Control room</h1>

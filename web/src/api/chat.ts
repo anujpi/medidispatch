@@ -14,7 +14,7 @@ export interface ChatMessage {
   /** its place in the thread, and the cursor for ?after= (negative while still being sent) */
   seq: number
   at: string
-  /** TEXT from a person, EVENT from the app ("als-3 has arrived") */
+  /** TEXT from a person, EVENT from the app ("ALS-3 has arrived") */
   kind: 'TEXT' | 'EVENT'
   name: string
   role: ChatRole

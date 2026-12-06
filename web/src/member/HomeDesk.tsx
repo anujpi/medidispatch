@@ -2,7 +2,7 @@ import { Phone, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Person, PersonRecord } from '../api/people'
 import type { ReadingInfo, SleepInfo } from '../api/readings'
-import type { Contact, VitalsReading } from '../api/types'
+import type { Contact, HelpInfo, VitalsReading } from '../api/types'
 import { initials } from './initials'
 import member from './member.module.css'
 import { KIND_NAMES, MOODS, UNITS, verdict } from './readingVerdict'
@@ -110,8 +110,8 @@ export function SleepWeek({ sleep }: { sleep: SleepInfo[] }) {
 interface Line { at: number; time: string; text: string }
 
 /** Today, newest first: readings typed, the sleep check-in, people asking for help, the band's last check-in. */
-export function TodayFeed({ readings, sleep, circle, latest }:
-                            { readings: ReadingInfo[]; sleep: SleepInfo[]; circle: Person[]; latest: VitalsReading | null }) {
+export function TodayFeed({ readings, sleep, circle, latest, help }: { readings: ReadingInfo[]; sleep: SleepInfo[];
+                            circle: Person[]; latest: VitalsReading | null; help: HelpInfo | null }) {
   const now = new Date()
   const today = dayKey(now)
   const lines: Line[] = []
@@ -125,6 +125,10 @@ export function TodayFeed({ readings, sleep, circle, latest }:
   const night = sleep.find((s) => s.day === today)
   if (night) {
     lines.push({ at: 0, time: 'Today', text: `Sleep check-in: ${night.hours} h, felt ${MOODS[night.quality - 1].toLowerCase()}.` })
+  }
+  if (help) {
+    const at = new Date(help.at)
+    lines.push({ at: at.getTime(), time: clock(at), text: help.askedForHelp ? 'You asked for help.' : 'Your band called for help.' })
   }
   for (const p of circle) {
     if (!p.help?.askedForHelp) continue

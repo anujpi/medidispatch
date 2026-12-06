@@ -14,7 +14,7 @@ const HELP = { caseId: 'c-1', status: 'RESPONDING', band: 'HIGH', askedForHelp: 
   unitId: 'als-3', tripStatus: 'EN_ROUTE', etaMinutes: 6, driverName: 'Suresh', driverPhone: '+91 98860 44120',
   patientLatitude: 12.93, patientLongitude: 77.62, at: '2026-12-06T02:04:00Z' } as HelpInfo
 const SENT: ChatMessage = { seq: 1, at: '2026-12-06T02:04:00Z', kind: 'EVENT', name: 'MediDispatch', role: 'SYSTEM',
-  mine: false, urgent: false, text: 'als-3 has been sent' }
+  mine: false, urgent: false, text: 'ALS-3 has been sent' }
 const SURESH: ChatMessage = { seq: 2, at: '2026-12-06T02:05:00Z', kind: 'TEXT', name: 'Suresh, driver', role: 'CREW',
   mine: false, urgent: false, text: 'Is the front door open?' }
 
@@ -39,7 +39,7 @@ describe('the case chat', () => {
       '/api/cases/c-1/chat': [201, { ...SURESH, seq: 3, name: 'Asha', role: 'PATIENT', mine: true, text: 'Door is open' }],
     })
     expect(await screen.findByText('Is the front door open?')).toBeInTheDocument()
-    expect(screen.getByText(/als-3 has been sent/)).toBeInTheDocument()
+    expect(screen.getByText(/ALS-3 has been sent/)).toBeInTheDocument()
     expect(screen.getByText(/ambulance 6 min away/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 98860 44120')
 

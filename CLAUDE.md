@@ -1367,15 +1367,21 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   insurance, Call, ShareChips "What {first} can see of you", Remove with confirm); AddPersonPage
   (/patient/:id/people/add, board 8b); ShareChips. Home: CircleAlerts (red, role=alert) when someone asks for help.
   SoonPage deleted.
-- Dock (21st.dev @dhmnpunit mac-os-dock, rebuilt in CSS): components/Dock.tsx + dock.module.css, magnifies on hover,
-  hidden below 900 px, still under reduced motion. Member: Home, Vitals, My people, Settings | Add a reading, Get
+- Dock (21st.dev @dhmnpunit mac-os-dock, rebuilt without GSAP): components/Dock.tsx + dock.module.css. Redone Dec 6
+  to look like the reference: colourful app tiles (DockItem `tone`, a CSS colour; the theme accent by default, red
+  for sos) with white icons on frosted glass; on mousemove each tile's --s = 1 + 0.7 x cosine falloff of its distance
+  (150 px reach) from the pointer, measured against the tiles' rest centres taken on mouseenter, so the one under the
+  mouse is 1.7x and neighbours make room; the bar keeps its height. A click bounces the tile (Web Animations API;
+  guarded for jsdom). Hidden below 900 px; nothing grows or bounces under reduced motion. Tones: member Home accent,
+  Vitals --v-heart, My people --v-sugar, Settings grey, Add --v-oxygen; control room map sugar, alerts temp, cases
+  bp, fleet oxygen. Canvas boards D1/D2 still show the old white dock. Member: Home, Vitals, My people, Settings | Add a reading, Get
   help (red, opens the countdown). Staff (AppShell `dock` prop): the control room's City map, Alerts (badge), Open
   cases, Fleet scroll to their section. Boards D1, D2.
 - Laptop Home (board D1, approved Dec 6): at >= 900 px Home is three columns (two when narrower; auto-fit 320 px).
   Left: alerts, how you are, hold for help, ContactCard (Call), CrewCard ("What the crew will see" from GET
   /api/patients/{id}/record). Centre: tiles (every tile has the hour's trend now, oxygen keeps its bar), SugarWeek
   (VitalsPage's exported Chart), SleepWeek (7 bars). Right: CirclePeek with PeopleMap, TodayFeed (today's typed
-  readings, sleep check-in, people asking for help, the band's last check-in). member/HomeDesk.tsx; the .desk
+  readings, sleep check-in, your own call for help, people asking for help, the band's last check-in). member/HomeDesk.tsx; the .desk
   wrapper is display:none on a phone. SleepInfo moved to api/readings.ts. Left off: medicine reminders and "readings
   to type today" (no schedule data), own insurance (no endpoint for yourself), invite-accepted lines (no time stored).
 - docker-compose.yml: restart unless-stopped, so the database comes back with Docker Desktop.
@@ -1398,8 +1404,8 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   whose unit's ACTIVE trip is this case. Refused NOT_IN_THIS_CHAT. Logged as "chat". Unknown case -> 404 later.
 - service.ChatEvents implements EventPublisher (EngineConfig bean, replaced InMemoryEventPublisher, whose list grew
   for ever and was never read): UnitAssigned (main / support), AssignmentStatusChanged (EN_ROUTE, ARRIVED,
-  TRANSPORTING, DONE, FAILED, CANCELLED) and CaseStatusChanged (CLOSED, CANCELLED) become EVENT lines ("als-3 is on
-  its way"). Same transaction as the engine's writes. CaseChatTest (6, MockMvc, own city at latitude 60+n),
+  TRANSPORTING, DONE, FAILED, CANCELLED) and CaseStatusChanged (CLOSED, CANCELLED) become EVENT lines with the unit in capitals,
+  as on the help card's plate ("ALS-3 is on its way"). Same transaction as the engine's writes. CaseChatTest (6, MockMvc, own city at latitude 60+n),
   ChatEventsTest (3).
 - Web: api/chat.ts (thread, sendChat, QUICK replies per role); components/ChatPanel (polls ?after=last seq every 2 s,
   merges by seq; a sent message shows faded with a negative seq, firms up when saved, goes back into the box with the
@@ -1420,5 +1426,10 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   (data-vital), the Vitals chart line and picked chip (data-kind), the laptop sleep bars (.night). Red only for
   help. Fixed on the way: the sleep bars had used .bar, which is the phone tab bar's class.
 - Left: unread counts in the control room's case list (needs a latest seq per case in the live snapshot), typing
-  indicator (needs push). Nothing of steps 3-5 seen in a browser yet.
+  indicator (needs push).
+- Browser check Dec 6 (member signed in, 1280 and 375 wide): landing, the five themes, Help is coming, the chat,
+  laptop Home, Vitals, My people all work. Fixed: landing headline on 2 lines and the floating cards in front of the
+  phone; chat lines said "bls-2" while the plate says "BLS-2"; the Today feed missed your own call for help; feed
+  times wrapped. A jump from 14 to 23 min was real (bls-2 FAILED, bls-6 sent). The 404s in the console are /help
+  before any call (helpOrNone). Not seen yet: the crew page and the control room (operator sign-in).
 - Totals Dec 6: 1,193 Java tests (core 707, sim 108, fx 22, routing 78, service 278) and 137 web tests, all passing.

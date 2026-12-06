@@ -88,7 +88,7 @@ export function PatientPage() {
             <div className={member.homeSide}>
               <CirclePeek patientId={patientId} circle={circle ?? []} />
               <div className={member.desk}>
-                <TodayFeed readings={readings} sleep={sleep} circle={circle ?? []} latest={latest} />
+                <TodayFeed readings={readings} sleep={sleep} circle={circle ?? []} latest={latest} help={help} />
               </div>
             </div>
           </div>

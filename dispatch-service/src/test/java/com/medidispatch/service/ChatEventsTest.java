@@ -30,19 +30,19 @@ class ChatEventsTest {
         ChatEvents.Line main = ChatEvents.lineFor(new UnitAssigned("a1", "c1", "als-3", AssignmentRole.PRIMARY, AT));
         assertEquals("c1", main.caseId());
         assertEquals(AT, main.at());
-        assertEquals("als-3 has been sent", main.text());
-        assertEquals("nurse-2 is coming to help too",
+        assertEquals("ALS-3 has been sent", main.text());
+        assertEquals("NURSE-2 is coming to help too",
                 ChatEvents.lineFor(new UnitAssigned("a2", "c1", "nurse-2", AssignmentRole.SUPPORT, AT)).text());
     }
 
     @Test
     void eachStepOfATripHasItsOwnLine() {
-        assertEquals("als-3 is on its way", line(AssignmentStatus.ASSIGNED, AssignmentStatus.EN_ROUTE));
-        assertEquals("als-3 has arrived", line(AssignmentStatus.EN_ROUTE, AssignmentStatus.ARRIVED));
-        assertEquals("als-3 is taking the patient to hospital", line(AssignmentStatus.ARRIVED, AssignmentStatus.TRANSPORTING));
-        assertEquals("als-3 has finished", line(AssignmentStatus.TRANSPORTING, AssignmentStatus.DONE));
-        assertEquals("als-3 can't make it; another unit is being sent", line(AssignmentStatus.EN_ROUTE, AssignmentStatus.FAILED));
-        assertEquals("als-3 was called away; another unit is being sent", line(AssignmentStatus.EN_ROUTE, AssignmentStatus.CANCELLED));
+        assertEquals("ALS-3 is on its way", line(AssignmentStatus.ASSIGNED, AssignmentStatus.EN_ROUTE));
+        assertEquals("ALS-3 has arrived", line(AssignmentStatus.EN_ROUTE, AssignmentStatus.ARRIVED));
+        assertEquals("ALS-3 is taking the patient to hospital", line(AssignmentStatus.ARRIVED, AssignmentStatus.TRANSPORTING));
+        assertEquals("ALS-3 has finished", line(AssignmentStatus.TRANSPORTING, AssignmentStatus.DONE));
+        assertEquals("ALS-3 can't make it; another unit is being sent", line(AssignmentStatus.EN_ROUTE, AssignmentStatus.FAILED));
+        assertEquals("ALS-3 was called away; another unit is being sent", line(AssignmentStatus.EN_ROUTE, AssignmentStatus.CANCELLED));
     }
 
     @Test
