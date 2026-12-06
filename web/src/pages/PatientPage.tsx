@@ -152,15 +152,15 @@ function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsRead
 
 /** Without a band: how did you sleep, and type a reading in. */
 function NoBand({ patientId }: { patientId: string }) {
-  const vitals = `/patient/${encodeURIComponent(patientId)}/vitals`
+  const add = `/patient/${encodeURIComponent(patientId)}/vitals/add`
   return (
     <div className={member.tiles}>
-      <Link viewTransition to={vitals} className={member.tile}>
+      <Link viewTransition to={`${add}?k=sleep`} className={member.tile}>
         <span className={member.tileLabel}><Moon size={14} aria-hidden="true" /> Sleep</span>
         <b className={member.tileAsk}>How did you sleep?</b>
         <span className={member.tileLink}>Tell us</span>
       </Link>
-      <Link viewTransition to={vitals} className={`${member.tile} ${member.tileAdd}`}>
+      <Link viewTransition to={add} className={`${member.tile} ${member.tileAdd}`}>
         <span className={member.tileLabel}>Blood sugar, BP</span>
         <b className={member.tileAsk}>Type a reading</b>
         <span className={member.tileLink}><Plus size={14} aria-hidden="true" /> Add today's</span>

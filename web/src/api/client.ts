@@ -36,13 +36,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   let response: Response
   try {
     const headers: Record<string, string> = { Accept: 'application/json' }
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    // a Blob (a photo) goes as it is, with its own type; anything else as JSON
+    const raw = body instanceof Blob
+    if (body !== undefined) headers['Content-Type'] = raw ? body.type : 'application/json'
     const token = currentSession()?.token
     if (token) headers.Authorization = `Bearer ${token}`
     response = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'The dispatch service cannot be reached')
@@ -87,6 +89,11 @@ export function postJson<T = void>(path: string, body?: unknown): Promise<T> {
 /** PUT a JSON body. */
 export function putJson<T = void>(path: string, body: unknown): Promise<T> {
   return request<T>('PUT', path, body)
+}
+
+/** PUT a file (a photo) as it is, with the Blob's own content type. */
+export function putBlob(path: string, blob: Blob): Promise<void> {
+  return request<void>('PUT', path, blob)
 }
 
 /** DELETE a resource. */

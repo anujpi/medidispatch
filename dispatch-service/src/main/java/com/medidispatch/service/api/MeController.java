@@ -2,9 +2,12 @@ package com.medidispatch.service.api;
 
 import com.medidispatch.core.domain.Contact;
 import com.medidispatch.core.domain.Location;
+import com.medidispatch.core.domain.MealTiming;
+import com.medidispatch.core.domain.ReadingKind;
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.HelpInfo;
 import com.medidispatch.service.Members;
+import com.medidispatch.service.SelfReadings;
 import com.medidispatch.service.auth.Caller;
 import com.medidispatch.service.auth.Identity;
 import com.medidispatch.service.auth.Role;
@@ -13,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,11 +24,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
  * The signed-in member's own account (A1): make it, set the emergency contact, see the bands; and (step 2) ask for
- * help from the app, or call it off.
+ * help from the app, or call it off; and (step 3) add readings taken with a meter, and how they slept.
  */
 @RestController
 @RequestMapping("/api")
@@ -33,16 +39,95 @@ public class MeController {
     private final Members members;
     private final TokenIssuer tokens;
     private final DispatchService service;
+    private final SelfReadings readings;
+
+    /** the biggest meter photo taken; the app shrinks photos well under this */
+    static final int MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
     /**
-     * @param members the accounts
-     * @param tokens  makes the new member's token
-     * @param service the dispatch service, for asking for help
+     * @param members  the accounts
+     * @param tokens   makes the new member's token
+     * @param service  the dispatch service, for asking for help
+     * @param readings the readings members type in
      */
-    public MeController(Members members, TokenIssuer tokens, DispatchService service) {
+    public MeController(Members members, TokenIssuer tokens, DispatchService service, SelfReadings readings) {
         this.members = members;
         this.tokens = tokens;
         this.service = service;
+        this.readings = readings;
+    }
+
+    /**
+     * Body of {@code POST /api/me/readings}.
+     *
+     * @param kind    what was measured
+     * @param value   the number (the upper one for blood pressure)
+     * @param second  the lower blood pressure, or null
+     * @param timing  for blood sugar, or null
+     * @param takenAt when; null means now
+     */
+    public record ReadingRequest(ReadingKind kind, Double value, Double second, MealTiming timing, Instant takenAt) {}
+
+    /**
+     * Body of {@code PUT /api/me/sleep}.
+     *
+     * @param day     the morning it is about, in the phone's own date
+     * @param quality 1 (badly) to 5 (great)
+     * @param hours   hours slept
+     */
+    public record SleepRequest(LocalDate day, int quality, double hours) {}
+
+    /**
+     * {@code POST /api/me/readings {"kind": "BLOOD_SUGAR", "value": 118, "timing": "FASTING"}}: the member adds a
+     * reading from their meter. 201 with the saved reading; 400 for a value out of range or a bad time. It never
+     * starts a dispatch: the app tells them what to do when a value is dangerous.
+     *
+     * @param request the reading
+     * @return the saved reading
+     */
+    @PreAuthorize("hasRole('PATIENT')")
+    @PostMapping("/me/readings")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SelfReadings.ReadingInfo addReading(@RequestBody ReadingRequest request) {
+        if (request.kind() == null || request.value() == null) {
+            throw new IllegalArgumentException("kind and value are required");
+        }
+        return readings.add(Caller.current().patientId(), request.kind(), request.value(), request.second(),
+                request.timing(), request.takenAt());
+    }
+
+    /**
+     * {@code PUT /api/me/readings/{id}/photo} with a JPEG body: a photo of the meter, as proof. 204; 400 if it is
+     * not a JPEG or over 2 MB; 404 if the reading isn't theirs.
+     *
+     * @param id   the reading
+     * @param jpeg the photo
+     */
+    @PreAuthorize("hasRole('PATIENT')")
+    @PutMapping(path = "/me/readings/{id}/photo", consumes = "image/jpeg")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void attachPhoto(@PathVariable String id, @RequestBody byte[] jpeg) {
+        if (jpeg.length > MAX_PHOTO_BYTES) {
+            throw new IllegalArgumentException("The photo must be under 2 MB");
+        }
+        // every JPEG starts FF D8 FF, whatever the header says
+        if (jpeg.length < 3 || (jpeg[0] & 0xFF) != 0xFF || (jpeg[1] & 0xFF) != 0xD8 || (jpeg[2] & 0xFF) != 0xFF) {
+            throw new IllegalArgumentException("The photo must be a JPEG");
+        }
+        readings.attachPhoto(Caller.current().patientId(), id, jpeg);
+    }
+
+    /**
+     * {@code PUT /api/me/sleep {"day": "2026-12-05", "quality": 4, "hours": 7.5}}: how the member slept (for
+     * members without a band). 204; the same day again replaces the answer; 400 for values out of range.
+     *
+     * @param request the check-in
+     */
+    @PreAuthorize("hasRole('PATIENT')")
+    @PutMapping("/me/sleep")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sleep(@RequestBody SleepRequest request) {
+        readings.checkIn(Caller.current().patientId(), request.day(), request.quality(), request.hours());
     }
 
     /**

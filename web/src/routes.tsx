@@ -8,6 +8,7 @@ import { PatientFilePage } from './pages/PatientFilePage'
 import { PatientPage } from './pages/PatientPage'
 import { LoginPage } from './pages/LoginPage'
 import { RequireLogin } from './components/RequireLogin'
+import { AddReadingPage } from './member/AddReadingPage'
 import { CountdownPage } from './member/CountdownPage'
 import { EmergencyPage } from './member/EmergencyPage'
 import { SettingsPage } from './member/SettingsPage'
@@ -37,6 +38,7 @@ export function AppRoutes() {
         <Route path="/patient/:patientId/sos" element={<CountdownPage />} />
         <Route path="/patient/:patientId/help" element={<EmergencyPage />} />
         <Route path="/patient/:patientId/vitals" element={<SoonPage what="vitals" />} />
+        <Route path="/patient/:patientId/vitals/add" element={<AddReadingPage />} />
         <Route path="/patient/:patientId/people" element={<SoonPage what="people" />} />
         <Route path="/welcome/about" element={<AboutPage />} />
         <Route path="/welcome/band" element={<BandPage />} />

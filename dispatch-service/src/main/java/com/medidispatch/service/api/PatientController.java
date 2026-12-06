@@ -9,6 +9,7 @@ import com.medidispatch.service.News2Info;
 import com.medidispatch.service.NotFoundException;
 import com.medidispatch.service.PatientInfo;
 import com.medidispatch.service.ReadingResult;
+import com.medidispatch.service.SelfReadings;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,12 +37,57 @@ import java.util.List;
 public class PatientController {
 
     private final DispatchService service;
+    private final SelfReadings readings;
 
     /**
-     * @param service the front door to the engine
+     * @param service  the front door to the engine
+     * @param readings the readings members type in, and their sleep
      */
-    public PatientController(DispatchService service) {
+    public PatientController(DispatchService service, SelfReadings readings) {
         this.service = service;
+        this.readings = readings;
+    }
+
+    /**
+     * {@code GET /api/patients/{id}/readings?days=30}: readings the patient took with a meter, newest first. 400 for
+     * days outside 1 to 90.
+     *
+     * @param id   the patient
+     * @param days how far back; 30 if not given
+     * @return the readings
+     */
+    @PreAuthorize("@access.patient(#id, 'readings')")
+    @GetMapping("/patients/{id}/readings")
+    public List<SelfReadings.ReadingInfo> selfReadings(@PathVariable String id,
+                                                       @RequestParam(defaultValue = "30") int days) {
+        return readings.of(id, days);
+    }
+
+    /**
+     * {@code GET /api/patients/{id}/readings/{rid}/photo}: the photo of the meter. 404 if there is none.
+     *
+     * @param id  the patient
+     * @param rid the reading
+     * @return the JPEG
+     */
+    @PreAuthorize("@access.patient(#id, 'reading photo')")
+    @GetMapping(path = "/patients/{id}/readings/{rid}/photo", produces = "image/jpeg")
+    public byte[] readingPhoto(@PathVariable String id, @PathVariable String rid) {
+        return readings.photo(id, rid).orElseThrow(() -> new NotFoundException("No photo for reading " + rid));
+    }
+
+    /**
+     * {@code GET /api/patients/{id}/sleep?days=14}: the patient's sleep check-ins, newest first. 400 for days
+     * outside 1 to 90.
+     *
+     * @param id   the patient
+     * @param days how far back; 14 if not given
+     * @return the check-ins
+     */
+    @PreAuthorize("@access.patient(#id, 'sleep')")
+    @GetMapping("/patients/{id}/sleep")
+    public List<SelfReadings.SleepInfo> sleep(@PathVariable String id, @RequestParam(defaultValue = "14") int days) {
+        return readings.sleepOf(id, days);
     }
 
     /**
