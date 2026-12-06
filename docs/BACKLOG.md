@@ -150,6 +150,23 @@ Ordered roughly by priority inside each group.
       incidents and a legend; the control room's map has neither yet.
 - [ ] **Alert sound, vitals in the case card, "unit not answering" alerts.**
 
+## Hover cards and connecting lines (after Dec 6)
+
+- [ ] **Connect the lines to a real telephone service.** Every unit has a connecting line (`units.connect_line`),
+      but nothing rings yet: a number-masking provider (Exotel or Twilio, both paid) would bridge a call to the
+      line through to the crew's real phone. Put it behind a `CallBridge` port so only one adapter changes.
+- [ ] **Fleet rows re-sort under a still mouse.** Busy units sort first and the list re-sorts every second, so a
+      row can slide out from under the mouse and the card then belongs to its neighbour until the mouse moves.
+      Fix: freeze the order while the mouse is over the table, or sort by id only.
+- [ ] **Hover card for a hospital: ETAs.** It counts the patients coming in but not when they arrive (that needs
+      `/inbound`, already there for the hospital screen).
+- [ ] **Edit a unit's profile in the app.** `PUT /api/units/{id}/profile` exists (control room only) but no screen
+      uses it; hospitals should keep their own fleet's staff and equipment up to date.
+- [ ] **Staff are text in a document.** A person cannot move between units or sign in with their own phone; a
+      `crew_members` table (the other option weighed on Dec 6) would allow both, and per-shift rosters.
+- [ ] **Not seen live yet: the card closing on scroll** (the browser pane's page was hidden during the check; the
+      unit test covers it).
+
 ## Login (after SEC1a)
 
 - [ ] **Sign-in is per tab.** The token is in sessionStorage: a new tab means signing in again. Fine for shared
