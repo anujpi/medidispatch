@@ -225,8 +225,9 @@ Ordered roughly by priority inside each group.
       connect by Bluetooth could send readings already checked.
 - [ ] **Case chat (step 5), what is left.** No unread counts in the control room's case list (add the newest seq per
       case to the live snapshot instead of polling every chat); no typing indicator (needs a per-case SSE stream);
-      text only, no photos. The member side was checked in a browser on Dec 6; the crew page and the control room still need a look
-      (operator sign-in).
+      text only, no photos. Checked in a browser on Dec 6 from every side (member, crew, control room).
+- [ ] **Small things from the Dec 6 browser check.** At 800 px wide, "Sign out" wraps onto two lines in the header.
+      The crew page does not say a first responder (nurse or doctor) is already on the way; only the chat does.
 - [ ] **My people (step 4), what is left.** Invites are not sent by SMS (the inviter tells them); a person's place is
       home or where help was sent, not live location; nobody is told when they are removed. The laptop Home leaves
       out medicine reminders and "readings to type today" (no schedule data), your own insurance (no endpoint for
