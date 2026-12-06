@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { getJson } from '../api/client'
 import type { Incident, LiveSnapshot } from '../api/types'
 import { usePolling } from '../api/usePolling'
+import { tripsOf } from '../api/trips'
 import { Bindu } from '../components/bindu/Bindu'
 import { UNIT_TYPE, plate } from '../labels'
 import { LiveMap } from '../map/LiveMap'
@@ -39,7 +40,7 @@ export function LivePage() {
   const [last, setLast] = useState<Read | null>(null)
   const reading = snapshot?.openCases.find((c) => c.id === picked)
   if (snapshot && reading) {
-    const units = snapshot.activeTrips.filter((t) => t.caseId === reading.id).map((t) => t.unitId)
+    const units = tripsOf(snapshot, reading.id).map((t) => t.unitId)
     const read = { id: reading.id, name: reading.patientName ?? reading.patientId, units }
     if (JSON.stringify(read) !== JSON.stringify(last)) setLast(read)
   }

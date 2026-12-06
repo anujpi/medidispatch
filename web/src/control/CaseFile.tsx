@@ -2,6 +2,7 @@ import { Phone } from 'lucide-react'
 import { getJson } from '../api/client'
 import type { CaseInfo, LiveSnapshot, News2Info, PatientInfo, VitalsReading } from '../api/types'
 import { usePolling } from '../api/usePolling'
+import { tripsOf } from '../api/trips'
 import { ChatPanel } from '../components/ChatPanel'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { PatientRecord } from '../components/PatientRecord'
@@ -102,7 +103,7 @@ export function CaseFile({ patientId, snapshot, stale, open }: {
 
 // "Open since 20:08. ALS-3 coming, 6 min. NURSE-2 on scene."
 function status(s: LiveSnapshot, c: CaseInfo): string {
-  const units = s.activeTrips.filter((t) => t.caseId === c.id).map((t) => {
+  const units = tripsOf(s, c.id).map((t) => {
     const eta = tripEta(s, t)
     const hospital = s.facilities.find((f) => f.id === t.hospitalId)
     const doing = t.status === 'ARRIVED' ? 'on scene'
