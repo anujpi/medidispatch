@@ -31,9 +31,14 @@ public final class TestDatabase {
     /**
      * The same image as docker-compose.yml. Testcontainers' Postgres class only accepts images it knows;
      * {@code asCompatibleSubstituteFor} says "this one behaves like postgres".
+     *
+     * <p>max_connections is set by hand: this image tunes itself to the machine's memory (50 connections on a laptop
+     * whose Docker has 4 GB), and the run keeps several Spring contexts alive, each with a pool of 10. fsync=off is
+     * Testcontainers' own default for speed, repeated because setting a command replaces it.
      */
     private static final PostgreSQLContainer DB = new PostgreSQLContainer(
-            DockerImageName.parse("timescale/timescaledb-ha:pg17").asCompatibleSubstituteFor("postgres"));
+            DockerImageName.parse("timescale/timescaledb-ha:pg17").asCompatibleSubstituteFor("postgres"))
+            .withCommand("postgres", "-c", "max_connections=200", "-c", "fsync=off");
 
     /** TRUNCATE takes every table at once, which satisfies the foreign keys; the schema stays. */
     private static final String TRUNCATE_ALL =

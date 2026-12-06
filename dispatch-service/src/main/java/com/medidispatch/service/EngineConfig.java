@@ -37,6 +37,7 @@ import com.medidispatch.service.persistence.JdbcPatientRepository;
 import com.medidispatch.service.persistence.JdbcResourceClaimer;
 import com.medidispatch.service.persistence.JdbcResourceRepository;
 import com.medidispatch.service.persistence.JdbcMedicalRecords;
+import com.medidispatch.service.persistence.JdbcUnitProfiles;
 import com.medidispatch.service.persistence.JdbcVitalsRepository;
 import com.medidispatch.service.persistence.JpaAssignmentRepository;
 import com.medidispatch.routing.RoadTravelTime;
@@ -163,6 +164,16 @@ public class EngineConfig {
     @Bean
     JdbcMedicalRecords medicalRecords(JdbcClient jdbc, JsonMapper json) {
         return new JdbcMedicalRecords(jdbc, json);
+    }
+
+    /**
+     * @param jdbc Boot's JdbcClient over the application's connection pool
+     * @param json Boot's Jackson 3 mapper
+     * @return the units' profiles (vehicle, staff, equipment as a JSON document, plus the connecting line)
+     */
+    @Bean
+    JdbcUnitProfiles unitProfiles(JdbcClient jdbc, JsonMapper json) {
+        return new JdbcUnitProfiles(jdbc, json);
     }
 
     /**
