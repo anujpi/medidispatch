@@ -7,7 +7,10 @@ import com.medidispatch.core.domain.ResourceType;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -90,5 +93,41 @@ public class BangaloreCityTest {
             }
         }
         assertTrue(copd > 0, "the city should have some COPD patients");
+    }
+
+    /**
+     * Every unit has a profile with its own connecting line; ambulances carry two people and a plate, a nurse or
+     * doctor is listed as themselves; nobody on board has a phone in the profile.
+     */
+    @Test
+    void everyUnitHasAProfileWithItsOwnLine() {
+        BangaloreCity.Plan plan = BangaloreCity.plan(CONFIG);
+        Set<Object> lines = new HashSet<>();
+
+        for (Resource u : plan.units()) {
+            Map<String, Object> profile = plan.profiles().get(u.id());
+            assertNotNull(profile, u.id());
+            assertTrue(lines.add(profile.get("connectLine")), "line used twice: " + profile.get("connectLine"));
+            List<?> staff = (List<?>) profile.get("staff");
+            Map<?, ?> first = (Map<?, ?>) staff.get(0);
+            assertEquals(u.driver().orElseThrow().name(), first.get("name"), u.id());   // the driver on file
+            for (Object person : staff) {
+                assertFalse(((Map<?, ?>) person).containsKey("phone"), u.id());
+            }
+            if (u.type().canCarryPatient()) {
+                assertEquals(2, staff.size(), u.id());
+                assertTrue(((String) profile.get("vehicleNumber")).matches("KA \\d\\d [A-Z]{2} \\d{4}"), u.id());
+            } else {
+                assertEquals(1, staff.size(), u.id());
+                assertEquals(u.type().name(), first.get("role"), u.id());                // NURSE or DOCTOR
+                assertFalse(profile.containsKey("vehicleNumber"), u.id());
+            }
+        }
+        assertEquals(UnitProfiles.line(UnitProfiles.FIRST_LINE), plan.profiles().get("als-1").get("connectLine"));
+    }
+
+    @Test
+    void theSameSeedGivesTheSameProfiles() {
+        assertEquals(BangaloreCity.plan(CONFIG).profiles(), BangaloreCity.plan(CONFIG).profiles());
     }
 }

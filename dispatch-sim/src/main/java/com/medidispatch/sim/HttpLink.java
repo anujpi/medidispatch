@@ -150,8 +150,8 @@ final class HttpLink implements CityLink {
     }
 
     /**
-     * Registers the city in the service: facilities first (units need their base), then units, then patients, then
-     * each patient's medical record.
+     * Registers the city in the service: facilities first (units need their base), then units and their profiles,
+     * then patients, then each patient's medical record.
      * Runs on the caller's thread and waits for every answer.
      *
      * @param plan what to register
@@ -172,6 +172,15 @@ final class HttpLink implements CityLink {
         }
         for (Resource u : plan.units()) {
             created("/api/units", unitBody(u));
+        }
+        // each unit's vehicle, staff, equipment and connecting line, for the control room's hover card
+        for (Resource u : plan.units()) {
+            String path = "/api/units/" + u.id() + "/profile";
+            ServiceClient.Response r = service.put(path, plan.profiles().get(u.id()));
+            if (!r.ok()) {
+                throw new IllegalStateException("PUT " + path + " answered " + r.status()
+                        + (r.body() == null ? "" : ": " + ServiceClient.text(r.body(), "detail")));
+            }
         }
         for (Patient p : plan.patients()) {
             created("/api/patients", patientBody(p));

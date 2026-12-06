@@ -72,9 +72,10 @@ final class BangaloreCity {
      * @param units      the units, each based at a facility and standing at its base, with a driver
      * @param patients   the patients, with their details and (for most) an emergency contact
      * @param medical    each patient's medical profile and record body, by patient id
+     * @param profiles   each unit's profile body (vehicle, staff, equipment, connecting line), by unit id
      */
     record Plan(List<Facility> facilities, List<Resource> units, List<Patient> patients,
-                Map<String, MedicalProfiles.Assigned> medical) {}
+                Map<String, MedicalProfiles.Assigned> medical, Map<String, Map<String, Object>> profiles) {}
 
     /**
      * Lays out the city for a config: its patient and unit counts and its seed. Ambulances are spread over the
@@ -116,7 +117,9 @@ final class BangaloreCity {
             p.setSpo2TargetLowered(assigned.profile().spo2TargetLowered());
             medical.put(p.id(), assigned);
         }
-        return new Plan(FACILITIES, units, patients, medical);
+        // the unit profiles too: their own randomness, so adding them changed nothing above
+        Map<String, Map<String, Object>> profiles = UnitProfiles.forFleet(units, new Random(config.seed() + 11));
+        return new Plan(FACILITIES, units, patients, medical, profiles);
     }
 
     /**
@@ -167,8 +170,16 @@ final class BangaloreCity {
     }
 
     private static Contact randomContact(Random dice) {
+        return new Contact(randomName(dice), randomMobile(dice));
+    }
+
+    /**
+     * @param dice the randomness to use
+     * @return a made-up full name, a woman's or a man's at even odds, for example "Meena Shetty"
+     */
+    static String randomName(Random dice) {
         String first = dice.nextBoolean() ? pick(WOMEN, dice) : pick(MEN, dice);
-        return new Contact(first + " " + pick(SURNAMES, dice), randomMobile(dice));
+        return first + " " + pick(SURNAMES, dice);
     }
 
     // a made-up mobile number in the Indian format: +91, then 10 digits starting with 9
