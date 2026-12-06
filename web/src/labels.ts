@@ -1,4 +1,4 @@
-import type { Capability, CaseStatus, ResourceType, RiskBand, TripStatus } from './api/types'
+import type { Capability, CaseStatus, ResourceType, RiskBand, StaffRole, TripStatus } from './api/types'
 
 /**
  * The service's enum values in the words a dispatcher or a nurse uses. The screens never show raw enum names
@@ -39,6 +39,14 @@ export const UNIT_TYPE: Record<ResourceType, string> = {
   NURSE: 'Nurse',
   DOCTOR: 'Doctor',
   COURIER: 'Courier',
+}
+
+export const STAFF_ROLE: Record<StaffRole, string> = {
+  DRIVER: 'driver',
+  EMT: 'EMT',
+  PARAMEDIC: 'paramedic',
+  NURSE: 'nurse',
+  DOCTOR: 'doctor',
 }
 
 export const NEED: Record<Capability, string> = {

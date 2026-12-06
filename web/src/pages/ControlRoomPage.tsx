@@ -9,6 +9,8 @@ import { CASE_STATUS, UNIT_TYPE, minutesBetween } from '../labels'
 import { LiveMap } from '../map/LiveMap'
 import { AlertsPanel } from '../control/AlertsPanel'
 import { CaseDetail } from '../control/CaseDetail'
+import { HoverCard } from '../control/HoverCard'
+import { anchorOf, useHoverCard, type HoverTarget } from '../control/hoverState'
 import { LATE_MINUTES, useAlerts } from '../control/alerts'
 import styles from './pages.module.css'
 
@@ -32,6 +34,8 @@ export function ControlRoomPage() {
   const selectedCase = snapshot?.openCases.find((c) => c.id === picked) ?? null
   const selected = selectedCase ? selectedCase.id : null
   const alerts = useAlerts(snapshot)
+  // the card for the marker or fleet row under the mouse
+  const card = useHoverCard()
   // the dock scrolls to a section and marks it
   const [at, setAt] = useState<string | null>(null)
   const jump = (id: string) => {
@@ -67,12 +71,19 @@ export function ControlRoomPage() {
           <div className={styles.mapGrid}>
             <div className={styles.stack}>
               <section id="city-map" className={`${styles.panel} ${styles.mapPanel}`} aria-label="City map">
-                <LiveMap snapshot={snapshot} selectedCaseId={selected} onSelectCase={setPicked} />
+                <LiveMap snapshot={snapshot} selectedCaseId={selected} onSelectCase={setPicked}
+                         onHover={(kind, id, element) => {
+                           if (element) {
+                             card.show({ kind, id, anchor: anchorOf(element) })
+                           } else {
+                             card.hide(id)          // only this marker's card: it may have been removed meanwhile
+                           }
+                         }} />
                 {selectedCase && (
                   <CaseDetail snapshot={snapshot} openCase={selectedCase} onClose={() => setPicked(null)} />
                 )}
               </section>
-              <Fleet snapshot={snapshot} />
+              <Fleet snapshot={snapshot} onHover={(t) => (t ? card.show(t) : card.hide())} />
             </div>
             <div className={styles.stack}>
               <AlertsPanel alerts={alerts.alerts} onAcknowledge={alerts.acknowledge}
@@ -80,6 +91,9 @@ export function ControlRoomPage() {
               <Queue snapshot={snapshot} selected={selected} onSelect={setPicked} />
             </div>
           </div>
+          {card.target && (
+            <HoverCard target={card.target} snapshot={snapshot} onEnter={card.keep} onLeave={() => card.hide()} />
+          )}
         </>
       )}
     </AppShell>
@@ -183,7 +197,8 @@ function Queue({ snapshot, selected, onSelect }: {
   )
 }
 
-function Fleet({ snapshot }: { snapshot: LiveSnapshot }) {
+// hovering or focusing a row shows that unit's card next to it
+function Fleet({ snapshot, onHover }: { snapshot: LiveSnapshot; onHover: (target: HoverTarget | null) => void }) {
   const order = { ASSIGNED: 0, AVAILABLE: 1, OFFLINE: 2 }
   const units = [...snapshot.units].sort((a, b) => order[a.status] - order[b.status] || a.id.localeCompare(b.id))
   return (
@@ -202,7 +217,11 @@ function Fleet({ snapshot }: { snapshot: LiveSnapshot }) {
         </thead>
         <tbody>
           {units.map((u) => (
-            <tr key={u.id}>
+            <tr key={u.id} tabIndex={0} className={styles.hoverable}
+                onMouseEnter={(e) => onHover({ kind: 'unit', id: u.id, anchor: anchorOf(e.currentTarget) })}
+                onMouseLeave={() => onHover(null)}
+                onFocus={(e) => onHover({ kind: 'unit', id: u.id, anchor: anchorOf(e.currentTarget) })}
+                onBlur={() => onHover(null)}>
               <td className={styles.strong}>{u.id}</td>
               <td>{UNIT_TYPE[u.type]}</td>
               <td className={styles.right}>

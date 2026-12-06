@@ -282,6 +282,17 @@
   cursor: pointer;
 }
 
+/* a fleet row: hovering or focusing it shows the unit's card */
+.table tbody tr.hoverable:hover td,
+.table tbody tr.hoverable:focus-visible td {
+  background: var(--hover);
+}
+
+.table tbody tr.hoverable:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 /* the picked case: a tint and an ink edge on the left */
 .table tbody tr.selectedRow td {
   background: var(--surface-2);

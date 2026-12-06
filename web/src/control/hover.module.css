@@ -1,0 +1,134 @@
+/* The control room's hover card: who a marker or fleet row is and how to reach them. Theme tokens only. */
+
+.card {
+  position: fixed;
+  z-index: 2000;                 /* above the map, its panes and the case card */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  color: var(--text);
+  animation: rise 150ms ease-out;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.title strong {
+  font-size: var(--fs-lg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.chip {
+  flex: none;
+  padding: 2px var(--s2);
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  background: var(--surface-2);
+}
+
+/* tone: the colour says the state (busy, free, offline), the words say it too */
+.busy { color: var(--busy); }
+.free { color: var(--ok); }
+.off { color: var(--muted); }
+
+.small {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.block {
+  display: grid;
+  gap: 2px;
+}
+
+.label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.allergy {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--critical);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--link);
+  text-decoration: none;
+  transition: transform 120ms ease-out;
+}
+
+.line:hover { background: var(--hover); }
+.line:active { transform: scale(0.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  .line { transition: none; }
+}
+
+.lineText {
+  display: grid;
+  color: var(--text);
+}
+
+.lineText span {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.foot {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}

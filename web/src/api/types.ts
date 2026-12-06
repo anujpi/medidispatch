@@ -177,6 +177,62 @@ export interface Incident {
 }
 
 /** The body of every error answer (RFC 9457), from the service's ApiErrors. */
+export type StaffRole = 'DRIVER' | 'EMT' | 'PARAMEDIC' | 'NURSE' | 'DOCTOR'
+
+/** One person on board a unit. No phone: people reach them through the unit's connecting line. */
+export interface StaffMember {
+  name: string
+  role: StaffRole
+  qualification: string | null
+}
+
+/** What the control room's hover card shows about a unit (GET /api/units/{id}/card). */
+export interface UnitCard {
+  id: string
+  type: ResourceType
+  status: UnitStatus
+  latitude: number
+  longitude: number
+  lastSeenAt: string | null
+  baseId: string | null
+  baseName: string | null
+  vehicleNumber: string | null
+  /** the number to call the unit on (a switchboard rings the crew); null until one is given */
+  connectLine: string | null
+  /** the people on board; the driver on file when nobody is listed */
+  staff: StaffMember[]
+  equipment: string[]
+  /** the trip it is on now, or null when free */
+  trip: {
+    tripId: string
+    role: TripRole
+    status: TripStatus
+    caseId: string
+    patientName: string | null
+    band: RiskBand | null
+    hospitalName: string | null
+  } | null
+  /** trips given to it since midnight in Bengaluru */
+  tripsToday: number
+  /** its newest trip in the last 30 days that failed or timed out, or null */
+  lastProblem: { status: TripStatus; startedAt: string } | null
+}
+
+/** A patient's NEWS2 score on their latest reading (GET /api/patients/{id}/news2; 404 if there is no reading). */
+export interface News2Info {
+  score: number
+  band: RiskBand
+  factors: string[]
+  spo2Scale: number
+  readingAt: string
+}
+
+/** The part of a patient's medical record the hover card shows (GET /api/patients/{id}/record). */
+export interface MedicalRecordInfo {
+  bloodGroup: string | null
+  allergies: { substance: string; reaction: string | null }[]
+}
+
 export interface ProblemDetail {
   type?: string
   title?: string

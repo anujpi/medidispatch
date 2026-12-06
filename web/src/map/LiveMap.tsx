@@ -21,6 +21,12 @@ interface Spot {
   z: number
 }
 
+/** What a marker stands for, so the page knows which hover card to show. */
+export type MarkerKind = 'unit' | 'facility' | 'case'
+
+/** Called when the mouse goes over a marker (with its element) or leaves it (null). */
+export type Hover = (kind: MarkerKind, id: string, element: HTMLElement | null) => void
+
 interface Shown {
   marker: L.Marker
   look: string
@@ -44,17 +50,21 @@ interface Drawn {
  * trip; a free unit parked at its base is counted in the base's hover text instead), and each
  * trip's road still ahead. Clicking a case selects it; selecting one elsewhere brings it into view.
  */
-export function LiveMap({ snapshot, selectedCaseId, onSelectCase }: {
+export function LiveMap({ snapshot, selectedCaseId, onSelectCase, onHover }: {
   snapshot: LiveSnapshot
   selectedCaseId: string | null
   onSelectCase: (caseId: string) => void
+  /** the mouse is over a marker (its element), or has left it (null); without it, markers show a plain tooltip */
+  onHover?: Hover
 }) {
   const box = useRef<HTMLDivElement>(null)
   const drawn = useRef<Drawn | null>(null)
   const select = useRef(onSelectCase)
+  const hover = useRef(onHover)
 
   useEffect(() => {
     select.current = onSelectCase
+    hover.current = onHover
   })
 
   // the map itself: made once, its base map following the theme
@@ -79,14 +89,18 @@ export function LiveMap({ snapshot, selectedCaseId, onSelectCase }: {
   // every snapshot: move, add and remove what changed
   useEffect(() => {
     if (drawn.current) {
-      draw(drawn.current, snapshot, selectedCaseId, (id) => select.current(id))
+      const hovering = hover.current
+        ? (kind: MarkerKind, id: string, element: HTMLElement | null) => hover.current?.(kind, id, element)
+        : undefined
+      draw(drawn.current, snapshot, selectedCaseId, (id) => select.current(id), hovering)
     }
   }, [snapshot, selectedCaseId])
 
   return <div ref={box} className={css.map} />
 }
 
-function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect: (id: string) => void) {
+function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect: (id: string) => void,
+              onHover?: Hover) {
   // free units parked at their own base are not drawn (they would sit on its cross); the base says how many
   const facilityById = new Map(s.facilities.map((f) => [f.id, f]))
   const parked = new Map<string, number>()
@@ -110,7 +124,7 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
         + (free === 0 ? '' : free === 1 ? ', 1 unit free here' : `, ${free} units free here`),
     })
   }
-  place(d.map, d.facilities, facilitySpots)
+  place(d.map, d.facilities, facilitySpots, undefined, onHover && { kind: 'facility', fire: onHover })
 
   const caseSpots: Spot[] = []
   for (const c of s.openCases) {
@@ -122,7 +136,7 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
       tip: `${c.patientName ?? c.patientId}, ${BAND[c.band]}`,
     })
   }
-  place(d.map, d.cases, caseSpots, onSelect)
+  place(d.map, d.cases, caseSpots, onSelect, onHover && { kind: 'case', fire: onHover })
 
   const unitSpots: Spot[] = []
   for (const u of s.units) {
@@ -135,7 +149,7 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
       tip: `${u.id}, ${UNIT_TYPE[u.type]}`,
     })
   }
-  place(d.map, d.units, unitSpots)
+  place(d.map, d.units, unitSpots, undefined, onHover && { kind: 'unit', fire: onHover })
 
   drawTrips(d, s)
 
@@ -202,22 +216,34 @@ function drawTrips(d: Drawn, s: LiveSnapshot) {
 }
 
 // adds, moves, restyles and removes markers so the map shows exactly these spots
-function place(map: L.Map, shown: Map<string, Shown>, spots: Spot[], onClick?: (id: string) => void) {
+function place(map: L.Map, shown: Map<string, Shown>, spots: Spot[], onClick?: (id: string) => void,
+               hover?: { kind: MarkerKind; fire: Hover }) {
   const seen = new Set<string>()
   for (const spot of spots) {
     seen.add(spot.id)
     const existing = shown.get(spot.id)
     if (!existing) {
       const marker = L.marker(spot.at, { icon: icon(spot), keyboard: false, zIndexOffset: spot.z }).addTo(map)
-      marker.bindTooltip(text(spot.tip), { direction: 'top', offset: [0, -spot.size / 2] })
+      if (hover) {
+        // the page shows a hover card instead of a tooltip
+        marker.on('mouseover', () => hover.fire(hover.kind, spot.id, marker.getElement() ?? null))
+        marker.on('mouseout', () => hover.fire(hover.kind, spot.id, null))
+      } else {
+        marker.bindTooltip(text(spot.tip), { direction: 'top', offset: [0, -spot.size / 2] })
+      }
       if (onClick) {
-        marker.on('click', () => onClick(spot.id))
+        marker.on('click', () => {
+          hover?.fire(hover.kind, spot.id, null)
+          onClick(spot.id)
+        })
       }
       shown.set(spot.id, { marker, look: spot.look })
       continue
     }
     existing.marker.setLatLng(spot.at)
-    existing.marker.setTooltipContent(text(spot.tip))
+    if (!hover) {
+      existing.marker.setTooltipContent(text(spot.tip))
+    }
     if (existing.look !== spot.look) {        // only rebuild the icon when it changes, so hovering is not lost
       existing.marker.setIcon(icon(spot))
       existing.marker.setZIndexOffset(spot.z)
@@ -226,6 +252,8 @@ function place(map: L.Map, shown: Map<string, Shown>, spots: Spot[], onClick?: (
   }
   for (const [id, one] of shown) {
     if (!seen.has(id)) {
+      // gone while the mouse may be on it (no "mouse left" will come): close its card
+      hover?.fire(hover.kind, id, null)
       one.marker.remove()
       shown.delete(id)
     }
