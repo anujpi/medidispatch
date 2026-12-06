@@ -4,7 +4,6 @@ import com.medidispatch.core.domain.FacilityKind;
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.FacilityInfo;
 import com.medidispatch.service.PatientInfo;
-import com.medidispatch.service.UnitInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,10 +53,9 @@ public class PhoneDirectory {
                 return Optional.of(new Identity(number, Role.HOSPITAL, f.id(), null));
             }
         }
-        for (UnitInfo u : service.snapshot().units()) {
-            if (u.driver() != null && Phones.normalise(u.driver().phone()).equals(number)) {
-                return Optional.of(new Identity(number, Role.CREW, null, u.id()));
-            }
+        Optional<String> unitId = service.findUnitByDriverPhone(number);
+        if (unitId.isPresent()) {
+            return Optional.of(new Identity(number, Role.CREW, null, unitId.get()));
         }
         Optional<PatientInfo> patient = service.findPatientByPhone(number);
         if (patient.isPresent()) {

@@ -504,15 +504,71 @@ class ApiTest {
         http.perform(get("/api/facilities/req-h1")).andExpect(status().isNotFound());
     }
 
-    /** A complete unit shows its owner and driver. */
+    /** A complete unit shows its owner and its driver's name, but never the driver's own phone. */
     @Test
-    void aUnitShowsItsDriver() throws Exception {
+    void aUnitShowsItsDriverButNotTheirPhone() throws Exception {
         http.perform(post("/api/units").contentType(MediaType.APPLICATION_JSON)
                         .content(unit("drv-u1", "AMBULANCE_BLS", 12.93, 77.62)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.baseId").value(BASE))
-                .andExpect(jsonPath("$.driver.name").value("Ravi Kumar"))
-                .andExpect(jsonPath("$.driver.phone").value("+91 98450 12345"));
+                .andExpect(jsonPath("$.driverName").value("Ravi Kumar"))
+                .andExpect(jsonPath("$.driver").doesNotExist());
+        http.perform(get("/api/units/drv-u1"))
+                .andExpect(jsonPath("$.driverName").value("Ravi Kumar"))
+                .andExpect(jsonPath("$.driver").doesNotExist());
+    }
+
+    /**
+     * The hover card over HTTP: before a profile, the driver on file is the only person; the control room sets a
+     * profile; one line rings one unit; bad lines and unknown units are refused.
+     */
+    @Test
+    void aUnitCardShowsTheProfileAndOneLineRingsOneUnit() throws Exception {
+        http.perform(post("/api/units").contentType(MediaType.APPLICATION_JSON)
+                .content(unit("card-u1", "AMBULANCE_ALS", 12.93, 77.62))).andExpect(status().isCreated());
+        http.perform(post("/api/units").contentType(MediaType.APPLICATION_JSON)
+                .content(unit("card-u2", "AMBULANCE_BLS", 12.93, 77.62))).andExpect(status().isCreated());
+
+        http.perform(get("/api/units/card-u1/card"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.baseName").value("Test Base"))
+                .andExpect(jsonPath("$.staff[0].name").value("Ravi Kumar"))
+                .andExpect(jsonPath("$.staff[0].role").value("DRIVER"))
+                .andExpect(jsonPath("$.staff[0].phone").doesNotExist())
+                .andExpect(jsonPath("$.connectLine").doesNotExist())
+                .andExpect(jsonPath("$.trip").doesNotExist())
+                .andExpect(jsonPath("$.tripsToday").value(0));
+
+        String profile = """
+                {"vehicleNumber": "KA 01 AB 1234", "connectLine": "+91 80 4700 9001",
+                 "staff": [{"name": "Ravi Kumar", "role": "DRIVER"},
+                           {"name": "Meena S", "role": "PARAMEDIC", "qualification": "Diploma in Paramedicine"}],
+                 "equipment": ["Defibrillator", "Oxygen"]}
+                """;
+        http.perform(put("/api/units/card-u1/profile").contentType(MediaType.APPLICATION_JSON).content(profile))
+                .andExpect(status().isOk());
+        http.perform(put("/api/units/card-u1/profile").contentType(MediaType.APPLICATION_JSON).content(profile))
+                .andExpect(status().isOk());                                    // PUT twice: same result
+
+        http.perform(get("/api/units/card-u1/card"))
+                .andExpect(jsonPath("$.vehicleNumber").value("KA 01 AB 1234"))
+                .andExpect(jsonPath("$.connectLine").value("+91 80 4700 9001"))
+                .andExpect(jsonPath("$.staff.length()").value(2))
+                .andExpect(jsonPath("$.staff[1].qualification").value("Diploma in Paramedicine"))
+                .andExpect(jsonPath("$.equipment[0]").value("Defibrillator"));
+
+        http.perform(put("/api/units/card-u2/profile").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"connectLine\": \"+91 80 4700 9001\"}"))
+                .andExpect(status().isConflict());
+        http.perform(put("/api/units/card-u2/profile").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"connectLine\": \"call the depot\"}"))
+                .andExpect(status().isBadRequest());
+        http.perform(put("/api/units/card-u2/profile").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"staff\": [{\"name\": \"Anil\", \"role\": \"PILOT\"}]}"))
+                .andExpect(status().isBadRequest());
+        http.perform(get("/api/units/nobody/card")).andExpect(status().isNotFound());
+        http.perform(put("/api/units/nobody/profile").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
     }
 
     /** The tests run without the road graph: the route is the straight line at 40 km/h, start and end only. */

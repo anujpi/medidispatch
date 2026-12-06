@@ -15,7 +15,7 @@ const ME = { id: 'm-1', latitude: 12.93, longitude: 77.62, name: 'Asha Rao', age
 const COMING: HelpInfo = { caseId: 'c-1', status: 'RESPONDING', band: 'HIGH', askedForHelp: true,
   unitType: 'AMBULANCE_BLS', unitId: 'bls-3', tripStatus: 'EN_ROUTE', etaMinutes: 6, hospitalName: null, hospitalPhone: null, hospitalLatitude: null, hospitalLongitude: null,
   patientLatitude: 12.93, patientLongitude: 77.62, unitLatitude: 12.95, unitLongitude: 77.6, driverName: 'Suresh',
-  driverPhone: '+91 98860 44120', at: '2026-12-05T20:00:00Z' }
+  connectLine: '+91 80 4700 2031', at: '2026-12-05T20:00:00Z' }
 
 function openAt(path: string) {
   return render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>)
@@ -107,7 +107,7 @@ describe('help is coming', () => {
     openAt('/patient/m-1/help')
 
     expect(await screen.findByRole('heading', { name: 'Ambulance arriving in 6 min' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 98860 44120')
+    expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 80 4700 2031')
     expect(screen.getByRole('link', { name: /Call Priya Rao/ })).toHaveAttribute('href', 'tel:+91 98450 22222')
     expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
     expect(screen.getByLabelText('Unit bls-3')).toHaveTextContent('BLS-3')
@@ -146,7 +146,7 @@ describe('help is coming', () => {
 
   it('no cancel once the crew is there', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME],
-      '/api/patients/m-1/help': [200, { ...COMING, tripStatus: 'ARRIVED', driverName: null, driverPhone: null }] }))
+      '/api/patients/m-1/help': [200, { ...COMING, tripStatus: 'ARRIVED', driverName: null, connectLine: null }] }))
     openAt('/patient/m-1/help')
 
     expect(await screen.findByRole('heading', { name: 'The crew is with you' })).toBeInTheDocument()

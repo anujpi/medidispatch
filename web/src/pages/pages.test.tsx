@@ -242,7 +242,8 @@ describe('the control room', () => {
     expect(card.getByText('Unit on the way')).toBeInTheDocument()
     expect(card.getByText('als-1')).toBeInTheDocument()
     expect(card.getByText('En route')).toBeInTheDocument()
-    expect(card.getByRole('link', { name: /Ravi Kumar/ })).toHaveAttribute('href', 'tel:+91 90000 00001')
+    expect(card.getByText('Ravi Kumar')).toBeInTheDocument()
+    expect(card.queryByRole('link', { name: /Ravi Kumar/ })).toBeNull()                 // no personal phone to dial
     expect(await card.findByTitle('Estimated drive time')).toHaveTextContent('7min')     // 400 s, rounded up
 
     fireEvent.click(card.getByRole('button', { name: 'Close' }))
@@ -341,7 +342,7 @@ describe('the patient page', () => {
   const HELP: HelpInfo = { caseId: 'c-critical', status: 'RESPONDING', band: 'CRITICAL', askedForHelp: false,
     unitType: 'AMBULANCE_ALS', unitId: 'als-1', tripStatus: 'EN_ROUTE', etaMinutes: 6, hospitalName: null, hospitalPhone: null, hospitalLatitude: null, hospitalLongitude: null,
     patientLatitude: 12.93, patientLongitude: 77.62, unitLatitude: 12.95, unitLongitude: 77.6, driverName: 'Suresh',
-    driverPhone: '+91 98860 44120', at: '2026-12-04T10:00:00Z' }
+    connectLine: '+91 80 4700 2031', at: '2026-12-04T10:00:00Z' }
 
   function answering(help: HelpInfo | null) {
     vi.stubGlobal('fetch', fakeFetch({

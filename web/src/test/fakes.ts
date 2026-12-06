@@ -53,9 +53,9 @@ export function sampleSnapshot(): LiveSnapshot {
     at: '2026-11-24T13:00:00Z',
     units: [
       { id: 'als-1', type: 'AMBULANCE_ALS', status: 'ASSIGNED', latitude: 12.93, longitude: 77.62,
-        lastSeenAt: null, baseId: 'blr-h-koramangala', driver: { name: 'Ravi Kumar', phone: '+91 90000 00001' } },
+        lastSeenAt: null, baseId: 'blr-h-koramangala', driverName: 'Ravi Kumar' },
       { id: 'bls-1', type: 'AMBULANCE_BLS', status: 'AVAILABLE', latitude: 12.92, longitude: 77.59,
-        lastSeenAt: null, baseId: 'blr-h-jayanagar', driver: null },
+        lastSeenAt: null, baseId: 'blr-h-jayanagar', driverName: null },
     ],
     openCases: [
       { id: 'c-medium', patientId: 'p002', status: 'ALERTED', band: 'MEDIUM', openedAt: '2026-11-24T12:50:00Z',

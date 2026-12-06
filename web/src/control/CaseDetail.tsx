@@ -1,4 +1,4 @@
-import { Phone, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import type { CaseInfo, LiveSnapshot, TripInfo, VitalsReading } from '../api/types'
@@ -83,10 +83,10 @@ function UnitOnCase({ trip, snapshot, openCase }: { trip: TripInfo; snapshot: Li
         {toHospital && hospital ? `To ${hospital.name}` : TRIP_STATUS[trip.status]}
         {toHospital && trip.needs.length > 0 && <>, needs {trip.needs.map((n) => NEED[n]).join(', ')}</>}
       </div>
-      {unit?.driver && (
-        <a className={css.driver} href={`tel:${unit.driver.phone}`}>
-          <Phone size={13} aria-hidden="true" /> {unit.driver.name}, {unit.driver.phone}
-        </a>
+      {unit?.driverName && (
+        // the name only: personal phones no longer leave the service; the unit's connecting line comes with the
+        // hover card (GET /api/units/{id}/card)
+        <span className={css.driver}>{unit.driverName}</span>
       )}
       {!toHospital && <OutOfService unitId={trip.unitId} />}
     </li>

@@ -44,8 +44,8 @@ export function ChatPage() {
             <b>{personId ? 'Their help, together' : 'Your help, together'}</b>
             <span>Crew, your people and the control room{eta}</span>
           </div>
-          {help.driverPhone && (
-            <a className={css.chatCall} href={`tel:${help.driverPhone}`}
+          {help.connectLine && (
+            <a className={css.chatCall} href={`tel:${help.connectLine}`}
                aria-label={`Call ${help.driverName ?? 'the driver'}, the driver`}>
               <Phone size={20} aria-hidden="true" />
             </a>

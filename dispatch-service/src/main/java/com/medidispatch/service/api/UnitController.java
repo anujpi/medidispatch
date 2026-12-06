@@ -3,7 +3,10 @@ package com.medidispatch.service.api;
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.NotFoundException;
 import com.medidispatch.service.TripInfo;
+import com.medidispatch.service.UnitCard;
+import com.medidispatch.service.UnitCards;
 import com.medidispatch.service.UnitInfo;
+import com.medidispatch.service.UnitProfile;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,12 +30,43 @@ import java.util.Optional;
 public class UnitController {
 
     private final DispatchService service;
+    private final UnitCards cards;
 
     /**
      * @param service the front door to the engine
+     * @param cards   builds the hover card and stores unit profiles
      */
-    public UnitController(DispatchService service) {
+    public UnitController(DispatchService service, UnitCards cards) {
         this.service = service;
+        this.cards = cards;
+    }
+
+    /**
+     * {@code GET /api/units/{id}/card}: what the control room's hover card shows (staff, vehicle, trip, connecting
+     * line, today's trips, the last problem). 404 for an unknown unit. No personal phone numbers.
+     *
+     * @param id the unit
+     * @return the card
+     */
+    @PreAuthorize("@access.unit(#id)")
+    @GetMapping("/{id}/card")
+    public UnitCard card(@PathVariable String id) {
+        return cards.cardOf(id).orElseThrow(() -> new NotFoundException("Unit " + id + " not found"));
+    }
+
+    /**
+     * {@code PUT /api/units/{id}/profile}: replaces a unit's profile (vehicle, staff, equipment, connecting line).
+     * 200 with the stored profile; 400 for a bad body; 404 for an unknown unit; 409 if another unit has that line.
+     * PUT because it sets the whole profile: sending it twice changes nothing more.
+     *
+     * @param id      the unit
+     * @param profile the whole new profile
+     * @return the profile as stored
+     */
+    @PreAuthorize("@access.operator('change unit profiles')")
+    @PutMapping("/{id}/profile")
+    public UnitProfile saveProfile(@PathVariable String id, @RequestBody UnitProfile profile) {
+        return cards.saveProfile(id, profile);
     }
 
     /**

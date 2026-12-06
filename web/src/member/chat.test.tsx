@@ -11,7 +11,7 @@ import { FakeEventSource, fakeFetch } from '../test/fakes'
 const PATIENT = { token: 'pat', role: 'PATIENT', facilityId: null, unitId: null, patientId: 'm-1',
   expiresAt: '2999-01-01T00:00:00Z' } as const
 const HELP = { caseId: 'c-1', status: 'RESPONDING', band: 'HIGH', askedForHelp: true, unitType: 'AMBULANCE_ALS',
-  unitId: 'als-3', tripStatus: 'EN_ROUTE', etaMinutes: 6, driverName: 'Suresh', driverPhone: '+91 98860 44120',
+  unitId: 'als-3', tripStatus: 'EN_ROUTE', etaMinutes: 6, driverName: 'Suresh', connectLine: '+91 80 4700 2031',
   patientLatitude: 12.93, patientLongitude: 77.62, at: '2026-12-06T02:04:00Z' } as HelpInfo
 const SENT: ChatMessage = { seq: 1, at: '2026-12-06T02:04:00Z', kind: 'EVENT', name: 'MediDispatch', role: 'SYSTEM',
   mine: false, urgent: false, text: 'ALS-3 has been sent' }
@@ -41,7 +41,7 @@ describe('the case chat', () => {
     expect(await screen.findByText('Is the front door open?')).toBeInTheDocument()
     expect(screen.getByText(/ALS-3 has been sent/)).toBeInTheDocument()
     expect(screen.getByText(/ambulance 6 min away/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 98860 44120')
+    expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 80 4700 2031')
 
     fireEvent.click(screen.getByRole('button', { name: 'Door is open' }))
     expect(screen.getByText('Door is open', { selector: 'li' })).toHaveAttribute('data-pending', 'true')

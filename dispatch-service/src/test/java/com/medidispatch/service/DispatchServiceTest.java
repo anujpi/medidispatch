@@ -534,8 +534,8 @@ class DispatchServiceTest {
         assertEquals("Asha Rao", openCase.patientName());
         assertEquals(68, openCase.age());
         assertEquals(Sex.FEMALE, openCase.sex());
-        assertEquals(RAVI, unit.driver());
-        assertEquals(RAVI, service.findUnit("u1").orElseThrow().driver());
+        assertEquals("Ravi Kumar", unit.driverName());                      // the name, never the phone
+        assertEquals("Ravi Kumar", service.findUnit("u1").orElseThrow().driverName());
 
         String tripId = service.activeTripOf("u1").orElseThrow().id();
         service.acceptTrip(tripId);

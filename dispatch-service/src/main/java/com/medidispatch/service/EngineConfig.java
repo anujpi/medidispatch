@@ -37,6 +37,7 @@ import com.medidispatch.service.persistence.JdbcPatientRepository;
 import com.medidispatch.service.persistence.JdbcResourceClaimer;
 import com.medidispatch.service.persistence.JdbcResourceRepository;
 import com.medidispatch.service.persistence.JdbcMedicalRecords;
+import com.medidispatch.service.persistence.JdbcUnitHistory;
 import com.medidispatch.service.persistence.JdbcUnitProfiles;
 import com.medidispatch.service.persistence.JdbcVitalsRepository;
 import com.medidispatch.service.persistence.JpaAssignmentRepository;
@@ -174,6 +175,15 @@ public class EngineConfig {
     @Bean
     JdbcUnitProfiles unitProfiles(JdbcClient jdbc, JsonMapper json) {
         return new JdbcUnitProfiles(jdbc, json);
+    }
+
+    /**
+     * @param jdbc Boot's JdbcClient over the application's connection pool
+     * @return read-only questions about a unit's past trips (trips today, the last one that went wrong)
+     */
+    @Bean
+    JdbcUnitHistory unitHistory(JdbcClient jdbc) {
+        return new JdbcUnitHistory(jdbc);
     }
 
     /**

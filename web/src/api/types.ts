@@ -31,7 +31,8 @@ export interface UnitInfo {
   longitude: number
   lastSeenAt: string | null
   baseId: string | null
-  driver: Contact | null
+  /** who drives it (a nurse or doctor: the person themselves); never their phone, which stays in the service */
+  driverName: string | null
 }
 
 /** An open case: a patient in trouble. */
@@ -74,9 +75,11 @@ export interface HelpInfo {
   /** where the unit is now; null while none is sent */
   unitLatitude: number | null
   unitLongitude: number | null
-  /** the driver's first name and phone, only while the unit is on its way to the patient */
+  /** the driver's first name, only while the unit is on its way to the patient */
   driverName: string | null
-  driverPhone: string | null
+  /** the unit's connecting line (rings the crew through a switchboard), only while it is on its way; never a
+   *  personal phone, and null if the unit has no line yet */
+  connectLine: string | null
   at: string
 }
 

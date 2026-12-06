@@ -153,7 +153,7 @@ public class CaseChat {
         }
         if (caller.role() == Role.CREW) {
             String driver = service.findUnit(caller.unitId())
-                    .map((u) -> u.driver() == null ? null : firstName(u.driver().name()))
+                    .map((u) -> u.driverName() == null ? null : firstName(u.driverName()))
                     .orElse(null);
             return new Sender(driver == null ? "Crew of " + caller.unitId() : driver + ", driver", "CREW");
         }

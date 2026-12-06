@@ -10,8 +10,9 @@ import java.time.Instant;
 /**
  * The patient's own view of their emergency ({@code GET /api/patients/{id}/help}): whether help is coming, what
  * kind, how far away, and to which hospital. Built for the patient screen; it carries nothing about other patients.
- * While a unit is on its way to the patient, it also says where the unit is and who drives it (first name and
- * phone), so the patient can watch it come and call the driver; once the crew is there, the driver's details go.
+ * While a unit is on its way to the patient, it also says where the unit is, who drives it (first name) and the
+ * unit's connecting line, so the patient can watch it come and call the crew without ever seeing a personal phone
+ * number; once the crew is there, the driver's details go.
  *
  * @param caseId          the open case
  * @param status          the case's status
@@ -30,7 +31,8 @@ import java.time.Instant;
  * @param unitLatitude    where the unit is now, or null if none is sent
  * @param unitLongitude   where the unit is now, or null
  * @param driverName      the driver's first name, only while the unit is on its way to the patient
- * @param driverPhone     the driver's phone, only while the unit is on its way to the patient
+ * @param connectLine     the unit's connecting line (rings the crew through the switchboard), only while the unit is
+ *                        on its way to the patient and only if the unit has one
  * @param at              when this was worked out
  */
 public record HelpInfo(String caseId, CaseStatus status, RiskBand band, boolean askedForHelp, ResourceType unitType,
@@ -38,5 +40,5 @@ public record HelpInfo(String caseId, CaseStatus status, RiskBand band, boolean 
                        AssignmentStatus tripStatus, Long etaMinutes, String hospitalName, String hospitalPhone,
                        Double hospitalLatitude, Double hospitalLongitude,
                        double patientLatitude, double patientLongitude, Double unitLatitude, Double unitLongitude,
-                       String driverName, String driverPhone, Instant at) {
+                       String driverName, String connectLine, Instant at) {
 }

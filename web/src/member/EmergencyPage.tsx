@@ -64,7 +64,8 @@ export function EmergencyPage() {
   const stage = toHospital ? 3 : here ? 2 : trip ? 1 : 0
   const eta = help.etaMinutes
   const what = unitWord(help.unitType)
-  const driver = help.driverName && help.driverPhone ? { name: help.driverName, phone: help.driverPhone } : null
+  // the phone is the unit's connecting line, never the driver's own number
+  const driver = help.driverName && help.connectLine ? { name: help.driverName, phone: help.connectLine } : null
   const contact = me.emergencyContact
   const canCancel = !here && !toHospital
   const unitAt: [number, number] | null = help.unitLatitude != null && help.unitLongitude != null

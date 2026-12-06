@@ -22,6 +22,7 @@ import com.medidispatch.core.engine.OperatorOverrides;
 import com.medidispatch.core.domain.RiskAssessment;
 import com.medidispatch.core.scoring.RiskScorer;
 import com.medidispatch.service.persistence.JdbcMedicalRecords;
+import com.medidispatch.service.persistence.JdbcUnitProfiles;
 import com.medidispatch.core.engine.ProcessingResult;
 import com.medidispatch.core.engine.StraightLineTravelTime;
 import com.medidispatch.core.engine.TimeoutMonitor;
@@ -97,6 +98,7 @@ public class DispatchService {
     private final OperatorOverrides overrides;
     private final JdbcMedicalRecords records;
     private final RiskScorer scorer;
+    private final JdbcUnitProfiles profiles;
 
     private static final Logger log = LoggerFactory.getLogger(DispatchService.class);
 
@@ -123,6 +125,7 @@ public class DispatchService {
      * @param overrides         what a dispatcher can do over the engine's head (cancel, send, out of service)
      * @param records           the patients' medical records (blood group, allergies, conditions, medicines, reports)
      * @param scorer            NEWS2, to show a patient's score on request
+     * @param profiles          the units' profiles (the patient's help screen shows the unit's connecting line)
      */
     public DispatchService(PatientRepository patients, ResourceRepository resources, CaseRepository cases,
                            AssignmentRepository assignments, VitalsProcessor processor, CaseManager caseManager,
@@ -130,7 +133,8 @@ public class DispatchService {
                            DispatchCoordinator coordinator, TimeoutMonitor timeoutMonitor, TripMonitor tripMonitor,
                            FacilityRepository facilities, TransportCoordinator transport, VitalsRepository vitals,
                            TravelTime travel, Clock clock, TransactionTemplate tx,
-                           OperatorOverrides overrides, JdbcMedicalRecords records, RiskScorer scorer) {
+                           OperatorOverrides overrides, JdbcMedicalRecords records, RiskScorer scorer,
+                           JdbcUnitProfiles profiles) {
         this.patients = patients;
         this.resources = resources;
         this.cases = cases;
@@ -151,6 +155,7 @@ public class DispatchService {
         this.overrides = overrides;
         this.records = records;
         this.scorer = scorer;
+        this.profiles = profiles;
     }
 
     /**
@@ -282,17 +287,23 @@ public class DispatchService {
             eta = etaMinutes(unit.location(), hospital.location());
         }
         String driverName = null;
-        String driverPhone = null;
-        if (coming && unit.driver().isPresent()) {
-            driverName = unit.driver().get().name().strip().split("\\s+")[0];
-            driverPhone = unit.driver().get().phone();
+        String connectLine = null;
+        if (coming) {
+            if (unit.driver().isPresent()) {
+                driverName = unit.driver().get().name().strip().split("\\s+")[0];
+            }
+            // the unit's connecting line, never the driver's own phone
+            Optional<UnitProfile> profile = profiles.find(unit.id());
+            if (profile.isPresent()) {
+                connectLine = profile.get().connectLine();
+            }
         }
         return new HelpInfo(c.id(), c.status(), c.band(), c.askedForHelp(), unit.type(), unit.id(), trip.status(), eta,
                 hospital == null ? null : hospital.name(), hospital == null ? null : hospital.phone(),
                 hospital == null ? null : hospital.location().latitude(),
                 hospital == null ? null : hospital.location().longitude(),
                 home.latitude(), home.longitude(), unit.location().latitude(), unit.location().longitude(),
-                driverName, driverPhone, clock.instant());
+                driverName, connectLine, clock.instant());
     }
 
     /**
@@ -800,8 +811,34 @@ public class DispatchService {
         });
     }
 
+    /**
+     * Looks up a unit by id.
+     *
+     * @param unitId the unit
+     * @return the unit, or empty if there is none with this id
+     */
     public synchronized Optional<UnitInfo> findUnit(String unitId) {
         return tx.execute(status -> resources.findById(unitId).map(r -> UnitInfo.from(r)));
+    }
+
+    /**
+     * Finds the unit whose driver signs in with this phone. The phone itself never leaves the service (it is not in
+     * {@link UnitInfo}), so the login lookup asks here instead of reading it from the live snapshot.
+     *
+     * @param phone the last 10 digits, as {@link com.medidispatch.service.auth.Phones#normalise} gives them
+     * @return the unit's id, or empty if no driver has this phone
+     */
+    public synchronized Optional<String> findUnitByDriverPhone(String phone) {
+        return tx.execute(status -> {
+            // ponytail: scans every unit per login; a units.driver_phone index + query when there are thousands
+            for (Resource r : resources.findAll()) {
+                if (r.driver().isPresent()
+                        && com.medidispatch.service.auth.Phones.normalise(r.driver().get().phone()).equals(phone)) {
+                    return Optional.of(r.id());
+                }
+            }
+            return Optional.<String>empty();
+        });
     }
 
     /**
