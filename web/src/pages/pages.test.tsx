@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearSession } from '../api/auth'
 import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch, sampleSnapshot } from '../test/fakes'
 import type { FacilityInfo, HelpInfo, InboundPatient, PatientInfo, VitalsReading } from '../api/types'
@@ -401,6 +402,29 @@ describe('the patient page', () => {
     expect(screen.getByText('Type a reading')).toBeInTheDocument()
   })
 
+  it('on a laptop also shows who we call, what the crew sees, sleep and today', async () => {
+    const now = new Date()
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/patients/p001': [200, ASHA_RECORD],
+      '/api/patients/p001/vitals?hours=1': [200, []],
+      '/api/patients/p001/readings?days=7': [200, [{ id: 'r1', kind: 'BLOOD_SUGAR', value: 108, second: null,
+        timing: 'FASTING', takenAt: now.toISOString(), hasPhoto: false }]],
+      '/api/patients/p001/sleep?days=7': [200, [{ day: now.toLocaleDateString('en-CA'), quality: 4, hours: 7 }]],
+      '/api/patients/p001/record': [200, { bloodGroup: 'B+', allergies: [{ substance: 'Penicillin', reaction: 'rash' }],
+        conditions: [], medicines: [], reports: [] }],
+    }))
+    openAt('/patient/p001')
+
+    const crew = await screen.findByRole('region', { name: 'What the crew will see' })
+    expect(crew).toHaveTextContent('B+')
+    expect(crew).toHaveTextContent('Penicillin · rash')
+    expect(screen.getByRole('link', { name: /Call/ })).toHaveAttribute('href', 'tel:+919845177302')
+    expect(screen.getByRole('list', { name: 'Sleep, last 1 nights' })).toBeInTheDocument()
+    const today = screen.getByRole('region', { name: 'Today' })
+    expect(today).toHaveTextContent('You typed blood sugar 108')
+    expect(today).toHaveTextContent('Sleep check-in: 7 h, felt well.')
+  })
+
   it('settings show the emergency contact and sign out', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/patients/p001': [200, ASHA_RECORD] }))
     openAt('/patient/p001/settings')
@@ -489,6 +513,26 @@ describe('addresses', () => {
   })
 })
 
+describe('the landing page', () => {
+  it('is what someone not signed in sees at /, and both ways in lead to the sign-in', async () => {
+    clearSession()
+    openAt('/')
+
+    expect(screen.getByRole('heading', { name: 'Help, one press away.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: "I'm a hospital or crew" })).toHaveAttribute('href', '/login')
+    fireEvent.click(screen.getAllByRole('link', { name: /Get started/ })[0])
+    expect(await screen.findByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
+  })
+
+  it('anywhere else, someone not signed in still goes straight to the sign-in', async () => {
+    clearSession()
+    openAt('/control')
+
+    expect(await screen.findByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
+  })
+})
+
 describe('the colour theme', () => {
   it('switches when a swatch is clicked, and is remembered', () => {
     openAt('/nowhere')
@@ -498,6 +542,6 @@ describe('the colour theme', () => {
     expect(document.documentElement.dataset.theme).toBe('navy')
     expect(localStorage.getItem('medidispatch.theme')).toBe('navy')
     expect(screen.getByRole('button', { name: 'Navy, white and hot pink' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Cream, ink and burnt orange' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Sunrise: warm white, tangerine and pink' })).toHaveAttribute('aria-pressed', 'false')
   })
 })

@@ -498,6 +498,11 @@
     try {
       const r = await api('/api/live');
       if (r.status === 401) return;                          // the sign-in box is open; start() runs again after
+      if (r.status === 403) {                                // signed in, but not as the control room
+        askSignIn();
+        signinError.textContent = 'That number is not a control-room phone, so it cannot watch the city.';
+        return;
+      }
       if (!r.ok || !r.body) throw new Error('feed ' + r.status);
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
       let rest = '';

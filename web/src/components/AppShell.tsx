@@ -3,6 +3,7 @@ import { ChevronRight, LogOut } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { clearSession, currentSession, ROLE_NAME } from '../api/auth'
 import { Clock } from './Clock'
+import { Dock, type DockItem } from './Dock'
 import { Logo } from './Logo'
 import { ThemePicker } from './ThemePicker'
 import styles from './components.module.css'
@@ -14,9 +15,11 @@ import styles from './components.module.css'
  * @param app  where this page is ("Control room"), shown as a breadcrumb after the mark
  * @param wide   use a wider column (the control room)
  * @param narrow use a phone-width column (the crew and patient screens)
+ * @param dock   section shortcuts for a laptop's dock (design board D2); the colours and Sign out stay in the header
  */
-export function AppShell({ app, headerEnd, wide, narrow, children }:
-                           { app?: string; headerEnd?: ReactNode; wide?: boolean; narrow?: boolean; children: ReactNode }) {
+export function AppShell({ app, headerEnd, wide, narrow, dock, children }: {
+  app?: string; headerEnd?: ReactNode; wide?: boolean; narrow?: boolean; dock?: DockItem[]; children: ReactNode
+}) {
   const navigate = useNavigate()
   const session = currentSession()
   const signOut = () => {
@@ -51,7 +54,8 @@ export function AppShell({ app, headerEnd, wide, narrow, children }:
           )}
         </div>
       </header>
-      <main className={`${styles.main} ${wide ? styles.wide : ''} ${narrow ? styles.narrowMain : ''}`}>{children}</main>
+      <main className={`${styles.main} ${wide ? styles.wide : ''} ${narrow ? styles.narrowMain : ''} ${dock ? styles.docked : ''}`}>{children}</main>
+      {dock && <Dock label="Sections" items={dock} />}
     </div>
   )
 }

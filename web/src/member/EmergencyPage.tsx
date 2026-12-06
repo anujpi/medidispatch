@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, CircleX, Loader, Phone, ShieldAlert, UserRound } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleX, Loader, MessageCircle, Phone, ShieldAlert, UserRound } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, getJson } from '../api/client'
-import { cancelHelp } from '../api/me'
+import { cancelHelp, helpOrNone } from '../api/me'
 import type { HelpInfo, PatientInfo, ResourceType } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { BottomSheet } from './BottomSheet'
@@ -16,16 +16,6 @@ const REFRESH_MS = 2_000
 
 const STAGES = ['Sent', 'On the way', 'With you', 'To hospital']
 
-// no open case answers 404: that is "nothing going on", not an error
-async function helpOrNone(path: string): Promise<HelpInfo | null> {
-  try {
-    return await getJson<HelpInfo>(path)
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null
-    throw e
-  }
-}
-
 /**
  * Help is coming (design screen 12), laid out like a ride app: a quiet full-screen map with the unit driving to
  * you; over it a back button and an always-there 108 button; and a sheet that reads top to bottom: one status line
@@ -35,15 +25,13 @@ async function helpOrNone(path: string): Promise<HelpInfo | null> {
  * and all the way up (and the emergency contact and cancel).
  * Refreshes every 2 seconds.
  */
-// ponytail: the case chat (design screen 13) and telling "your people" come in later steps; the "Message" pill
-// calls the driver until chat exists.
 export function EmergencyPage() {
   const { patientId = '' } = useParams()
   const navigate = useNavigate()
   const id = encodeURIComponent(patientId)
   const home = `/patient/${id}`
   const { data, error } = usePolling(patientId, () => Promise.all([
-    helpOrNone(`/api/patients/${id}/help`),
+    helpOrNone(patientId),
     getJson<PatientInfo>(`/api/patients/${id}`),
   ]), REFRESH_MS)
   const [asking, setAsking] = useState(false)
@@ -141,8 +129,10 @@ export function EmergencyPage() {
             </div>
           )}
 
-          {(driver || help.hospitalPhone) && (
-            <div className={css.talk}>
+          <div className={css.talk}>
+              <Link viewTransition className={css.pill} to={`${home}/help/chat`}>
+                <MessageCircle size={18} aria-hidden="true" />Message
+              </Link>
               {driver && (
                 <a className={css.pill} href={`tel:${driver.phone}`} aria-label={`Call ${driver.name}, the driver`}>
                   <Phone size={18} aria-hidden="true" />Call {driver.name}
@@ -154,8 +144,7 @@ export function EmergencyPage() {
                   <Phone size={18} aria-hidden="true" />{!driver && `Call ${help.hospitalName ?? 'the hospital'}`}
                 </a>
               )}
-            </div>
-          )}
+          </div>
         </>
       )}>
         {contact && (

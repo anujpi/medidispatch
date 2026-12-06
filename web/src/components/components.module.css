@@ -150,7 +150,7 @@
   background: var(--ok);
 }
 
-/* ---- ThemePicker: a compact segmented control of three small swatches ---- */
+/* ---- ThemePicker: a compact segmented control of five small swatches ---- */
 .themes {
   display: flex;
   gap: 2px;
@@ -187,9 +187,11 @@
   background: var(--surface-2);
 }
 
-.cream::after { background: linear-gradient(135deg, #f6f3ec 50%, #b84d18 50%); }
-.navy::after { background: linear-gradient(135deg, #0b1222 50%, #ff4fa3 50%); }
-.charcoal::after { background: linear-gradient(135deg, #18191b 50%, #3b82ff 50%); }
+.sunrise::after { background: linear-gradient(135deg, #d9480f, #e11d74); }
+.mint::after { background: linear-gradient(135deg, #0f766e, #2563eb); }
+.lilac::after { background: linear-gradient(135deg, #6d28d9, #db2777); }
+.navy::after { background: linear-gradient(135deg, #0b1222 45%, #ff4fa3); }
+.charcoal::after { background: linear-gradient(135deg, #18191b 45%, #3b82ff); }
 
 /* ---- ErrorPanel ---- */
 .error {
@@ -265,3 +267,6 @@
     white-space: nowrap;
   }
 }
+
+/* room for the dock on a laptop */
+@media (min-width: 900px) { .docked { padding-bottom: 110px; } }

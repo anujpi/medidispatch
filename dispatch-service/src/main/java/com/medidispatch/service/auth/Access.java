@@ -186,6 +186,59 @@ public class Access {
         return patient(found.get().patientId(), "case");
     }
 
+    /**
+     * May this caller read and write a case's chat? The control room always; the patient; anyone connected to the
+     * patient in My people; a crew while their unit's active trip is to this case. The hospital is not in the chat
+     * (it has the pre-alert). Every look is logged as "chat".
+     *
+     * @param caseId the case in the address
+     * @return true when allowed (also for an unknown case, which then answers 404)
+     * @throws Refused NOT_IN_THIS_CHAT otherwise
+     */
+    public boolean chat(String caseId) {
+        Caller c = Caller.current();
+        if (c.isOperator()) {
+            return true;
+        }
+        Optional<CaseInfo> found = service.findCase(caseId);
+        if (found.isEmpty()) {
+            return true;
+        }
+        String patientId = found.get().patientId();
+        boolean allowed = switch (c.role()) {
+            case CREW -> onCase(caseId, c.unitId());
+            case PATIENT -> patientId.equals(c.patientId()) || connected(patientId, c.patientId());
+            default -> false;
+        };
+        if (c.role() != Role.DEVICE) {
+            log.record(c, patientId, "chat", allowed);
+        }
+        if (allowed) {
+            return true;
+        }
+        throw new Refused("NOT_IN_THIS_CHAT",
+                "This chat is for the patient, their people, the crew on the way and the control room.");
+    }
+
+    // this unit's active trip is to this case
+    private boolean onCase(String caseId, String unitId) {
+        if (unitId == null) {
+            return false;
+        }
+        return service.activeTripOf(unitId).map((t) -> t.caseId().equals(caseId)).orElse(false);
+    }
+
+    // the patient shares with this member (a connection in My people always has both rows)
+    private boolean connected(String patientId, String memberId) {
+        if (memberId == null) {
+            return false;
+        }
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM shares WHERE from_patient = ? AND to_patient = ?)")
+                .params(patientId, memberId)
+                .query(Boolean.class)
+                .single();
+    }
+
     // the care link: an ambulance was sent to this hospital with this patient within the window (on its way, or done)
     private boolean caresFor(String facilityId, String patientId) {
         if (facilityId == null) {

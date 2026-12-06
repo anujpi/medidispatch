@@ -42,8 +42,8 @@ Vitals-driven emergency dispatch (simulation only, synthetic data). Full plan: P
   the real fix later is the outbox pattern.
 - Constructor injection everywhere; engine classes import ports and domain only, never InMemory adapters.
 
-## Built so far (1008 tests: 624 in dispatch-core, 100 in dispatch-sim, 22 in dispatch-sim-fx, 184 in dispatch-service,
-78 in dispatch-routing)
+## Built so far (1,193 Java tests on Dec 6: 707 in dispatch-core, 108 in dispatch-sim, 22 in dispatch-sim-fx, 278 in
+dispatch-service, 78 in dispatch-routing; plus 137 web tests)
 Domain: VitalsReading, RiskBand, RiskAssessment, Case/CaseStatus, Resource/ResourceStatus/ResourceType
 (AMBULANCE_ALS, AMBULANCE_BLS, NURSE, COURIER, DOCTOR; optional baseId = the facility it belongs to, optional
 driver), Facility/FacilityKind/Capability (hospitals and clinics, see "Hospitals" below), Location (haversine),
@@ -708,8 +708,10 @@ S1, S2, M1, routing R1-R5, M1b, A1 and A2a-c (web app, control room map, alerts,
 "Medical record"), 2b-2 simulator records, SEC1a login on the service and SEC1b the web sign-in page (see "Login"). 2c hospitals by
 age is DEFERRED (user: finish the product first). SEC2a roles and scoping, SEC2b patient sign-in + device keys, A1 member sign-up, member step 1 (Home, Settings) and
 step 2 (hold for help, countdown, the ride-app Help-is-coming screen) are done (see "Roles and scoping", "Patient
-sign-in and device keys", "Member app", "Member app steps 1-2"). Next (member app): step 3 typed readings with photo
-proof + the sleep check-in, step 4 A2 my people (invites, per-person sharing), step 5 the case chat; also the
+sign-in and device keys", "Member app", "Member app steps 1-2"), and member step 3 (typed readings with a
+meter photo, the sleep check-in, the Vitals tab; see "Member app step 3") and step 4 (My people, the desktop dock, the
+laptop Home; see "Member app step 4") and step 5 (the case chat; plus the landing page and five themes, see "Member
+app step 5"). Next: check steps 3-5 in a browser after a service restart (V10-V12); also the
 lost-phone / changed-number flow, Google sign-in (an OAuth learning session the user asked for), real SMS (deferred
 Dec 5: codes stay in the IntelliJ console), 2b-3 record screens (F, 21st), Step 4 (handover SBAR, beds and teams). Order changed Nov 22 (the user's call): ROUTING FIRST (R1..R5, see "Routing"), then M1b
 (map views: Streets/Plain/Dark/Satellite, layer toggles, bigger markers, live speed control in the simulator
@@ -1305,3 +1307,118 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   unsendable (SimulationTest caught it).
 - Design canvas boards updated: 1 Welcome (rolling hero), 6 Home (expandable tabs), 12 Help is coming (ride-app).
 - Totals Dec 5: 1,202 Java tests (core 735, sim 109, fx 22, routing 78, service 258) and 110 web tests, all passing.
+
+## Member app step 3: typed readings and sleep (DONE Dec 6)
+- Decisions (user, Dec 5): typed readings NEVER start a dispatch (a typo must not send an ambulance); a dangerous
+  value shows advice and the HoldButton instead. The meter photo is stored as proof and shown as "Photo attached";
+  reading the number from it comes later. Photos are bytea in Postgres. The verdict lives only in the web app; the
+  service only range-checks. Limits are "a general guide, not medical advice" (ADA sugar, ACC/AHA BP).
+- Core: core.domain ReadingKind (BLOOD_SUGAR, BLOOD_PRESSURE, PULSE, OXYGEN, TEMPERATURE), MealTiming (FASTING,
+  BEFORE_MEAL, AFTER_MEAL, ANY_TIME), SelfReading (record; ranges: sugar 10-800 + timing required, BP upper 30-300,
+  lower 10-200 and not above upper, pulse 20-300, oxygen 50-100, temperature 25-45; second only for BP, timing only
+  for sugar). SelfReadingTest.
+- V10__self_readings.sql: self_readings (id "r-" + 12 hex, patient_id FK, kind, value, second, timing, taken_at,
+  photo bytea, created_at; index patient_id, taken_at DESC) and sleep_checkins (patient_id, day, quality 1-5,
+  hours numeric(3,1) 0-24, PK patient_id+day; a second answer replaces the first). TestDatabase.TRUNCATE_ALL lists
+  both (every new table with a patients FK must be added there).
+- service.SelfReadings (@Service, JdbcClient + Clock): add (takenAt null = now; max 5 min ahead, 7 days back),
+  attachPhoto (404 if not theirs), photo, of(days 1-90), checkIn (day today+1 to 7 back: the phone sends its own
+  date), sleepOf. Records ReadingInfo (with hasPhoto) and SleepInfo.
+- Endpoints: MeController POST /api/me/readings -> 201 ReadingInfo; PUT /api/me/readings/{id}/photo (image/jpeg,
+  under 2 MB, must start FF D8 FF) -> 204; PUT /api/me/sleep {day, quality, hours} -> 204. PatientController (all
+  @access.patient, so logged): GET /api/patients/{id}/readings?days=30, .../readings/{rid}/photo (image/jpeg),
+  .../sleep?days=14. ReadingsTest (MockMvc, like MeTest).
+- Web: client.ts putBlob (a Blob body goes raw with its own type); api/readings.ts (addReading, attachPhoto,
+  checkInSleep with the day from toLocaleDateString('en-CA'), shrinkPhoto: canvas, 1024 px, JPEG 0.7, ~100 KB).
+  member/readingVerdict.ts: verdict(kind, value, second?, timing?) -> {level normal|watch|high|low|danger, words,
+  actNow} plus KIND_NAMES, UNITS, TIMING_NAMES, MOODS.
+- AddReadingPage (/patient/:id/vitals/add, ?k=sugar|bp|pulse|oxygen|temp|sleep; design board 7): kind chips,
+  big number field(s), meal timing radios for sugar, live verdict (role status), HoldButton when actNow, Proof card
+  (hidden file input, capture=environment, preview, "Photo attached"/"Typed by you"), Sleep: five moods + hours.
+  Save: POST then PUT the photo (if the photo fails, a retry only resends the photo), then to the Vitals tab.
+- VitalsPage (/patient/:id/vitals; board 7b approved Dec 6): Add button, filter chips, a 7-day chart of the picked
+  kind (All = fasting sugar) with the normal range as a green band and dots coloured by verdict, then readings and
+  sleep grouped Today / Yesterday / date with a coloured dot and a Photo/Typed badge. Polls every minute. Home's
+  no-band tiles open AddReadingPage (sleep with ?k=sleep). SoonPage now only covers My people.
+- map.html: a 403 on /api/live (signed in with a number that is not a control-room phone, e.g. your own member
+  number) used to loop "reconnecting" on an empty map; it now reopens the sign-in with a message. The control-room
+  phone is medidispatch.security.operators (default +91 98450 12345).
+- Totals Dec 6: 1,178 Java tests (core 707, sim 108, fx 22, routing 78, service 263) and 120 web tests, all passing.
+
+## Member app step 4: My people, the dock and the laptop Home (DONE Dec 6)
+- Decisions (user, Dec 6): vitals, a call for help and the phone number are always shared inside a connection;
+  location, medical record and insurance are chosen per person, each way. Invites go to a phone number (with or
+  without an account yet); no SMS is sent yet, the inviter tells them. Max 20 people, 10 invites a day, an invite
+  lives 14 days. Seeing a circle member's file never goes through /api/patients/{id} (that stays 403 for members).
+- V11__circle.sql: invites (id, from_patient FK, phone, location, record, insurance, status PENDING|ACCEPTED|DECLINED,
+  created_at) and shares (from_patient, to_patient, location, record, insurance, since; PK both, CHECK from<>to).
+  TestDatabase.TRUNCATE_ALL lists both. TestDatabase.resetApp retries the TRUNCATE up to 5 times on
+  PessimisticLockingFailureException (it deadlocked with the 1 s @Scheduled dispatch loop).
+- service.Circle (@Service): invite, invites (sent/received), accept (@Transactional, FOR UPDATE, writes both shares
+  rows), decline, people, person (404 if not connected; logged as "circle: person"), setSharing, remove (both rows).
+  Person = name, phone, theyShare, youShare, help, band (latest vitals), typed (latest reading), place (where help
+  was sent while asking for help, else home if location is shared), record and insurance (person screen only, if
+  shared). api.PeopleController under /api/me (PATIENT only): POST/GET /invites, POST /invites/{id}/accept,
+  DELETE /invites/{id}, GET /people, GET /people/{id}, PUT /people/{id}/sharing, DELETE /people/{id}. InviteRequest
+  booleans are Boolean (missing = no). CircleTest (6 tests).
+- Web: api/people.ts; member/attention.ts (help, then a band reading out of range, then a typed verdict, else All
+  well; rank for sorting); PeopleTab (search, PeopleMap with initials pins, rows by attention, invites received as
+  InviteCard, "Waiting for ... to accept"); PersonPage (alert, band tiles, typed reading, map + Directions, record,
+  insurance, Call, ShareChips "What {first} can see of you", Remove with confirm); AddPersonPage
+  (/patient/:id/people/add, board 8b); ShareChips. Home: CircleAlerts (red, role=alert) when someone asks for help.
+  SoonPage deleted.
+- Dock (21st.dev @dhmnpunit mac-os-dock, rebuilt in CSS): components/Dock.tsx + dock.module.css, magnifies on hover,
+  hidden below 900 px, still under reduced motion. Member: Home, Vitals, My people, Settings | Add a reading, Get
+  help (red, opens the countdown). Staff (AppShell `dock` prop): the control room's City map, Alerts (badge), Open
+  cases, Fleet scroll to their section. Boards D1, D2.
+- Laptop Home (board D1, approved Dec 6): at >= 900 px Home is three columns (two when narrower; auto-fit 320 px).
+  Left: alerts, how you are, hold for help, ContactCard (Call), CrewCard ("What the crew will see" from GET
+  /api/patients/{id}/record). Centre: tiles (every tile has the hour's trend now, oxygen keeps its bar), SugarWeek
+  (VitalsPage's exported Chart), SleepWeek (7 bars). Right: CirclePeek with PeopleMap, TodayFeed (today's typed
+  readings, sleep check-in, people asking for help, the band's last check-in). member/HomeDesk.tsx; the .desk
+  wrapper is display:none on a phone. SleepInfo moved to api/readings.ts. Left off: medicine reminders and "readings
+  to type today" (no schedule data), own insurance (no endpoint for yourself), invite-accepted lines (no time stored).
+- docker-compose.yml: restart unless-stopped, so the database comes back with Docker Desktop.
+- Not seen in a browser yet (sign-in needs the console code and a service restart for V10/V11).
+- Totals Dec 6: 1,184 Java tests (core 707, sim 108, fx 22, routing 78, service 269) and 130 web tests, all passing.
+
+## Member app step 5: the case chat, the landing page and the themes (DONE Dec 6)
+- Decisions (user, Dec 6, "go with yours"): the hospital is not in the chat (it has the pre-alert); polling every
+  2 s, not SSE (seq is the cursor, so SSE can come later); "I feel worse" from the patient is only marked urgent, never
+  dispatches; operators always show as "Control room"; the service stops keeping engine events in memory.
+- V12__case_chat.sql: chat_messages (seq bigserial PK = order and poll cursor, case_id FK, at, kind TEXT|EVENT,
+  sender phone (null for EVENT), name, role PATIENT|CREW|CIRCLE|CONTROL|SYSTEM, urgent, text 1-500); indexes
+  (case_id, seq) and (case_id, sender, at). In TestDatabase.TRUNCATE_ALL.
+- service.CaseChat: read(caller, caseId, after) -> ChatThread(open, messages, max 200, oldest first, `mine` by phone);
+  send: 409 closed/cancelled case, 400 empty or > 500, 429 (TooFastException -> ApiErrors) after 20 a minute per
+  sender per case; sender name: operator "Control room", crew "{driver first name}, driver" (or "Crew of {unit}"),
+  member first name with role PATIENT (own case) or CIRCLE. api.ChatController GET/POST /api/cases/{id}/chat
+  (?after=seq), both @access.chat.
+- Access.chat(caseId): operator; the patient; a member connected in shares (from_patient = case patient); a crew
+  whose unit's ACTIVE trip is this case. Refused NOT_IN_THIS_CHAT. Logged as "chat". Unknown case -> 404 later.
+- service.ChatEvents implements EventPublisher (EngineConfig bean, replaced InMemoryEventPublisher, whose list grew
+  for ever and was never read): UnitAssigned (main / support), AssignmentStatusChanged (EN_ROUTE, ARRIVED,
+  TRANSPORTING, DONE, FAILED, CANCELLED) and CaseStatusChanged (CLOSED, CANCELLED) become EVENT lines ("als-3 is on
+  its way"). Same transaction as the engine's writes. CaseChatTest (6, MockMvc, own city at latitude 60+n),
+  ChatEventsTest (3).
+- Web: api/chat.ts (thread, sendChat, QUICK replies per role); components/ChatPanel (polls ?after=last seq every 2 s,
+  merges by seq; a sent message shows faded with a negative seq, firms up when saved, goes back into the box with the
+  reason on failure; column-reverse thread, aria-live; closed -> read-only line; give it key={caseId});
+  member/ChatPage full screen at /patient/:id/help/chat (own) and /patient/:id/people/:personId/chat (theirs), header
+  with minutes away and a Call-the-driver button. Entry points: Help is coming's Message pill, PersonPage "Open the
+  chat" while they asked for help, CrewPage under the next step, control CaseDetail under the actions (urgent in red).
+  helpOrNone moved to api/me.ts (was copied in PatientPage and EmergencyPage). Tests: member/chat.test.tsx (5).
+- Landing page (board L1, inspired by 21st.dev GoRide by clevision, rebuilt in CSS): pages/LandingPage +
+  landing.module.css. RequireLogin shows it at exactly / when signed out (any other address still goes to /login).
+  Paper map with ambulances on CSS offset-path, pulsing pins, "Help, one press away.", Get started and "I'm a
+  hospital or crew" both to /login, two floating cards, a tilted phone showing Help is coming. Theme tokens only;
+  below 900 px the phone and cards hide. The user cut the "Live" chip, the gradient on one headline phrase and the
+  stats row ("don't want it to look like AI").
+- Themes (board C1): tokens.css has sunrise (default, replaces cream; a saved 'cream' falls back to it), mint, lilac,
+  navy, charcoal; each has --accent-2, and --grad is the one gradient per screen (Home's How-you-are card, your
+  avatar .avatarMe). Vital colours --v-heart/oxygen/bp/temp/sugar/sleep (brighter on the dark themes): Home tiles
+  (data-vital), the Vitals chart line and picked chip (data-kind), the laptop sleep bars (.night). Red only for
+  help. Fixed on the way: the sleep bars had used .bar, which is the phone tab bar's class.
+- Left: unread counts in the control room's case list (needs a latest seq per case in the live snapshot), typing
+  indicator (needs push). Nothing of steps 3-5 seen in a browser yet.
+- Totals Dec 6: 1,193 Java tests (core 707, sim 108, fx 22, routing 78, service 278) and 137 web tests, all passing.

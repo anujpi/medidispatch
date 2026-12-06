@@ -186,6 +186,18 @@ Ordered roughly by priority inside each group.
 - [ ] **Free units do not report while parked** (simulator, and probably real crews' phones to save battery). The
       dispatcher cannot tell a parked unit from a dead one; a heartbeat from idle units would let it skip silent
       ones (a plain "skip silent" rule was tried Dec 5 and broke the simulator).
+- [ ] **Typed readings (step 3), what is left.** The number is not read from the meter photo yet (shown as "Photo
+      attached", not "checked"); the Photo badge on the Vitals tab does not open the photo (it needs the token, so
+      fetch it as a blob); Home does not show last night's sleep after a check-in; goals are not built. Meters that
+      connect by Bluetooth could send readings already checked.
+- [ ] **Case chat (step 5), what is left.** No unread counts in the control room's case list (add the newest seq per
+      case to the live snapshot instead of polling every chat); no typing indicator (needs a per-case SSE stream);
+      text only, no photos. Steps 3-5, the landing page and the themes were not yet checked in a browser (Dec 6).
+- [ ] **My people (step 4), what is left.** Invites are not sent by SMS (the inviter tells them); a person's place is
+      home or where help was sent, not live location; nobody is told when they are removed. The laptop Home leaves
+      out medicine reminders and "readings to type today" (no schedule data), your own insurance (no endpoint for
+      yourself) and "accepted your invite" lines (no time stored). The dock and laptop Home were not yet checked in
+      a browser (Dec 6).
 - [ ] **Road incidents in the control room.** `map.html` (the simulator's demo map) draws them; the control room's
       map does not yet.
 

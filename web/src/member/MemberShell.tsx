@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { Activity, House, Settings, Users } from 'lucide-react'
-import { NavLink, useNavigate } from 'react-router'
+import { Activity, CircleAlert, House, Plus, Settings, Users } from 'lucide-react'
+import { NavLink, useLocation, useNavigate } from 'react-router'
+import { Dock } from '../components/Dock'
 import css from './member.module.css'
 
 /** a press that moves this far sideways becomes a drag across the bar */
@@ -11,11 +12,14 @@ const DRAG_PX = 6
  * Settings, as a floating pill where the open tab shows its name. Like the iOS 26 tab bar, you can put a finger on
  * the bar and slide it: a glass bubble follows the finger, the tab under it opens up (the bar grows and shrinks with
  * it), and letting go opens that tab. Moving between tabs cross-fades the page while the bar stays put and resizes.
- * A plain tap, a mouse click and the keyboard work as normal links. Used for /patient/{id} and the pages under it.
+ * A plain tap, a mouse click and the keyboard work as normal links. On a laptop (900 px and wider, design board D1)
+ * the page widens and a dock replaces the bar, with Add a reading and Get help beside the tabs.
+ * Used for /patient/{id} and the pages under it.
  */
 export function MemberShell({ patientId, children }: { patientId: string; children: ReactNode }) {
   const base = `/patient/${encodeURIComponent(patientId)}`
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const bar = useRef<HTMLElement>(null)
   const press = useRef<{ x: number; dragging: boolean } | null>(null)
   const [drag, setDrag] = useState<{ x: number; over: number } | null>(null)
@@ -83,6 +87,14 @@ export function MemberShell({ patientId, children }: { patientId: string; childr
         <NavLink viewTransition to={`${base}/people`} className={tab(2)}><Users size={22} aria-hidden="true" /><span>My people</span></NavLink>
         <NavLink viewTransition to={`${base}/settings`} className={tab(3)}><Settings size={22} aria-hidden="true" /><span>Settings</span></NavLink>
       </nav>
+      <Dock label="Dock" items={[
+        { label: 'Home', icon: <House size={24} aria-hidden="true" />, to: base, on: pathname === base },
+        { label: 'Vitals', icon: <Activity size={24} aria-hidden="true" />, to: `${base}/vitals`, on: pathname.startsWith(`${base}/vitals`) },
+        { label: 'My people', icon: <Users size={24} aria-hidden="true" />, to: `${base}/people`, on: pathname.startsWith(`${base}/people`) },
+        { label: 'Settings', icon: <Settings size={24} aria-hidden="true" />, to: `${base}/settings`, on: pathname.startsWith(`${base}/settings`) },
+        { label: 'Add a reading', icon: <Plus size={24} aria-hidden="true" />, to: `${base}/vitals/add`, gap: true },
+        { label: 'Get help', icon: <CircleAlert size={24} aria-hidden="true" />, to: `${base}/sos`, sos: true },
+      ]} />
     </div>
   )
 }

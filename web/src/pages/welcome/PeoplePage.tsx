@@ -61,7 +61,7 @@ export function PeoplePage() {
                    onChange={(e) => setPhone(e.target.value)} />
           </div>
         </section>
-        <p className={css.soon}><Users size={18} aria-hidden="true" /> Inviting family and friends to see each other comes next.</p>
+        <p className={css.soon}><Users size={18} aria-hidden="true" /> After this, invite family and friends from My people.</p>
         {problem && <p role="alert" className={css.problem}>{problem}</p>}
         <button type="submit" className={css.primary} disabled={!ready || busy}>{busy ? 'Saving' : 'Finish'}</button>
         <button type="button" className={css.link} onClick={() => navigate(home, { replace: true, viewTransition: true })}>Skip for now</button>

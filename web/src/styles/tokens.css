@@ -8,34 +8,93 @@
   - Hierarchy comes from weight and tone first, size second: labels are small and muted, data is solid.
   - Urgency is always written as well as coloured.
 
-  Three themes (header picker, remembered): paper (cream, ink, burnt orange; the default), navy (navy, white,
-  hot pink), charcoal (charcoal, sand, electric blue).
+  Five themes (picker, remembered; design board C1, Dec 6): sunrise (warm white, ink, tangerine to pink; the
+  default), mint (teal to blue), lilac (violet to pink), navy (navy, white, hot pink to blue), charcoal (charcoal,
+  sand, electric blue to cyan). Each has a second accent for its one gradient per screen (--grad).
+
+  Colour that means something: every vital has its own colour in every theme (--v-*), used by its tile, chart and
+  chip. Red (--critical) is only for help and danger, never decoration.
 
   Type: Inter (variable), self-hosted. Tabular numbers everywhere so columns of minutes line up.
 */
 :root,
-:root[data-theme="cream"] {
+:root[data-theme="sunrise"] {
   color-scheme: light;
-  --bg: #f6f3ec;
-  --surface: #fdfbf7;
-  --surface-2: #efebe2;
-  --hover: #f3efe6;
-  --line: #e3ddd0;
-  --line-strong: #d3cbb9;
+  --bg: #fff7ef;
+  --surface: #ffffff;
+  --surface-2: #fbefe2;
+  --hover: #fdf3e8;
+  --line: #f1e6d8;
+  --line-strong: #e6d6c2;
   --text: #1c1b19;
   --text-2: #4a463f;
-  --muted: #7d776b;
-  --accent: #b84d18;
-  --accent-hover: #9e4113;
-  --on-accent: #fffaf3;
-  --link: #9e4113;
-  --focus: #b84d18;
+  --muted: #857c6e;
+  --accent: #d9480f;
+  --accent-2: #e11d74;
+  --accent-hover: #c2410c;
+  --on-accent: #ffffff;
+  --link: #c2410c;
+  --focus: #d9480f;
   --shadow: 0 1px 2px rgba(28, 27, 25, .06), 0 1px 1px rgba(28, 27, 25, .04);
 
   --critical: #d13438;
   --high: #d9650b;
   --medium: #b98900;
-  --low: #7d776b;
+  --low: #857c6e;
+  --ok: #2b8a57;
+  --busy: #3867a8;
+}
+
+:root[data-theme="mint"] {
+  color-scheme: light;
+  --bg: #effaf6;
+  --surface: #ffffff;
+  --surface-2: #e3f4ed;
+  --hover: #e9f7f1;
+  --line: #d5ece2;
+  --line-strong: #bfdfd1;
+  --text: #10231d;
+  --text-2: #36504a;
+  --muted: #66807a;
+  --accent: #0f766e;
+  --accent-2: #2563eb;
+  --accent-hover: #115e59;
+  --on-accent: #ffffff;
+  --link: #0f766e;
+  --focus: #0f766e;
+  --shadow: 0 1px 2px rgba(16, 35, 29, .06), 0 1px 1px rgba(16, 35, 29, .04);
+
+  --critical: #d13438;
+  --high: #d9650b;
+  --medium: #b98900;
+  --low: #66807a;
+  --ok: #2b8a57;
+  --busy: #3867a8;
+}
+
+:root[data-theme="lilac"] {
+  color-scheme: light;
+  --bg: #f6f3ff;
+  --surface: #ffffff;
+  --surface-2: #ece7fe;
+  --hover: #f1edff;
+  --line: #e4ddfb;
+  --line-strong: #d3c8f7;
+  --text: #1d1838;
+  --text-2: #46406b;
+  --muted: #776f9c;
+  --accent: #6d28d9;
+  --accent-2: #db2777;
+  --accent-hover: #5b21b6;
+  --on-accent: #ffffff;
+  --link: #6d28d9;
+  --focus: #6d28d9;
+  --shadow: 0 1px 2px rgba(29, 24, 56, .06), 0 1px 1px rgba(29, 24, 56, .04);
+
+  --critical: #d13438;
+  --high: #d9650b;
+  --medium: #b98900;
+  --low: #776f9c;
   --ok: #2b8a57;
   --busy: #3867a8;
 }
@@ -52,6 +111,7 @@
   --text-2: #c3cbdd;
   --muted: #8592ae;
   --accent: #ff4fa3;
+  --accent-2: #7aa7ff;
   --accent-hover: #ff73b6;
   --on-accent: #1a0b14;
   --link: #ff85bf;
@@ -78,6 +138,7 @@
   --text-2: #c9bea9;
   --muted: #8f8778;
   --accent: #3b82ff;
+  --accent-2: #22d3ee;
   --accent-hover: #5c97ff;
   --on-accent: #ffffff;
   --link: #79a8ff;
@@ -132,4 +193,26 @@
   --ok-soft: color-mix(in srgb, var(--ok) 14%, var(--surface));
   --busy-soft: color-mix(in srgb, var(--busy) 14%, var(--surface));
   --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
+
+  /* the theme's gradient: the one card that matters on a screen ("How you are"), your avatar, the landing logo */
+  --grad: linear-gradient(135deg, var(--accent), var(--accent-2));
+
+  /* one colour per vital, the same in every theme */
+  --v-heart: #e8406f;
+  --v-oxygen: #1d8cf0;
+  --v-bp: #7c4dee;
+  --v-temp: #e88a00;
+  --v-sugar: #0e9f6e;
+  --v-sleep: #5458e0;
+}
+
+/* a little brighter on the dark themes, so the lines and labels read on navy and charcoal */
+:root[data-theme="navy"],
+:root[data-theme="charcoal"] {
+  --v-heart: #ff6b93;
+  --v-oxygen: #4fb0ff;
+  --v-bp: #a585ff;
+  --v-temp: #ffad33;
+  --v-sugar: #34d399;
+  --v-sleep: #8b8ff7;
 }

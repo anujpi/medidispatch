@@ -1,0 +1,92 @@
+package com.medidispatch.service;
+
+import com.medidispatch.core.domain.AssignmentRole;
+import com.medidispatch.core.event.AssignmentStatusChanged;
+import com.medidispatch.core.event.CaseStatusChanged;
+import com.medidispatch.core.event.DomainEvent;
+import com.medidispatch.core.event.UnitAssigned;
+import com.medidispatch.core.port.EventPublisher;
+import java.sql.Timestamp;
+import java.time.Instant;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * The service's {@link EventPublisher}: turns what the engine announces into the grey lines of the case chat
+ * ("als-3 is on its way", "This case is closed"). Events nobody needs to read about are dropped.
+ * <p>
+ * It replaced {@code InMemoryEventPublisher} in the service (Dec 6), which kept every event in a list that nothing
+ * read and that grew for as long as the service ran. A line written inside a transaction that rolls back goes with
+ * it, so no "ghost" lines.
+ */
+public class ChatEvents implements EventPublisher {
+
+    /**
+     * One line to add to a case's chat.
+     *
+     * @param caseId the case
+     * @param at     when it happened
+     * @param text   what to say
+     */
+    record Line(String caseId, Instant at, String text) {}
+
+    private final JdbcClient jdbc;
+
+    /**
+     * @param jdbc the app database
+     */
+    public ChatEvents(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public void publish(DomainEvent event) {
+        if (event == null) {
+            throw new IllegalArgumentException("event is required");
+        }
+        Line line = lineFor(event);
+        if (line == null) {
+            return;
+        }
+        jdbc.sql("""
+                        INSERT INTO chat_messages (case_id, at, kind, name, role, text)
+                        VALUES (?, ?, 'EVENT', 'MediDispatch', 'SYSTEM', ?)""")
+                .params(line.caseId(), Timestamp.from(line.at()), line.text())
+                .update();
+    }
+
+    /**
+     * What the chat says about an event.
+     *
+     * @param event what the engine announced
+     * @return the line, or {@code null} for events the chat does not mention
+     */
+    static Line lineFor(DomainEvent event) {
+        if (event instanceof UnitAssigned u) {
+            String text = u.role() == AssignmentRole.PRIMARY
+                    ? u.resourceId() + " has been sent"
+                    : u.resourceId() + " is coming to help too";
+            return new Line(u.caseId(), u.occurredAt(), text);
+        }
+        if (event instanceof AssignmentStatusChanged s) {
+            String text = switch (s.to()) {
+                case EN_ROUTE -> s.resourceId() + " is on its way";
+                case ARRIVED -> s.resourceId() + " has arrived";
+                case TRANSPORTING -> s.resourceId() + " is taking the patient to hospital";
+                case DONE -> s.resourceId() + " has finished";
+                case FAILED -> s.resourceId() + " can't make it; another unit is being sent";
+                case CANCELLED -> s.resourceId() + " was called away; another unit is being sent";
+                default -> null;
+            };
+            return text == null ? null : new Line(s.caseId(), s.occurredAt(), text);
+        }
+        if (event instanceof CaseStatusChanged c) {
+            String text = switch (c.to()) {
+                case CLOSED -> "This case is closed. The chat is read-only now.";
+                case CANCELLED -> "Help was called off.";
+                default -> null;
+            };
+            return text == null ? null : new Line(c.caseId(), c.occurredAt(), text);
+        }
+        return null;
+    }
+}

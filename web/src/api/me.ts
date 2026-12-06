@@ -1,4 +1,4 @@
-import { del, getJson, postJson, putJson } from './client'
+import { ApiError, del, getJson, postJson, putJson } from './client'
 import type { Session } from './auth'
 import type { HelpInfo } from './types'
 
@@ -44,3 +44,16 @@ export const askForHelp = (where: { latitude: number; longitude: number } | null
 
 /** The member is okay: calls the help off (409 once the crew is with them). */
 export const cancelHelp = () => del('/api/me/help')
+
+/**
+ * A patient's open call for help (GET /api/patients/{id}/help), or null when there is none: the service answers 404
+ * then, which means "nothing going on", not an error.
+ */
+export async function helpOrNone(patientId: string): Promise<HelpInfo | null> {
+  try {
+    return await getJson<HelpInfo>(`/api/patients/${encodeURIComponent(patientId)}/help`)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null
+    throw e
+  }
+}

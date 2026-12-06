@@ -1,28 +1,24 @@
-import { Ambulance, ChevronRight, HeartPulse, Moon, Plus, Stethoscope } from 'lucide-react'
+import { Ambulance, ChevronRight, HeartPulse, Moon, Plus, ShieldAlert, Stethoscope } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ApiError, getJson } from '../api/client'
+import { getJson } from '../api/client'
+import { helpOrNone } from '../api/me'
+import { people, type Person, type PersonRecord } from '../api/people'
+import type { ReadingInfo, SleepInfo } from '../api/readings'
+import { attention } from '../member/attention'
 import type { HelpInfo, PatientInfo, VitalsReading } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { helperWords } from '../member/helperWords'
 import { HoldButton } from '../member/HoldButton'
+import { ContactCard, CrewCard, SleepWeek, SugarWeek, TodayFeed } from '../member/HomeDesk'
+import { PeopleMap } from '../member/PeopleMap'
 import { initials } from '../member/initials'
 import { MemberShell } from '../member/MemberShell'
 import member from '../member/member.module.css'
 import { outOfRange, trendPoints, VITAL_SIGNS } from '../vitals'
 import styles from './pages.module.css'
 import css from './screens.module.css'
-
-// GET /api/patients/{id}/help answers 404 when the patient has no open case: that is "all fine", not an error
-async function helpOrNone(path: string): Promise<HelpInfo | null> {
-  try {
-    return await getJson<HelpInfo>(path)
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null
-    throw e
-  }
-}
 
 /**
  * The member's Home (design screen 6): the date and a greeting, how they are (or, with an open case, what help is
@@ -39,11 +35,19 @@ export function PatientPage() {
     patientId,
     () => Promise.all([
       getJson<PatientInfo>(`/api/patients/${id}`),
-      helpOrNone(`/api/patients/${id}/help`),
+      helpOrNone(patientId),
       getJson<VitalsReading[]>(`/api/patients/${id}/vitals?hours=1`),
     ]),
     5_000,
   )
+  const { data: circle } = usePolling(`${patientId}:circle`, people, 10_000)
+  // the laptop's extra cards (board D1); a failure here only leaves them empty
+  const { data: week } = usePolling(`${patientId}:week`, () => Promise.all([
+    getJson<ReadingInfo[]>(`/api/patients/${id}/readings?days=7`),
+    getJson<SleepInfo[]>(`/api/patients/${id}/sleep?days=7`),
+    getJson<PersonRecord>(`/api/patients/${id}/record`),
+  ]), 60_000)
+  const [readings, sleep, record] = week ?? [[], [], null]
   const [patient, help, vitals] = data ?? [null, null, []]
   const latest = vitals.length > 0 ? vitals[vitals.length - 1] : null
 
@@ -58,11 +62,36 @@ export function PatientPage() {
               <span className={member.date}>{today()}</span>
               <h1 className={member.title}>{greeting()}, {(patient.name ?? patient.id).split(' ')[0]}</h1>
             </div>
-            <span className={member.avatar} aria-hidden="true">{initials(patient.name)}</span>
+            <span className={`${member.avatar} ${member.avatarMe}`} aria-hidden="true">{initials(patient.name)}</span>
           </div>
-          {help ? <HelpStatus help={help} patientId={patientId} /> : <HowYouAre latest={latest} />}
-          {latest ? <Tiles latest={latest} history={vitals} /> : <NoBand patientId={patientId} />}
-          {!help && <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true })} />}
+          <div className={member.home}>
+            <div className={member.homeMain}>
+              <CircleAlerts patientId={patientId} circle={circle ?? []} />
+              {help ? <HelpStatus help={help} patientId={patientId} /> : <HowYouAre latest={latest} />}
+              {!help && (
+                <div className={member.holdSlot}>
+                  <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true })} />
+                </div>
+              )}
+              <div className={member.desk}>
+                <ContactCard contact={patient.emergencyContact} />
+                <CrewCard record={record} patientId={patientId} />
+              </div>
+            </div>
+            <div className={member.homeMid}>
+              {latest ? <Tiles latest={latest} history={vitals} /> : <NoBand patientId={patientId} />}
+              <div className={member.desk}>
+                <SugarWeek readings={readings} patientId={patientId} />
+                <SleepWeek sleep={sleep} />
+              </div>
+            </div>
+            <div className={member.homeSide}>
+              <CirclePeek patientId={patientId} circle={circle ?? []} />
+              <div className={member.desk}>
+                <TodayFeed readings={readings} sleep={sleep} circle={circle ?? []} latest={latest} />
+              </div>
+            </div>
+          </div>
         </>
       )}
     </MemberShell>
@@ -120,7 +149,7 @@ function clock(iso: string): string {
 
 const TILE_LABEL: Record<string, string> = { hr: 'Heart', spo2: 'Oxygen', bp: 'Blood pressure', temp: 'Temperature' }
 
-/** The four tiles: heart (with the hour's trend), oxygen (with a bar), blood pressure and temperature. */
+/** The four tiles, each with the hour's trend; oxygen has a bar instead. */
 function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsReading[] }) {
   const signs = VITAL_SIGNS.filter((s) => TILE_LABEL[s.key] !== undefined)
   return (
@@ -129,10 +158,10 @@ function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsRead
         const off = outOfRange(sign, latest)
         const value = sign.number(latest)
         return (
-          <div key={sign.key} className={`${member.tile} ${off ? member.tileOff : ''}`}>
+          <div key={sign.key} data-vital={sign.key} className={`${member.tile} ${off ? member.tileOff : ''}`}>
             <dt>{TILE_LABEL[sign.key]}</dt>
             <dd className={member.tileValue}>{sign.text(latest)} <span>{sign.unit}</span></dd>
-            {sign.key === 'hr' && (
+            {sign.key !== 'spo2' && (
               <dd className={member.spark}>
                 <svg viewBox="0 0 140 22" preserveAspectRatio="none" aria-hidden="true">
                   <polyline points={trendPoints(history.map((r) => sign.number(r)), 140, 22)} />
@@ -147,6 +176,40 @@ function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsRead
         )
       })}
     </dl>
+  )
+}
+
+/** Someone in your circle asked for help: a red line on Home that opens them. Checked every 10 seconds. */
+function CircleAlerts({ patientId, circle }: { patientId: string; circle: Person[] }) {
+  const base = `/patient/${encodeURIComponent(patientId)}/people`
+  return circle.filter((p) => p.help?.askedForHelp).map((p) => (
+    <Link key={p.patientId} viewTransition role="alert" className={member.circleAlert}
+          to={`${base}/${encodeURIComponent(p.patientId)}`}>
+      <ShieldAlert size={18} aria-hidden="true" />
+      <span><b>{p.name.split(' ')[0]} asked for help</b>
+        {p.help?.etaMinutes != null ? ` · help ${p.help.etaMinutes} min away` : ' · help is being sent'}</span>
+      <ChevronRight size={16} aria-hidden="true" />
+    </Link>
+  ))
+}
+
+/** On a laptop only: your first few people and how they are, beside the tiles (design board D1). */
+function CirclePeek({ patientId, circle }: { patientId: string; circle: Person[] }) {
+  if (circle.length === 0) return null
+  const base = `/patient/${encodeURIComponent(patientId)}/people`
+  const rows = circle.map((p) => ({ p, a: attention(p) })).sort((x, y) => x.a.rank - y.a.rank).slice(0, 4)
+  return (
+    <section className={member.peek} aria-labelledby="peek-title">
+      <h2 id="peek-title">My people</h2>
+      {circle.some((p) => p.place) && <PeopleMap people={circle} label="Map of your people" />}
+      {rows.map(({ p, a }) => (
+        <Link key={p.patientId} viewTransition to={`${base}/${encodeURIComponent(p.patientId)}`}>
+          <span className={member.avatar} aria-hidden="true">{initials(p.name)}</span>
+          <b>{p.name}</b>
+          <span className={member.peekWord} data-level={a.level}>{a.level === 'danger' ? 'Asked for help' : a.words}</span>
+        </Link>
+      ))}
+    </section>
   )
 }
 

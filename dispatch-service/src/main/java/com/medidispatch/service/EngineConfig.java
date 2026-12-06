@@ -16,7 +16,6 @@ import com.medidispatch.core.engine.TransportCoordinator;
 import com.medidispatch.core.engine.TripMonitor;
 import com.medidispatch.core.engine.UnitTracker;
 import com.medidispatch.core.engine.VitalsProcessor;
-import com.medidispatch.core.memory.InMemoryEventPublisher;
 import com.medidispatch.core.port.AssignmentRepository;
 import com.medidispatch.core.port.CaseQueue;
 import com.medidispatch.core.port.CaseRepository;
@@ -188,15 +187,14 @@ public class EngineConfig {
     }
 
     /**
-     * Stays in memory: nothing outside the process listens to the engine's events yet.
+     * The engine's events become the case chat's own lines ({@link ChatEvents}); nothing else listens to them.
      *
+     * @param jdbc the app database
      * @return where the engine announces what happened
      */
-    // ponytail: an event recorded inside a transaction that then rolls back stays here as a "ghost". Nothing reads
-    // these yet; the outbox table (events written in the same transaction) fixes it when something does.
     @Bean
-    EventPublisher eventPublisher() {
-        return new InMemoryEventPublisher();
+    EventPublisher eventPublisher(JdbcClient jdbc) {
+        return new ChatEvents(jdbc);
     }
 
     // ---- Policies: the rules that can change without touching the engine.

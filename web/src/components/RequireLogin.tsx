@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { canOpen, currentSession, homeFor, SIGNED_OUT_EVENT } from '../api/auth'
+import { LandingPage } from '../pages/LandingPage'
 import { NotYourScreen } from '../pages/NotYourScreen'
 
 /**
@@ -22,6 +23,8 @@ export function RequireLogin() {
 
   const session = currentSession()
   if (!session) {
+    // the front door: someone not signed in at / sees the landing page, not a sign-in form
+    if (location.pathname === '/') return <LandingPage />
     const next = location.pathname + location.search
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
   }

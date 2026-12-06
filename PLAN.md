@@ -240,14 +240,16 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 ### The member app (approved Dec 5; design first in Claude design)
 - [x] A1: sign-up for anyone with a phone: newcomer token, rate-limited codes, About you with GPS home, tested
       bands (demo band), emergency contact (L; Dec 5)
-- [ ] A2: my people: invites, per-person sharing of location, record and insurance (L)
+- [x] A2: my people: invites, per-person sharing of location, record and insurance (L; Dec 6)
+- [x] laptop: a dock (member app and control room) and a three-column Home (F; Dec 6)
 - [x] step 1: member shell, Home (how you are, tiles) and Settings; HTTPS on the LAN for phones (F; Dec 5)
-- [ ] step 3: typed readings with photo proof, sleep check-in, goals (F)
+- [x] step 3: typed readings with photo proof, sleep check-in, the Vitals tab (F; Dec 6); goals later
 - [x] step 2: hold for help, 10-second cancel countdown, help sent to the phone's GPS (HIGH, never stood down by
       calm readings), emergency contact as a Call button (L; Dec 5)
 - [x] Help is coming, ride-app style: live map, gliding ambulance, three-height sheet, pickup -> hospital (Dec 5)
-- [ ] circle notified on help (with A2)
-- [ ] one chat per case (patient, crew, family, control room) (L)
+- [x] circle notified on help, in the app (with A2; Dec 6); by SMS later
+- [x] one chat per case (patient, crew, family, control room) (L; Dec 6)
+- [x] landing page, five themes, one colour per vital (F; Dec 6)
 - [ ] Google sign-in (L, OAuth learning session); real SMS; real band pairing
 - [ ] docker-compose for the whole stack (F) — Docker networking lesson (L)
 - [ ] design pass, README, demo video (F)

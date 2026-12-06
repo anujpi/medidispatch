@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleCheck, Radio } from 'lucide-react'
+import { Bell, CircleCheck, List, Map as MapIcon, Radio, Truck } from 'lucide-react'
 import type { CaseInfo, LiveSnapshot, RiskBand } from '../api/types'
 import { useLiveSnapshot } from '../api/useLiveSnapshot'
 import { AppShell } from '../components/AppShell'
@@ -32,9 +32,22 @@ export function ControlRoomPage() {
   const selectedCase = snapshot?.openCases.find((c) => c.id === picked) ?? null
   const selected = selectedCase ? selectedCase.id : null
   const alerts = useAlerts(snapshot)
+  // the dock scrolls to a section and marks it
+  const [at, setAt] = useState<string | null>(null)
+  const jump = (id: string) => {
+    setAt(id)
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    document.getElementById(id)?.closest('section')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+  }
 
   return (
-    <AppShell app="Control room" wide headerEnd={<ConnectionBadge connected={connected} />}>
+    <AppShell app="Control room" wide headerEnd={<ConnectionBadge connected={connected} />} dock={[
+      { label: 'City map', icon: <MapIcon size={24} aria-hidden="true" />, onClick: () => jump('city-map'), on: at === 'city-map' },
+      { label: 'Alerts', icon: <Bell size={24} aria-hidden="true" />, onClick: () => jump('alerts-title'), on: at === 'alerts-title',
+        badge: alerts.alerts.length },
+      { label: 'Open cases', icon: <List size={24} aria-hidden="true" />, onClick: () => jump('queue-title'), on: at === 'queue-title' },
+      { label: 'Fleet', icon: <Truck size={24} aria-hidden="true" />, onClick: () => jump('fleet-title'), on: at === 'fleet-title' },
+    ]}>
       <div className={styles.pageHeader}>
         <h1>Control room</h1>
         <p className={styles.subtitle}>Every open case and unit in Bengaluru, updated every second.</p>
@@ -53,7 +66,7 @@ export function ControlRoomPage() {
           <Metrics snapshot={snapshot} />
           <div className={styles.mapGrid}>
             <div className={styles.stack}>
-              <section className={`${styles.panel} ${styles.mapPanel}`} aria-label="City map">
+              <section id="city-map" className={`${styles.panel} ${styles.mapPanel}`} aria-label="City map">
                 <LiveMap snapshot={snapshot} selectedCaseId={selected} onSelectCase={setPicked} />
                 {selectedCase && (
                   <CaseDetail snapshot={snapshot} openCase={selectedCase} onClose={() => setPicked(null)} />

@@ -10,6 +10,8 @@ import { CASE_STATUS, NEED, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween } 
 import type { LatLon } from '../map/routes'
 import styles from '../pages/pages.module.css'
 import css from './control.module.css'
+import { ChatPanel } from '../components/ChatPanel'
+import chat from '../components/chat.module.css'
 import { CaseActions, OutOfService } from './CaseActions'
 
 /**
@@ -53,6 +55,10 @@ export function CaseDetail({ snapshot, openCase, onClose }: {
         {trips.map((t) => <UnitOnCase key={t.id} trip={t} snapshot={snapshot} openCase={c} />)}
       </ul>
       <CaseActions key={c.id} snapshot={snapshot} openCase={c} />
+      <h3 className={css.detailSub}>Chat</h3>
+      <div className={chat.box}>
+        <ChatPanel key={c.id} caseId={c.id} as="CONTROL" />
+      </div>
     </aside>
   )
 }

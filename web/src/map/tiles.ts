@@ -1,6 +1,6 @@
 /**
  * The app's one map look: Esri's grey canvas tiles, with no colour, so the markers carry the meaning (ISA-101: a
- * neutral base). Light for the cream theme, dark for navy and charcoal. They stop at zoom 16; closer in, their tiles
+ * neutral base). Light for the sunrise, mint and lilac themes, dark for navy and charcoal. They stop at zoom 16; closer in, their tiles
  * are enlarged. The control room uses the base alone; the patient's map adds the street names on top, because the
  * person reading it is finding their way.
  */

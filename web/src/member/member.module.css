@@ -103,6 +103,39 @@
   opacity: 1;
 }
 
+/* On a laptop (design board D1): wider, the dock instead of the bar, Home in three columns (two when narrower)
+   with extra cards (.desk) a phone does not show */
+.home { display: flex; flex-direction: column; gap: var(--s3); }
+.homeMain, .homeMid, .homeSide { display: contents; }
+.holdSlot { order: 1; display: grid; }
+.peek, .desk { display: none; }
+@media (min-width: 900px) {
+  .main { max-width: 1240px; padding: var(--s7) var(--s7) 120px; }
+  .bar { display: none; }
+  .home { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s4); align-items: start; }
+  .homeMain, .homeMid, .homeSide, .desk { display: flex; flex-direction: column; gap: var(--s3); }
+  .holdSlot { order: 0; }
+  .peek {
+    display: grid; gap: 10px; padding: var(--s4); border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
+  }
+  .peek :global(.leaflet-container) { height: 140px; border-radius: 12px; }
+  .peek h2 { margin: 0; font-size: 15px; }
+  .peek a { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
+  .peek b { flex: 1; font-size: var(--fs-md); }
+  .peekWord { font-size: var(--fs-xs); font-weight: 600; padding: 4px 8px; border-radius: 8px; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+  .peekWord[data-level="watch"], .peekWord[data-level="high"], .peekWord[data-level="low"] { color: var(--high); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
+  .peekWord[data-level="danger"] { color: #fff; background: var(--critical); }
+}
+
+/* someone in your circle asked for help (Home) */
+.circleAlert {
+  display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: 14px;
+  background: var(--critical); color: #fff; text-decoration: none; font-size: var(--fs-sm);
+  animation: circleIn .25s ease-out;
+}
+.circleAlert span { flex: 1; }
+@keyframes circleIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .tab, .tab span { transition: none; }
   .bubble { animation: none; }
@@ -144,15 +177,16 @@
   gap: var(--s4);
   padding: var(--s4);
   border-radius: 20px;
-  background: var(--text);
-  color: var(--surface);
+  background: var(--grad);
+  color: #fff;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--accent-2) 30%, transparent);
 }
 
 .how svg { flex: none; }
 
 .ringBack {
   fill: none;
-  stroke: color-mix(in srgb, var(--surface) 18%, var(--text));
+  stroke: rgba(255, 255, 255, .3);
   stroke-width: 8;
 }
 
@@ -164,15 +198,16 @@
   transition: stroke-dasharray .6s ease-out;
 }
 
-.ringOk { stroke: var(--ok); }
-.ringOff { stroke: var(--high); }
+/* on the gradient card: white when all is well, warm yellow when some readings are off (the words say which) */
+.ringOk { stroke: #fff; }
+.ringOff { stroke: #ffd166; }
 
 .ringIcon {
   width: 40px;
   height: 40px;
   display: grid;
   place-items: center;
-  color: var(--surface);
+  color: #fff;
 }
 
 .howText h2 {
@@ -248,7 +283,7 @@ a.tile:active { transform: scale(.97); }
 
 .spark polyline {
   fill: none;
-  stroke: var(--critical);
+  stroke: var(--ok);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -483,4 +518,59 @@ a.tile:active { transform: scale(.97); }
 
 .backdrop { animation: none; }
   .ringOk, .ringOff, .meter span, .tab, .tile, .helpButton { transition: none; }
+  .circleAlert { animation: none; }
 }
+
+.tileOff .spark polyline { stroke: var(--high); }
+
+/* the laptop Home's extra cards (HomeDesk.tsx) */
+.deskCard {
+  display: grid; gap: 10px; padding: var(--s4); border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--line); color: var(--text); text-decoration: none;
+}
+.deskCard h2 { margin: 0; font-size: 15px; }
+.deskHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.deskLabel { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.deskNote { font-size: var(--fs-xs); color: var(--text-2); }
+.more { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--link); text-decoration: none; }
+.contact { display: flex; align-items: center; gap: var(--s3); }
+.contact > div { flex: 1; display: grid; }
+.call {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 18px;
+  background: var(--ok); color: #fff; font-size: var(--fs-sm); font-weight: 600; text-decoration: none;
+  transition: transform .15s;
+}
+.call:active { transform: scale(.96); }
+.tagGroup { display: grid; gap: 4px; }
+.tagGroup ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.tag, .tagWarn { font-size: var(--fs-xs); font-weight: 600; padding: 3px 8px; border-radius: 7px; background: var(--surface-2); color: var(--text-2); }
+.tagWarn { color: var(--high); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
+.bars { margin: 0; padding: 0; list-style: none; display: flex; align-items: stretch; gap: 8px; height: 96px; }
+.bars li { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.night, .nightShort {
+  width: 100%; border-radius: 6px 6px 3px 3px; background: color-mix(in srgb, var(--v-sleep) 45%, var(--surface));
+  transform-origin: bottom; animation: barUp .3s ease-out;
+}
+.nightShort { background: color-mix(in srgb, var(--high) 40%, var(--surface)); }
+@keyframes barUp { from { transform: scaleY(0); } to { transform: none; } }
+.feed { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; font-size: var(--fs-sm); color: var(--text-2); }
+.feed li { display: grid; grid-template-columns: 52px 1fr; gap: var(--s2); }
+.feed time { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .night, .nightShort { animation: none; }
+  .call { transition: none; }
+}
+
+/* your own avatar on Home wears the theme's gradient */
+.avatarMe { background: var(--grad); color: #fff; }
+
+/* one colour per vital (tokens --v-*): the tile's label, a soft tint and its trend line */
+.tile[data-vital="hr"] { --v: var(--v-heart); }
+.tile[data-vital="spo2"] { --v: var(--v-oxygen); }
+.tile[data-vital="bp"] { --v: var(--v-bp); }
+.tile[data-vital="temp"] { --v: var(--v-temp); }
+.tile[data-vital] { background: color-mix(in srgb, var(--v) 9%, var(--surface)); border-color: color-mix(in srgb, var(--v) 22%, var(--line)); }
+.tile[data-vital] dt { color: var(--v); font-weight: 600; }
+.tile[data-vital] .spark polyline { stroke: var(--v); }
+.tile[data-vital] .meter span { background: var(--v); }
+.tile[data-vital].tileOff { border-color: color-mix(in srgb, var(--high) 55%, var(--line)); }

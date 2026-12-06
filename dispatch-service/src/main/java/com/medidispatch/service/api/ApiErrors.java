@@ -60,6 +60,17 @@ public class ApiErrors {
     }
 
     /**
+     * Too many requests from one person (the case chat's 20 messages a minute) -> 429.
+     *
+     * @param e what was refused
+     * @return the problem body
+     */
+    @ExceptionHandler(TooFastException.class)
+    ProblemDetail tooFast(TooFastException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
+    }
+
+    /**
      * The engine throws IllegalStateException when something exists but the step is not allowed now (arrive
      * before accept, a duplicate id, a trip that was taken away).
      *

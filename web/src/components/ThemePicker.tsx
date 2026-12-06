@@ -2,7 +2,7 @@ import { useState } from 'react'
 import styles from './components.module.css'
 import { THEMES, applyTheme, savedTheme, type ThemeId } from './theme'
 
-/** Three round swatches in the header, one per theme; the chosen one is ringed. */
+/** Five round swatches in the header, one per theme; the chosen one is ringed. */
 export function ThemePicker() {
   const [theme, setTheme] = useState<ThemeId>(savedTheme)
   return (

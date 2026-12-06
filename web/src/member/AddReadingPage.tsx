@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { addReading, attachPhoto, checkInSleep, shrinkPhoto, type MealTiming, type ReadingKind } from '../api/readings'
 import { HoldButton } from './HoldButton'
-import { verdict } from './readingVerdict'
+import { MOODS, TIMING_NAMES, verdict } from './readingVerdict'
 import css from './reading.module.css'
 
 type Pick = ReadingKind | 'SLEEP'
@@ -17,13 +17,7 @@ const KINDS: { id: Pick; key: string; label: string; unit?: string }[] = [
   { id: 'TEMPERATURE', key: 'temp', label: 'Temperature', unit: '°C' },
   { id: 'SLEEP', key: 'sleep', label: 'Sleep' },
 ]
-const TIMINGS: { id: MealTiming; label: string }[] = [
-  { id: 'FASTING', label: 'Fasting' },
-  { id: 'BEFORE_MEAL', label: 'Before a meal' },
-  { id: 'AFTER_MEAL', label: 'After a meal' },
-  { id: 'ANY_TIME', label: 'Any time' },
-]
-const MOODS = ['Badly', 'Poorly', 'Okay', 'Well', 'Great']
+const TIMINGS = Object.entries(TIMING_NAMES).map(([id, label]) => ({ id: id as MealTiming, label }))
 
 // "" and anything that is not a number is "not typed yet"
 const num = (s: string) => (s.trim() === '' || isNaN(Number(s)) ? null : Number(s))
@@ -32,7 +26,7 @@ const num = (s: string) => (s.trim() === '' || isNaN(Number(s)) ? null : Number(
  * Add a reading (design screen 7): pick what you measured, type the number from your meter (blood sugar also asks
  * when you took it), see at once what it means, and add a photo of the meter as proof. A dangerous value shows the
  * help button: a typed reading never sends help on its own. "Sleep" asks how you slept instead, for members without
- * a band. Opens on a kind with ?k=sugar|bp|pulse|oxygen|temp|sleep. Saving goes back home.
+ * a band. Opens on a kind with ?k=sugar|bp|pulse|oxygen|temp|sleep. Saving goes to the Vitals list.
  */
 // ponytail: the photo is stored and shown as "Photo attached"; reading the number from it comes later (BACKLOG).
 export function AddReadingPage() {
@@ -93,7 +87,7 @@ export function AddReadingPage() {
           timing: sugar ? timing! : undefined })).id
         if (photo) await attachPhoto(saved.current, await shrinkPhoto(photo))
       }
-      navigate(home, { viewTransition: true })
+      navigate(`${home}/vitals`, { viewTransition: true })
     } catch (err) {
       setProblem(saved.current
         ? "Your reading is saved, but the photo didn't go through. Try again, or remove the photo."

@@ -1,6 +1,7 @@
 package com.medidispatch.service.persistence;
 
 import org.flywaydb.core.Flyway;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -36,7 +37,7 @@ public final class TestDatabase {
 
     /** TRUNCATE takes every table at once, which satisfies the foreign keys; the schema stays. */
     private static final String TRUNCATE_ALL =
-            "TRUNCATE self_readings, sleep_checkins, devices, access_log, vitals, assignments, units, cases, patients, facilities";
+            "TRUNCATE chat_messages, self_readings, sleep_checkins, devices, access_log, vitals, assignments, units, cases, invites, shares, patients, facilities";
 
     private static DataSource dataSource;
     private static DataSource appDataSource;
@@ -83,10 +84,23 @@ public final class TestDatabase {
         jdbc().sql(TRUNCATE_ALL).update();
     }
 
-    /** Empties every table of the {@code app} database (whole-application tests). */
+    /**
+     * Empties every table of the {@code app} database (whole-application tests). The started applications' dispatch
+     * loop keeps reading these tables every second, so the TRUNCATE can deadlock with it; Postgres then cancels one
+     * side, and trying again succeeds.
+     */
     public static void resetApp() {
         dataSource();
-        JdbcClient.create(appDataSource).sql(TRUNCATE_ALL).update();
+        for (int attempt = 1; ; attempt++) {
+            try {
+                JdbcClient.create(appDataSource).sql(TRUNCATE_ALL).update();
+                return;
+            } catch (PessimisticLockingFailureException deadlock) {
+                if (attempt == 5) {
+                    throw deadlock;
+                }
+            }
+        }
     }
 
     /**

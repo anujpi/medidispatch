@@ -56,3 +56,17 @@ export function verdict(kind: ReadingKind, value: number, second?: number, timin
       return v('normal', 'Normal')
   }
 }
+
+/** The words the reading screens use for each kind, its unit, and when a sugar was taken. */
+export const KIND_NAMES: Record<ReadingKind, string> = {
+  BLOOD_SUGAR: 'Blood sugar', BLOOD_PRESSURE: 'Blood pressure', PULSE: 'Pulse', OXYGEN: 'Oxygen',
+  TEMPERATURE: 'Temperature',
+}
+export const UNITS: Record<ReadingKind, string> = {
+  BLOOD_SUGAR: 'mg/dL', BLOOD_PRESSURE: 'mmHg', PULSE: 'bpm', OXYGEN: '%', TEMPERATURE: '°C',
+}
+export const TIMING_NAMES: Record<MealTiming, string> = {
+  FASTING: 'Fasting', BEFORE_MEAL: 'Before a meal', AFTER_MEAL: 'After a meal', ANY_TIME: 'Any time',
+}
+/** How someone slept, quality 1 to 5. */
+export const MOODS = ['Badly', 'Poorly', 'Okay', 'Well', 'Great']

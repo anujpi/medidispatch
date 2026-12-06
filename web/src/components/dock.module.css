@@ -1,0 +1,39 @@
+/* The dock (design boards D1, D2). Magnification is pure CSS: the hovered icon scales 1.45 and opens space around
+   itself, its neighbours (+ and :has(+)) 1.2, on a springy curve. Tokens only, so the three themes hold. */
+.dock {
+  position: fixed; left: 50%; bottom: 18px; z-index: 900; transform: translateX(-50%);
+  display: flex; align-items: flex-end; gap: 6px; height: 64px; padding: 8px 10px; box-sizing: border-box;
+  border-radius: 22px; background: color-mix(in srgb, var(--surface) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 80%, transparent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+  view-transition-name: dock;
+}
+.item {
+  position: relative; flex: none; width: 48px; height: 48px; padding: 0; border-radius: 13px; display: grid; place-items: center;
+  color: var(--text-2); background: var(--surface); border: 1px solid var(--line); text-decoration: none; cursor: pointer;
+  transform-origin: bottom center;
+  transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), margin .22s cubic-bezier(.3, 1.4, .5, 1);
+}
+.item:hover, .item:focus-visible { transform: scale(1.45); margin: 0 10px; }
+.item:hover + .item, .item:has(+ .item:hover) { transform: scale(1.2); margin: 0 5px; }
+.item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tip {
+  position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); padding: 4px 9px; border-radius: 7px;
+  background: var(--text); color: var(--bg); font-size: 9px; font-weight: 600; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+.item:hover .tip, .item:focus-visible .tip { opacity: 1; }
+.on { color: var(--accent-hover); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.on::after { content: ""; position: absolute; bottom: -7px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.sos { background: var(--critical); border-color: var(--critical); color: #fff; }
+.badge {
+  position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 9px; background: var(--critical); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center;
+}
+.gap { flex: none; width: 1px; height: 40px; margin: 0 4px; align-self: center; background: var(--line-strong); }
+@media (max-width: 899px) { .dock { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .item, .tip { transition: none; }
+  .item:hover, .item:focus-visible, .item:hover + .item, .item:has(+ .item:hover) { transform: none; margin: 0; }
+}

@@ -11,6 +11,8 @@ import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
 import { NEED, UNIT_TYPE } from '../labels'
 import styles from './pages.module.css'
+import { ChatPanel } from '../components/ChatPanel'
+import chat from '../components/chat.module.css'
 import css from './screens.module.css'
 
 /** How often the crew's call is asked for again. Every step is safe to repeat, so a quick poll is harmless. */
@@ -105,6 +107,9 @@ function CallScreen({ call }: { call: Call }) {
           </section>
 
           <NextStep trip={trip} />
+          <div className={chat.box}>
+            <ChatPanel key={trip.caseId} caseId={trip.caseId} as="CREW" />
+          </div>
         </>
       )}
     </div>

@@ -304,6 +304,14 @@ Next: the control room's map, alerts and actions, then security (login, roles, a
 
 **Asking for help.** On the member's home screen there is one big button: hold it for a second and a half, and a 10-second countdown starts, with "Cancel, I'm all right" in case it was a mistake. At zero, help is sent to where the phone is (or home, if the phone won't share its location). The case counts as urgent and stays open even if the band's next readings look calm, because the person asked. The "help is coming" screen works like a ride app: the ambulance drives along the map and turns with the road, a box shows the minutes, and a sheet that pulls up and down shows who is coming (the driver's first name and phone, only while they are on the way), a button to call the emergency contact, and a way to cancel until the crew arrives. Once the patient is in the ambulance, the map shows the hospital and the patient's dot rides along. The control room and the patient see the same grey map.
 
+**Readings without a band.** Members without a band can type in a reading from a meter at home (blood sugar, blood pressure, pulse, oxygen, temperature) and add a photo of the meter screen as proof, and say each morning how they slept. The app tells them straight away what the number means. A dangerous number brings up the help button, but a typed reading never sends an ambulance by itself, so a typo can't. The Vitals tab shows everything by day, with a week's chart and the normal range shaded.
+
+**My people.** Members invite family and friends by phone number and choose, person by person, whether each one sees their location, medical record and insurance; vitals and a call for help are always shared. The My people tab shows everyone on a map and in a list, the one who needs attention first, and Home turns red when one of them asks for help. On a laptop the app gets a macOS-style dock (the control room too) and Home spreads into three columns: who we call, what the crew will see, the week's blood sugar and sleep, your people's map and what happened today.
+
+**The case chat.** Every call for help gets one shared thread for the patient, their family, the crew on the way and the control room. The app adds its own lines as things happen ("als-3 is on its way", "als-3 has arrived"), everyone has quick replies, and when the patient taps "I feel worse" the control room sees it in red. A message never sends an ambulance by itself. The thread closes with the case.
+
+**First impressions.** Anyone who opens the site without signing in sees a landing page: a paper map of Bengaluru with ambulances driving its roads and the app on a phone. There are five colour themes, and every vital keeps its own colour everywhere it appears; red is only ever for help.
+
 Each patient also has a **medical record**: blood group, allergies, long-term conditions, medicines and past reports, so the crew and the hospital know, for example, not to give penicillin. For patients whose doctor set a lower oxygen target (some people with chronic lung disease live at 88 to 92%), NEWS2 switches to its second oxygen scale, so their normal reading is not an alarm every 30 seconds. It is a faithful demonstration of the method, not a certified medical device.
 
 ## Roadmap
@@ -357,9 +365,11 @@ Each patient also has a **medical record**: blood group, allergies, long-term co
 - [x] Patients sign in with their own phone; wearables send readings with their own key
 - [x] Anyone can make an account: about you, band, emergency contact
 - [x] Home and Settings for members; hold for help with a 10-second countdown; a ride-app style "help is coming" map
-- [ ] My people, typed readings with photo proof, and the case chat
+- [x] My people and typed readings with photo proof
+- [x] On a laptop: a dock and a three-column Home
+- [x] The case chat
+- [x] A landing page, five colour themes and one colour per vital
 - [x] Roles and what each may see: each hospital and crew only their own, every look at a patient's file logged
-- [ ] Patients signing in; device keys for wearables
 - [ ] Docker Compose for the whole stack
 - [ ] Weak-network testing; demo
 

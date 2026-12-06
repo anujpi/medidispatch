@@ -1,0 +1,77 @@
+/* The case chat (ChatPanel): bubbles, the app's grey lines, quick replies and the message box. Tokens only, so the
+   three themes hold. Motion: new lines rise in, quick replies press in; both off under reduced motion. */
+
+.chat { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--bg); }
+
+.thread {
+  flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: var(--s4); list-style: none;
+  display: flex; flex-direction: column-reverse; gap: 10px;
+}
+.thread > li { animation: rise .2s ease-out; }
+
+.mine {
+  align-self: flex-end; max-width: 78%; padding: 10px 12px; border-radius: 16px 16px 4px 16px;
+  background: var(--accent); color: var(--on-accent); font-size: var(--fs-md); line-height: 1.4;
+}
+.mine[data-pending] { opacity: .6; }
+
+.theirs { display: flex; gap: 8px; align-items: flex-end; max-width: 85%; }
+.theirs > div { display: grid; gap: 2px; }
+.theirs p {
+  margin: 0; padding: 10px 12px; border-radius: 16px 16px 16px 4px; background: var(--surface);
+  border: 1px solid var(--line); font-size: var(--fs-md); line-height: 1.4; color: var(--text);
+}
+.theirs[data-urgent] p { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 10%, var(--surface)); }
+.theirs[data-urgent] .who { color: var(--critical); font-weight: 600; }
+.who { font-size: var(--fs-xs); color: var(--muted); }
+
+.avatar {
+  width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--text-2);
+}
+.avatar[data-role="CREW"] { background: color-mix(in srgb, var(--link) 15%, var(--surface)); color: var(--link); }
+.avatar[data-role="CONTROL"] { background: color-mix(in srgb, var(--ok) 15%, var(--surface)); color: var(--ok); }
+
+.event {
+  align-self: center; font-size: var(--fs-xs); color: var(--muted); background: var(--surface-2);
+  padding: 4px 10px; border-radius: 10px; text-align: center;
+}
+
+.compose {
+  display: grid; gap: 10px; padding: 10px var(--s4) var(--s5); background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick button {
+  height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line-strong);
+  background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer;
+  transition: transform .15s;
+}
+.quick button:active { transform: scale(.96); }
+.quick button:focus-visible, .row input:focus-visible, .row button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.row { display: flex; gap: 8px; }
+.row input {
+  flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line-strong);
+  border-radius: 23px; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-md);
+}
+.row button {
+  width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; background: var(--accent);
+  color: var(--on-accent); display: grid; place-items: center; cursor: pointer;
+}
+.row button:disabled { opacity: .5; cursor: default; }
+
+.problem { margin: 0; color: var(--critical); font-size: var(--fs-sm); }
+.closed {
+  margin: 0; padding: var(--s4); text-align: center; color: var(--muted); font-size: var(--fs-sm);
+  border-top: 1px solid var(--line);
+}
+
+/* fixed-height boxes for the crew phone and the control room's case card */
+.box { height: 360px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .thread > li { animation: none; }
+  .quick button { transition: none; }
+}

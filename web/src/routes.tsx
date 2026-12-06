@@ -8,11 +8,15 @@ import { PatientFilePage } from './pages/PatientFilePage'
 import { PatientPage } from './pages/PatientPage'
 import { LoginPage } from './pages/LoginPage'
 import { RequireLogin } from './components/RequireLogin'
+import { AddPersonPage } from './member/AddPersonPage'
+import { ChatPage } from './member/ChatPage'
 import { AddReadingPage } from './member/AddReadingPage'
 import { CountdownPage } from './member/CountdownPage'
 import { EmergencyPage } from './member/EmergencyPage'
 import { SettingsPage } from './member/SettingsPage'
-import { SoonPage } from './member/SoonPage'
+import { PeopleTab } from './member/PeopleTab'
+import { PersonPage } from './member/PersonPage'
+import { VitalsPage } from './member/VitalsPage'
 import { AboutPage } from './pages/welcome/AboutPage'
 import { BandPage } from './pages/welcome/BandPage'
 import { PeoplePage } from './pages/welcome/PeoplePage'
@@ -37,9 +41,13 @@ export function AppRoutes() {
         <Route path="/patient/:patientId/settings" element={<SettingsPage />} />
         <Route path="/patient/:patientId/sos" element={<CountdownPage />} />
         <Route path="/patient/:patientId/help" element={<EmergencyPage />} />
-        <Route path="/patient/:patientId/vitals" element={<SoonPage what="vitals" />} />
+        <Route path="/patient/:patientId/help/chat" element={<ChatPage />} />
+        <Route path="/patient/:patientId/vitals" element={<VitalsPage />} />
         <Route path="/patient/:patientId/vitals/add" element={<AddReadingPage />} />
-        <Route path="/patient/:patientId/people" element={<SoonPage what="people" />} />
+        <Route path="/patient/:patientId/people" element={<PeopleTab />} />
+        <Route path="/patient/:patientId/people/add" element={<AddPersonPage />} />
+        <Route path="/patient/:patientId/people/:personId" element={<PersonPage />} />
+        <Route path="/patient/:patientId/people/:personId/chat" element={<ChatPage />} />
         <Route path="/welcome/about" element={<AboutPage />} />
         <Route path="/welcome/band" element={<BandPage />} />
         <Route path="/welcome/people" element={<PeoplePage />} />

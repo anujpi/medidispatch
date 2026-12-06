@@ -45,7 +45,8 @@ into the first message on the new machine, or keep it in CLAUDE.md.
    instead of roads (it logs a warning). To rebuild it instead: download the roads again (the Overpass query is in
    CLAUDE.md, "Routing") and run `ImportBangalore` in `dispatch-routing`.
 3. Database: `docker compose up -d` in the project folder (Postgres with PostGIS and TimescaleDB on port **5433**).
-   To start a fresh city: `docker compose down -v`, then `docker compose up -d`.
+   To start a fresh city: `docker compose down -v`, then `docker compose up -d`. The database restarts by itself
+   whenever Docker Desktop starts (turn on "Start Docker Desktop when you sign in").
 4. Build and test: `mvn install` (the first run downloads the dependencies; after that `mvn -o install` works
    offline). The database tests need Docker running.
 5. Run the service: `DispatchServiceApplication` in `dispatch-service` (port 8080).
@@ -106,7 +107,20 @@ IntelliJ Run console ("Login code for the phone ending ..."), then About you, ba
   HIGH; a calm reading never stands it down). Help is coming looks like a ride app: a live map with the ambulance
   gliding and turning, a sheet you pull to three heights, the driver to call, cancel until the crew arrives, and
   after pickup the hospital as the destination with you riding along. Migration V9.
-- Tests: 1,202 Java and 110 web, all passing at the time of writing.
+- **Member app step 3 (Dec 6):** add a reading from a meter (blood sugar with when it was taken, blood pressure,
+  pulse, oxygen, temperature) with a photo of the meter as proof, and "How did you sleep?" for people without a
+  band. The app says at once what a number means; a dangerous one offers the help button but never sends help by
+  itself. The Vitals tab lists everything by day with a 7-day chart. Migration V10.
+- **Member app step 4 (Dec 6):** My people: invite someone by phone number, choose per person whether they see your
+  location, medical record and insurance (vitals and calls for help are always shared), a map and list of your
+  people sorted by who needs attention, a person screen, and a red alert on Home when one of them asks for help.
+  On a laptop: a macOS-style dock (member app and control room) and a three-column Home with your contact, what the
+  crew will see, the week's sugar and sleep, your people's map and today's events. Migration V11.
+- **Member app step 5 (Dec 6):** the case chat: one thread per call for help for the patient, their people, the crew
+  on the way and the control room, with the app's own lines ("als-3 has arrived"), quick replies and "I feel worse"
+  in red for the control room. A landing page at / for anyone not signed in (a live paper map of Bengaluru and the
+  app on a phone), five colour themes (Sunrise, Mint, Lilac, Navy, Charcoal) and one colour per vital. Migration V12.
+- Tests: 1,193 Java and 137 web, all passing at the time of writing.
 
 ## 4. What comes next, in order
 
@@ -142,13 +156,13 @@ One account type for everyone; family sign up the same way.
 - **Step 1, Home and Settings: done.**
 - **Step 2, hold for help + Help is coming: done** (the emergency contact is a Call button; telling the circle comes
   with My people).
-- **Step 3 (next):** Add a reading: typed readings (blood sugar, blood pressure, pulse, oxygen, temperature) with a
-  photo of the meter as proof ("checked from photo"), and "How did you sleep?" when there is no band. Needs a small
-  backend part to store typed readings. Goals (from the person, from us by condition, later their doctor) after.
-- **Step 4, A2 my people (L):** invite family and friends; each person chooses per person what they share
-  (location, medical record, insurance); vitals and "needs help" are always shared; the circle is told on help.
-- **Step 5, the case chat:** one chat per case (patient, crew, family, control room); the Message pill on Help is
-  coming becomes real (it calls the driver until then).
+- **Step 3, typed readings, sleep and the Vitals tab: done.** Later: read the number from the meter photo, open
+  the photo from the list, goals (from the person, from us by condition, later their doctor).
+- **Step 4, A2 my people: done**, plus the desktop dock and the laptop Home. Later: send the invite by SMS, live
+  location, medicine reminders on Home, your own insurance on Home.
+- **Step 5, the case chat: done**, plus the landing page and the themes. Later: unread counts in the control room,
+  a typing indicator (with server push).
+- **Next:** restart the service (V10-V12) and go through steps 3-5 in a browser; none of it has been seen running.
 - **Later:** Google sign-in (a learning session on OAuth first), real SMS (needs an SMS provider; India needs DLT
   registration, or Twilio's international route), real band pairing.
 
@@ -177,7 +191,8 @@ The clickable design of every screen ("MediDispatch screens") was made as a clau
 account**: https://claude.ai/artifact/NxEN5uV5sRWHTV5DZXCkpD. It is private, so the new account cannot open it.
 Before switching, either share it with the new account from the page's Share menu, or rely on the copy in this repo.
 
-The member app's design (Dec 5, 13 phone screens) is on the new account:
+The member app's design (Dec 5, 14 phone screens with 7b Vitals, 8b Add a person, and the laptop boards D1 member
+Home and D2 control room with a dock, L1 landing page and C1 colour and themes, from Dec 6) is on the new account:
 https://claude.ai/artifact/FxQjTGFuKtCvhZJAjzsbAZ ("MediDispatch member app flow").
 
 The old canvas's source files are copied into `design/canvas/` (one `.dc.html` per screen plus `canvas.json`). They only render
