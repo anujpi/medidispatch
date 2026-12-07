@@ -40,7 +40,7 @@
   letter-spacing: -0.02em;
 }
 
-/* the headline whose last words roll up, one every 2.5 s, with a small spring */
+/* the headline whose last words roll up once, one every 2.5 s, with a small spring, and settle on the first */
 .head .hero {
   font-size: 32px;
   line-height: 1.15;
@@ -57,7 +57,7 @@
 .roll > span {
   display: flex;
   flex-direction: column;
-  animation: roll 10s cubic-bezier(.5, 1.6, .4, 1) infinite;
+  animation: roll 10s cubic-bezier(.5, 1.6, .4, 1) 1 forwards;
 }
 
 @keyframes roll {
@@ -337,27 +337,26 @@ a.badge:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
 .roles {
-  list-style: none;
   margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
+  color: var(--text-2);
+  font-size: var(--fs-md);
 }
 
-.roles li {
+/* the way to help for anyone who lands here in trouble, signed out */
+.sos {
+  position: absolute;
+  top: var(--s5);
+  left: var(--s6);
   display: inline-flex;
   align-items: center;
-  gap: var(--s2);
-  height: 36px;
-  padding: 0 var(--s4) 0 var(--s3);
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 75%, transparent);
-  color: var(--text-2);
+  gap: 6px;
+  color: var(--critical-ink);
   font-size: var(--fs-sm);
   font-weight: 600;
+  text-decoration: none;
 }
+.sos:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sos:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 @media (max-width: 760px) {
   .panel { min-height: 0; padding: var(--s6); }

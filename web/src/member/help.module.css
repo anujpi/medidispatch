@@ -407,7 +407,7 @@
 }
 
 .progress {
-  height: 4px;
+  height: 6px;
   border-radius: 2px;
   background: var(--soft);
   overflow: hidden;
@@ -417,9 +417,22 @@
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: var(--text);
+  background: var(--accent);
   transition: width 1.8s linear;
 }
+
+/* the four steps under the bar, the current one dark */
+.stages {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  color: var(--grey);
+}
+.stages [data-done] { color: var(--text-2); }
+.stages [data-at] { color: var(--text); font-weight: 600; }
 
 .crew {
   padding: 14px 18px;
@@ -436,14 +449,13 @@
   gap: 4px;
 }
 
-.who > span { font-size: 13px; color: var(--grey); }
+.who > span { font-size: var(--fs-sm); color: var(--grey); }
 .who > span:first-child { font-size: 14px; }
 
 .plate {
   font-size: 24px;
   font-weight: 700;
-  letter-spacing: .02em;
-  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .vehicle {
@@ -478,8 +490,7 @@
   gap: 10px;
 }
 
-.pill,
-.circle {
+.pill {
   height: 48px;
   display: flex;
   align-items: center;
@@ -494,7 +505,6 @@
 }
 
 .pill { flex: 1; min-width: 0; padding: 0 18px; white-space: nowrap; overflow: hidden; }   /* one line, always inside the pill; the full name is in its label */
-.circle { width: 48px; flex: none; justify-content: center; }
 
 .row {
   min-height: 52px;
@@ -517,7 +527,7 @@
 .row span { flex: 1; }
 .row > svg:last-child:not(:first-child) { color: var(--muted); }
 .row:active { background: var(--soft); }
-.pill:active, .circle:active, .sos:active, .round:active { transform: scale(.95); }
+.pill:active, .sos:active, .round:active { transform: scale(.95); }
 
 .confirm {
   margin: 0 18px 14px;
@@ -582,7 +592,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hold, .tick, .mapHome span { animation: none; }
-  .timerLeft, .white, .hold, .mapUnit svg, .progress span, .sheet, .pill, .circle, .row { transition: none; }
+  .timerLeft, .white, .hold, .mapUnit svg, .progress span, .sheet, .pill, .row { transition: none; }
   /* the hold fill is progress, not decoration: it stays, as a slow change in place (beats base.css's blanket rule) */
   .holding .holdFill { transition: transform var(--hold-ms) linear !important; }
 }

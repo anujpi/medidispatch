@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { LiveSnapshot } from '../api/types'
-import { minutesBetween } from '../labels'
+import { minutesBetween, plate } from '../labels'
 
 /** A critical case still waiting for a unit after this many minutes raises an alert. */
 export const LATE_MINUTES = 2
@@ -38,7 +38,7 @@ export function conditions(s: LiveSnapshot): Map<string, Condition> {
   }
   for (const u of s.units) {
     if (u.status === 'OFFLINE') {
-      found.set('offline:' + u.id, { level: 'warning', text: `${u.id} went offline`, caseId: null })
+      found.set('offline:' + u.id, { level: 'warning', text: `${plate(u.id)} went offline`, caseId: null })
     }
   }
   for (const f of s.facilities) {

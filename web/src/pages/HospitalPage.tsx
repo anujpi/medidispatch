@@ -4,11 +4,14 @@ import { Link, useParams } from 'react-router'
 import { getJson, problemText, putJson } from '../api/client'
 import type { FacilityInfo, InboundPatient } from '../api/types'
 import { usePolling } from '../api/usePolling'
+import { ConnectionBadge } from '../components/ConnectionBadge'
 import { AppShell } from '../components/AppShell'
 import { ErrorPanel } from '../components/ErrorPanel'
+import { PatientRecord } from '../components/PatientRecord'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { NEED, UNIT_TYPE, ageSex, plate } from '../labels'
+import { NEED, UNIT_TYPE, ageSex, plate, clockTime } from '../labels'
+import { News2Chip } from '../control/News2Chip'
 import styles from './pages.module.css'
 import css from './screens.module.css'
 
@@ -35,7 +38,8 @@ export function HospitalPage() {
   const inbound = data?.arrivals ?? []
 
   return (
-    <AppShell app="Hospital" wide>
+    // "Live" while the last ask answered; the time says how old the board is
+    <AppShell app="Hospital" wide headerEnd={<ConnectionBadge connected={!!data && !error} />}>
       {error && <ErrorPanel error={error} notFound={`No hospital with the id "${facilityId}"`} />}
       {loading && !data && !error && <p className={styles.muted}>Loading</p>}
       {hospital && (
@@ -64,7 +68,7 @@ export function HospitalPage() {
             <div className={css.sectionHead}>
               <h2 id="arrivals-title">On the way to you</h2>
               <span className={styles.count}>{inbound.length}</span>
-              <span className={styles.panelMeta}>Soonest first. Vitals as last sent by the patient's sensor.</span>
+              <span className={styles.panelMeta}>Soonest first. Vitals as last sent by the patient's sensor. NEWS2 5 or more needs an urgent look.{data && ` Updated ${clockTime(new Date(data.fetchedAt))}.`}</span>
             </div>
             {inbound.length === 0 && (
               <div className={`${styles.panel} ${styles.empty}`}>
@@ -89,21 +93,21 @@ function Arrival({ patient: p, fetchedAt }: { patient: InboundPatient; fetchedAt
              aria-label={`${p.patientName ?? p.patientId}, arriving in ${p.etaMinutes} minutes`}>
       <div className={css.eta}>
         <span className={css.etaLabel}>Arrives in</span>
-        <span className={css.etaValue}>{p.etaMinutes}</span>
-        <span className={css.etaLabel}>
-          min, at {arrivesAt.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
-        </span>
+        <span className={css.etaValue}>{p.etaMinutes}<small>min</small></span>
+        <span className={css.etaLabel}>at {clockTime(arrivesAt)}</span>
       </div>
       <div className={css.arrivalBody}>
         <div className={css.arrivalWho}>
           <TriageTag band={p.band} />
+          <News2Chip patientId={p.patientId} />
           <h3><Link to={`patients/${encodeURIComponent(p.patientId)}`}>{p.patientName ?? p.patientId}</Link></h3>
           {p.age !== null && <span className={styles.muted}>{ageSex(p.age, p.sex)}</span>}
           <span className={css.arrivalUnit}>{plate(p.unitId)}, {UNIT_TYPE[p.unitType]}, {p.distanceKm.toFixed(1)} km away</span>
         </div>
-        <p className={css.arrivalNeeds}>
-          {p.needs.length > 0 ? `Needs ${p.needs.map((n) => NEED[n].toLowerCase()).join(' and ')} care` : 'No special needs given'}
-        </p>
+        {p.needs.length > 0
+          ? <p className={css.arrivalNeeds}>Needs {p.needs.map((n) => NEED[n].toLowerCase()).join(' and ')} care</p>
+          : <p className={css.arrivalNoNeeds}>No special care asked for</p>}
+        <div className={css.arrivalRecord}><PatientRecord patientId={p.patientId} /></div>
         <VitalsGrid latest={p.latestVitals} size="small" patientId={p.patientId} />
       </div>
     </article>

@@ -16,6 +16,6 @@ describe('attention', () => {
     expect(attention({ ...base, typed: { id: 'r', kind: 'BLOOD_SUGAR', value: 150, second: null, timing: 'FASTING',
       takenAt: '', hasPhoto: false } }).words).toBe('Blood sugar 150 mg/dL')
     expect(attention({ ...base, help: { askedForHelp: true, etaMinutes: 6 } } as Person))
-      .toEqual({ level: 'danger', rank: 0, words: 'Asked for help · 6 min away' })
+      .toEqual({ level: 'danger', rank: 0, words: 'Asked for help, 6 min away' })
   })
 })

@@ -1,5 +1,5 @@
 /* The landing page (LandingPage, board L1). Theme tokens only, so it follows the five themes; the map's parks and
-   lakes are tints of the sugar and oxygen colours. Motion: ambulances drive, pins pulse, two cards bob, the help
+   lakes are tints of the sugar and oxygen colours. Motion: ambulances drive, pins pulse, one card bobs, the help
    button breathes; all of it stops under reduced motion. */
 
 .page { background: var(--bg); color: var(--text); font-family: var(--font); }
@@ -43,17 +43,21 @@
 }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 17px; letter-spacing: -.01em; }
 .spacer { flex: 1; }
+.sos {
+  display: inline-flex; align-items: center; gap: 6px; color: var(--critical-ink); text-decoration: none;
+  font-size: var(--fs-md); font-weight: 600; white-space: nowrap;
+}
+.sos:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sos:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .signIn { color: var(--text-2); text-decoration: none; font-size: var(--fs-md); font-weight: 600; white-space: nowrap; }
 
 .go {
-  display: inline-flex; align-items: center; gap: 12px; height: 52px; padding: 0 8px 0 22px; border-radius: 16px;
+  display: inline-flex; align-items: center; height: 52px; padding: 0 24px; border-radius: 16px;
   background: var(--text); color: var(--bg); font-weight: 700; font-size: 15px; text-decoration: none;
   transition: transform .18s;
 }
 .go:hover { transform: translateY(-2px); }
-.go b { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
-.goSmall { height: 42px; padding-left: 16px; border-radius: 13px; font-size: var(--fs-md); }
-.goSmall b { width: 28px; height: 28px; border-radius: 9px; }
+.goSmall { height: 42px; padding: 0 18px; border-radius: 13px; font-size: var(--fs-md); }
 .ghost {
   display: inline-flex; align-items: center; height: 52px; padding: 0 20px; border-radius: 16px; background: var(--surface);
   border: 1px solid var(--line-strong); color: var(--text); font-weight: 600; font-size: 15px; text-decoration: none;
@@ -75,15 +79,13 @@
   border-radius: 16px; background: var(--surface); box-shadow: 0 14px 34px rgba(40, 30, 20, .14);
   animation: bob 5s ease-in-out infinite;
 }
-/* both overlap the phone's edges, in front of it; they only fit on a wide screen */
+/* one card, over the phone's left edge, in front of it; it only fits on a wide screen */
 .stage { position: relative; }
 .float[data-n="0"] { left: -170px; top: 290px; animation-delay: -2s; }
-.float[data-n="1"] { right: -60px; top: 70px; }
 .float i { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; }
 .float b { display: block; font-size: 13px; }
 .float small { color: var(--muted); font-size: 12px; }
 .heart { background: color-mix(in srgb, var(--v-heart) 16%, var(--surface)); color: var(--v-heart); }
-.friend { background: color-mix(in srgb, var(--v-sugar) 16%, var(--surface)); color: var(--v-sugar); }
 @keyframes bob { 50% { transform: translateY(-8px); } }
 
 .phone {
@@ -121,17 +123,18 @@
 }
 .call { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--ok); color: #fff; }
 .hold {
-  height: 52px; border-radius: 26px; display: grid; place-items: center; background: var(--critical); color: #fff;
-  font-weight: 800; font-size: 15px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--critical) 15%, transparent);
-  animation: breathe 2.6s ease-in-out infinite;
+  height: 52px; border-radius: 26px; display: grid; place-items: center; background: var(--soft); color: var(--text);
+  font-weight: 700; font-size: 15px;
 }
-@keyframes breathe { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--critical) 6%, transparent); } }
 
 /* ---- below the first screen: the answers before a phone number ---- */
 .section { max-width: 1240px; margin: 0 auto; padding: 72px 80px 0; }
 .section h2 { margin: 0 0 28px; font-size: 36px; line-height: 1.1; letter-spacing: -.03em; font-weight: 800; }
 .story { margin: 0; padding: 28px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.facts { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 40px; align-items: start; }
+.facts .lead h3 { font-size: 26px; letter-spacing: -.02em; color: var(--critical-ink); }
+.facts .lead a { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--critical-ink); font-weight: 600; }
+.facts .lead a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .facts h3 { margin: 0 0 8px; font-size: 19px; letter-spacing: -.01em; }
 .facts p { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.55; max-width: 38ch; }
 .end {
@@ -162,6 +165,12 @@
   .section h2 { font-size: 28px; }
   .story { padding: 20px 8px; }
   .facts { grid-template-columns: 1fr; gap: 28px; }
+}
+
+/* a phone: the header keeps Call 108 and Sign in whole; the logo stands for the name */
+@media (max-width: 480px) {
+  .nav { gap: var(--s3); padding: 0 14px; }
+  .brandWord, .wide { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,66 @@
+/* The medical record block (PatientRecord) on the crew phone, the hospital board and the patient file: label on the
+   left, what is known on the right, one fact per line. Red only for allergies. */
+
+.record {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 6px var(--s3);
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+.record dt {
+  padding-top: 1px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.record dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.record ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.record .allergies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.allergies li {
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--critical) 10%, var(--surface));
+  color: var(--critical-ink);
+}
+
+.allergies b { font-weight: 600; }
+
+.strong { font-weight: 600; }
+
+.none { color: var(--muted); }
+
+.note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.skeleton {
+  display: block;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  animation: breathe 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes breathe { to { opacity: 0.55; } }

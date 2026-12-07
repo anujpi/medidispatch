@@ -13,7 +13,7 @@ export interface VitalSign {
   number: (r: VitalsReading) => number | null
   /** the value as written on screen (blood pressure is "systolic/diastolic") */
   text: (r: VitalsReading) => string
-  /** the range that scores no NEWS2 points, inclusive (not a clinical normal: a systolic of 210 scores 0) */
+  /** the range that scores no NEWS2 points, inclusive (not a clinical normal: a systolic of 210 scores 0); "Normal" on screen means this */
   low: number
   high: number
   normalText: string
@@ -26,17 +26,17 @@ const whole = (n: number | null) => (n === null ? '–' : String(n))
 
 export const VITAL_SIGNS: VitalSign[] = [
   { key: 'hr', label: 'Heart rate', unit: 'bpm', number: (r) => r.heartRate, text: (r) => whole(r.heartRate),
-    low: 51, high: 90, normalText: '0 points at 51–90', bands: [[40, 3], [50, 1], [90, 0], [110, 1], [130, 2]], above: 3 },
+    low: 51, high: 90, normalText: 'Normal 51–90', bands: [[40, 3], [50, 1], [90, 0], [110, 1], [130, 2]], above: 3 },
   { key: 'rr', label: 'Breathing rate', unit: '/min', number: (r) => r.respRate, text: (r) => whole(r.respRate),
-    low: 12, high: 20, normalText: '0 points at 12–20', bands: [[8, 3], [11, 1], [20, 0], [24, 2]], above: 3 },
+    low: 12, high: 20, normalText: 'Normal 12–20', bands: [[8, 3], [11, 1], [20, 0], [24, 2]], above: 3 },
   { key: 'spo2', label: 'SpO2', unit: '%', number: (r) => r.spo2, text: (r) => whole(r.spo2),
-    low: 96, high: 100, normalText: '0 points at 96 or more', bands: [[91, 3], [93, 2], [95, 1]], above: 0 },
+    low: 96, high: 100, normalText: 'Normal 96 or more', bands: [[91, 3], [93, 2], [95, 1]], above: 0 },
   { key: 'bp', label: 'Blood pressure', unit: 'mmHg', number: (r) => r.systolicBp,
     text: (r) => (r.systolicBp === null ? '–' : `${r.systolicBp}/${r.diastolicBp ?? '–'}`),
-    low: 111, high: 219, normalText: '0 points at systolic 111–219', bands: [[90, 3], [100, 2], [110, 1], [219, 0]], above: 3 },
+    low: 111, high: 219, normalText: 'Normal systolic 111–219', bands: [[90, 3], [100, 2], [110, 1], [219, 0]], above: 3 },
   { key: 'temp', label: 'Temperature', unit: '°C', number: (r) => r.temperature,
     text: (r) => (r.temperature === null ? '–' : r.temperature.toFixed(1)),
-    low: 36.1, high: 38.0, normalText: '0 points at 36.1–38.0', bands: [[35.0, 3], [36.0, 1], [38.0, 0], [39.0, 1]], above: 2 },
+    low: 36.1, high: 38.0, normalText: 'Normal 36.1–38.0', bands: [[35.0, 3], [36.0, 1], [38.0, 0], [39.0, 1]], above: 2 },
 ]
 
 export const CONSCIOUSNESS: Record<Consciousness, string> = {
@@ -96,6 +96,8 @@ export function trendPoints(values: (number | null)[], width: number, height: nu
 /** A trend line drawn to scale, with where its reference band sits and the lowest and highest values it shows. */
 export interface Trend {
   points: string
+  /** the same points as a smooth SVG path (each corner rounded through its midpoints), so a jump does not read as a glitch */
+  path: string
   /** the band's top and bottom in drawing units, or null with no band or none of it in view */
   band: [number, number] | null
   lowest: number
@@ -112,7 +114,7 @@ export function trend(values: (number | null)[], width: number, height: number, 
   for (const v of values) {
     if (v !== null) known.push(v)
   }
-  if (known.length < 2) return { points: '', band: null, lowest: 0, highest: 0 }
+  if (known.length < 2) return { points: '', path: '', band: null, lowest: 0, highest: 0 }
   const lowest = Math.min(...known)
   const highest = Math.max(...known)
   let min = lowest
@@ -136,5 +138,18 @@ export function trend(values: (number | null)[], width: number, height: number, 
     const bottom = y(Math.max(band[0], min))
     if (bottom > top) shaded = [top, bottom]
   }
-  return { points: points.join(' '), band: shaded, lowest, highest }
+  return { points: points.join(' '), path: smooth(points), band: shaded, lowest, highest }
+}
+
+// "x,y" points as a path through the midpoints between them, each real point a control point: a gentle curve
+function smooth(points: string[]): string {
+  const p = points.map((xy) => xy.split(',').map(Number))
+  let d = `M${p[0][0]},${p[0][1]}`
+  for (let i = 1; i < p.length - 1; i++) {
+    const mx = ((p[i][0] + p[i + 1][0]) / 2).toFixed(1)
+    const my = ((p[i][1] + p[i + 1][1]) / 2).toFixed(1)
+    d += ` Q${p[i][0]},${p[i][1]} ${mx},${my}`
+  }
+  const last = p[p.length - 1]
+  return `${d} L${last[0]},${last[1]}`
 }

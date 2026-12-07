@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router'
+import { Outlet, Route, Routes } from 'react-router'
 import { ControlRoomPage } from './pages/ControlRoomPage'
 import { CrewPage } from './pages/CrewPage'
 import { HospitalPage } from './pages/HospitalPage'
@@ -25,6 +25,11 @@ import { PeoplePage } from './pages/welcome/PeoplePage'
  * sign-in ({@link RequireLogin}); which hospital, unit or patient is still chosen by the id in the address (SEC2
  * will check it against the person's role).
  */
+// member screens read at a larger size than the dense staff screens (older members); adds no box of its own
+function MemberType() {
+  return <div className="member-type"><Outlet /></div>
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -35,6 +40,7 @@ export function AppRoutes() {
         <Route path="/hospital/:facilityId" element={<HospitalPage />} />
         <Route path="/hospital/:facilityId/patients/:patientId" element={<PatientFilePage />} />
         <Route path="/crew/:unitId" element={<CrewPage />} />
+        <Route element={<MemberType />}>
         <Route path="/patient/:patientId" element={<PatientPage />} />
         <Route path="/patient/:patientId/settings" element={<SettingsPage />} />
         <Route path="/patient/:patientId/sos" element={<CountdownPage />} />
@@ -46,6 +52,7 @@ export function AppRoutes() {
         <Route path="/patient/:patientId/people/add" element={<AddPersonPage />} />
         <Route path="/patient/:patientId/people/:personId" element={<PersonPage />} />
         <Route path="/patient/:patientId/people/:personId/chat" element={<ChatPage />} />
+        </Route>
         <Route path="/welcome/about" element={<AboutPage />} />
         <Route path="/welcome/band" element={<BandPage />} />
         <Route path="/welcome/people" element={<PeoplePage />} />

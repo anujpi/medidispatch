@@ -11,7 +11,7 @@ import { usePolling } from '../api/usePolling'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { helperWords } from '../member/helperWords'
 import { HoldButton } from '../member/HoldButton'
-import { ContactCard, CrewCard, SleepWeek, SugarWeek, TodayFeed } from '../member/HomeDesk'
+import { ContactCard, CrewCard, TodayFeed } from '../member/HomeDesk'
 import { PeopleMap } from '../member/PeopleMap'
 import { initials } from '../member/initials'
 import { MemberShell } from '../member/MemberShell'
@@ -19,6 +19,7 @@ import member from '../member/member.module.css'
 import { outOfRange, trendPoints, VITAL_SIGNS } from '../vitals'
 import styles from './pages.module.css'
 import css from './screens.module.css'
+import { clockTime } from '../labels'
 
 /**
  * The member's Home (design screen 6): the date and a greeting, how they are (or, with an open case, what help is
@@ -53,7 +54,7 @@ export function PatientPage() {
 
   return (
     <MemberShell patientId={patientId}>
-      {error && <ErrorPanel error={error} notFound={`No patient with the id "${patientId}"`} />}
+      {error && <ErrorPanel error={error} home="/" />}
       {loading && !data && !error && <p className={styles.muted}>Loading</p>}
       {patient && (
         <>
@@ -73,21 +74,14 @@ export function PatientPage() {
                   <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true })} />
                 </div>
               )}
-              <div className={member.desk}>
-                <ContactCard contact={patient.emergencyContact} />
-                <CrewCard record={record} patientId={patientId} />
-              </div>
-            </div>
-            <div className={member.homeMid}>
               {latest ? <Tiles latest={latest} history={vitals} /> : <NoBand patientId={patientId} />}
-              <div className={member.desk}>
-                <SugarWeek readings={readings} patientId={patientId} />
-                <SleepWeek sleep={sleep} />
-              </div>
             </div>
+            {/* on a laptop, a second column: your people first, then who we call and what the crew sees, then today */}
             <div className={member.homeSide}>
               <CirclePeek patientId={patientId} circle={circle ?? []} />
               <div className={member.desk}>
+                <ContactCard contact={patient.emergencyContact} />
+                <CrewCard record={record} />
                 <TodayFeed readings={readings} sleep={sleep} circle={circle ?? []} latest={latest} help={help} />
               </div>
             </div>
@@ -112,6 +106,14 @@ function greeting(): string {
 
 const RING = 2 * Math.PI * 34
 
+/** How Home names a sign in a sentence ("Your oxygen is outside normal"). */
+const SIGN_WORD: Record<string, string> = { hr: 'heart rate', rr: 'breathing', spo2: 'oxygen', bp: 'blood pressure', temp: 'temperature' }
+
+/** "oxygen", "oxygen and breathing", "heart rate, oxygen and breathing" */
+function listWords(words: string[]): string {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+}
+
 /** The dark card: a ring filled by the share of readings in their normal range, and what that means in words. */
 function HowYouAre({ latest }: { latest: VitalsReading | null }) {
   const measured = latest ? VITAL_SIGNS.filter((s) => s.number(latest) != null) : []
@@ -119,11 +121,13 @@ function HowYouAre({ latest }: { latest: VitalsReading | null }) {
   const share = measured.length > 0 ? normal / measured.length : 0
   const allWell = latest !== null && normal === measured.length
   const title = !latest ? 'Welcome to MediDispatch' : allWell ? "You're doing well" : 'Some readings are off'
+  // the signs by name, not "1 of 5": Home shows four tiles, and breathing (not a tile) can be the one that is off
+  const off = latest ? measured.filter((s) => outOfRange(s, latest)).map((s) => SIGN_WORD[s.key] ?? s.label.toLowerCase()) : []
   const note = !latest
     ? 'No band readings yet. You can type readings in, and help is one press away.'
     : allWell
-      ? `All ${measured.length} readings normal. Your band last checked in at ${clock(latest.timeStamp)}.`
-      : `${measured.length - normal} of ${measured.length} readings are outside normal. We are watching; help is sent automatically if needed.`
+      ? `All your readings are normal. Your band last checked in at ${clockTime(latest.timeStamp)}.`
+      : `Your ${listWords(off)} ${off.length === 1 ? 'is' : 'are'} outside normal. We are watching; help is sent automatically if needed.`
   return (
     <section className={member.how} aria-labelledby="how-title">
       <svg width="84" height="84" viewBox="0 0 84 84" role="img"
@@ -143,9 +147,9 @@ function HowYouAre({ latest }: { latest: VitalsReading | null }) {
   )
 }
 
-function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-}
+
+/** The oxygen bar's empty end; full is 100%. */
+const OXYGEN_FLOOR = 80
 
 const TILE_LABEL: Record<string, string> = { hr: 'Heart', spo2: 'Oxygen', bp: 'Blood pressure', temp: 'Temperature' }
 
@@ -169,7 +173,11 @@ function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsRead
               </dd>
             )}
             {sign.key === 'spo2' && value != null && (
-              <dd className={member.meter} aria-hidden="true"><span style={{ width: `${Math.min(100, value)}%` }} /></dd>
+              // 80 to 100, not 0 to 100: 90 is low, and a nine-tenths-full bar would look fine
+              <dd className={member.meter} aria-hidden="true">
+                <span style={{ width: `${Math.max(0, Math.min(100, (value - OXYGEN_FLOOR) * 5))}%` }} />
+                <i style={{ left: `${(sign.low - OXYGEN_FLOOR) * 5}%` }} />
+              </dd>
             )}
             {off && <dd className={member.offWord}>Outside normal</dd>}
           </div>
@@ -187,7 +195,7 @@ function CircleAlerts({ patientId, circle }: { patientId: string; circle: Person
           to={`${base}/${encodeURIComponent(p.patientId)}`}>
       <ShieldAlert size={18} aria-hidden="true" />
       <span><b>{p.name.split(' ')[0]} asked for help</b>
-        {p.help?.etaMinutes != null ? ` · help ${p.help.etaMinutes} min away` : ' · help is being sent'}</span>
+        {p.help?.etaMinutes != null ? `, help ${p.help.etaMinutes} min away` : ', help is being sent'}</span>
       <ChevronRight size={16} aria-hidden="true" />
     </Link>
   ))

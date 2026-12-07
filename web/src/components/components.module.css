@@ -96,6 +96,12 @@
   color: var(--text);
 }
 
+.signOutSure,
+.signOutSure:hover {
+  border-color: color-mix(in srgb, var(--critical) 45%, var(--line-strong));
+  color: var(--critical-ink);
+}
+
 .main {
   flex: 1;
   width: 100%;
@@ -176,6 +182,16 @@
 }
 .colours:hover { border-color: var(--line-strong); color: var(--text); }
 .colours:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.shellMenu {
+  display: none;
+}
+
+.shellMenu:popover-open {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+}
 
 .themeMenu {
   position: fixed;
@@ -307,5 +323,59 @@
   }
 }
 
-/* room for the dock on a laptop */
-@media (min-width: 900px) { .docked { padding-bottom: 110px; } }
+/* the page's sections, in the header: plain words with a small icon, no colour but the alert count */
+.sections {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: var(--s4);
+}
+
+.section {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+
+.section svg { color: var(--muted); }
+.section:hover { background: var(--hover); color: var(--text); }
+.section:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.section[aria-current] { background: var(--hover); color: var(--text); }
+
+.sectionBadge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--critical);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* a narrower window has no room in the header; the page is one column then, and scrolls */
+@media (max-width: 1100px) { .sections { display: none; } }
+@media (prefers-reduced-motion: reduce) { .section { transition: none; } }
+
+.errorHome {
+  display: inline-block;
+  margin-top: var(--s2);
+  font-weight: 600;
+}
+
+.shellMenu .who { display: inline; }   /* inside the menu it says who is signed in, even on a phone */

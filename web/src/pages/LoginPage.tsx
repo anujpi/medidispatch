@@ -1,22 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Activity, Ambulance, Heart, Hospital, MessageSquareText } from 'lucide-react'
+import { MessageSquareText, Phone } from 'lucide-react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, postJson, problemText } from '../api/client'
 import { currentSession, homeFor, saveSession, type Session } from '../api/auth'
 import { DoodleScene } from '../components/DoodleScene'
 import { Logo } from '../components/Logo'
+import { EMERGENCY_NUMBER } from '../member/emergency'
 import css from './login.module.css'
 
 /** How long before a new code can be asked for (the service's own limit). */
 const RESEND_SECONDS = 30
 const CODE_LENGTH = 6
-
-const ROLES = [
-  { title: 'Dispatcher', icon: <Activity size={16} aria-hidden="true" /> },
-  { title: 'Hospital', icon: <Hospital size={16} aria-hidden="true" /> },
-  { title: 'Ambulance crew', icon: <Ambulance size={16} aria-hidden="true" /> },
-  { title: 'Patient', icon: <Heart size={16} aria-hidden="true" /> },
-]
 
 /**
  * Signing in with a phone (Sign in v2, built from 21st.dev's split sign-in form and OTP input): the number, then the
@@ -77,6 +71,8 @@ export function LoginPage() {
   return (
     <div className={css.page}>
       <main className={css.formSide}>
+        {/* someone in trouble may land here signed out: the way to help is one tap, on both steps */}
+        <a href={`tel:${EMERGENCY_NUMBER}`} className={css.sos}><Phone size={14} aria-hidden="true" />Emergency? Call {EMERGENCY_NUMBER}</a>
         {step === 'phone' && (
           <form className={css.form} onSubmit={sendCode} noValidate>
             <div className={css.head}>
@@ -127,9 +123,7 @@ export function LoginPage() {
         <div className={css.story}>
           <p className={css.headline}>From the first warning sign to the hospital door.</p>
           <DoodleScene />
-          <ul className={css.roles} aria-label="Who uses MediDispatch">
-            {ROLES.map((r) => <li key={r.title}>{r.icon}{r.title}</li>)}
-          </ul>
+          <p className={css.roles}>Used by dispatchers, hospitals, ambulance crews and patients.</p>
         </div>
       </aside>
     </div>

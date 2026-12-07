@@ -1,5 +1,6 @@
 import { useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { HOLD_MS, useHold } from '../member/useHold'
 import css from './dock.module.css'
 
 /** One icon in the dock: a link ({@code to}) or a button ({@code onClick}). */
@@ -14,6 +15,8 @@ export interface DockItem {
   badge?: number
   /** red, for getting help */
   sos?: boolean
+  /** held, not clicked (help): fires after a press of {@link HOLD_MS}, filling while held */
+  onHeld?: () => void
   /** a thin line before this item, to split navigation from actions */
   gap?: boolean
   /** the tile's colour, a CSS colour such as 'var(--v-heart)'; the theme's accent when left out */
@@ -21,15 +24,15 @@ export interface DockItem {
 }
 
 /** How much the icon under the mouse grows, and how far (px from its centre) its pull reaches. */
-const MAX = 1.7
+const MAX = 1.5
 const REACH = 150
 
 /**
  * A macOS-style dock for laptops and desktops (design boards D1 and D2; after 21st.dev "macOS Dock" by dhmnpunit,
- * rebuilt without GSAP). Colourful tiles with white icons on frosted glass. As the mouse moves along it, each tile
- * grows by a cosine of its distance from the pointer, so the one underneath is biggest and its neighbours make room;
- * a click gives a little bounce. Keyboard focus grows the tile and shows its name. Only on screens 900 px and wider;
- * phones keep their own navigation. With reduced motion nothing grows or bounces.
+ * rebuilt without GSAP), for the member app. Colourful tiles with white icons on frosted glass, each with its name
+ * under it, so no picture has to be guessed. As the mouse moves along it, each tile grows by a cosine of its distance
+ * from the pointer, so the one underneath is biggest and its neighbours make room; a click gives a short bounce. Only
+ * on screens 900 px and wider; phones keep their own tab bar. With reduced motion nothing grows or bounces.
  */
 export function Dock({ label, items }: { label: string; items: DockItem[] }) {
   const nav = useRef<HTMLElement>(null)
@@ -68,8 +71,8 @@ export function Dock({ label, items }: { label: string; items: DockItem[] }) {
   function bounce(e: MouseEvent<HTMLElement>) {
     if (still()) return
     e.currentTarget.animate?.(
-      [{ translate: '0 0' }, { translate: '0 -14px' }, { translate: '0 0' }],
-      { duration: 420, easing: 'cubic-bezier(.3, .7, .4, 1)' },
+      [{ translate: '0 0' }, { translate: '0 -8px' }, { translate: '0 0' }],
+      { duration: 240, easing: 'cubic-bezier(.3, .7, .4, 1)' },
     )
   }
 
@@ -80,9 +83,11 @@ export function Dock({ label, items }: { label: string; items: DockItem[] }) {
         const style = item.tone ? ({ '--tone': item.tone } as CSSProperties) : undefined
         const inside = (
           <>
-            {item.icon}
-            {item.badge ? <span className={css.badge} aria-hidden="true">{item.badge}</span> : null}
-            <span className={css.tip} aria-hidden="true">{item.label}</span>
+            <span className={css.tile}>
+              {item.icon}
+              {item.badge ? <span className={css.badge} aria-hidden="true">{item.badge}</span> : null}
+            </span>
+            <span className={css.name} aria-hidden="true">{item.label}</span>
           </>
         )
         const name = item.badge ? `${item.label}, ${item.badge} new` : item.label
@@ -92,7 +97,9 @@ export function Dock({ label, items }: { label: string; items: DockItem[] }) {
         }
         return [
           item.gap && <span key={`${item.label}-gap`} className={css.gap} aria-hidden="true" />,
-          item.to
+          item.onHeld
+            ? <HoldItem key={item.label} item={item} className={className} style={style} />
+            : item.to
             ? <Link key={item.label} viewTransition to={item.to} className={className} style={style} aria-label={name}
                     aria-current={item.on ? 'page' : undefined} onClick={click}>{inside}</Link>
             : <button key={item.label} type="button" className={className} style={style} aria-label={name}
@@ -100,5 +107,20 @@ export function Dock({ label, items }: { label: string; items: DockItem[] }) {
         ]
       })}
     </nav>
+  )
+}
+
+// a dock item that must be held, like every other button that starts the help countdown
+function HoldItem({ item, className, style }: { item: DockItem; className: string; style?: CSSProperties }) {
+  const { holding, handlers } = useHold(item.onHeld!)
+  return (
+    <button type="button" className={`${className} ${holding ? css.holding : ''}`} aria-label={item.label}
+            style={{ ...style, '--hold-ms': `${HOLD_MS}ms` } as CSSProperties} {...handlers}>
+      <span className={css.tile}>
+        <span className={css.fill} aria-hidden="true" />
+        {item.icon}
+      </span>
+      <span className={css.name} aria-hidden="true">{item.label}</span>
+    </button>
   )
 }

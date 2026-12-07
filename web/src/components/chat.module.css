@@ -36,6 +36,7 @@
   align-self: center; font-size: var(--fs-xs); color: var(--muted); background: var(--surface-2);
   padding: 4px 10px; border-radius: 10px; text-align: center;
 }
+.eventTime { margin-right: 8px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
 .compose {
   display: grid; gap: 10px; padding: 10px var(--s4) var(--s5); background: var(--surface);
@@ -55,6 +56,7 @@
   flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line-strong);
   border-radius: 23px; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-md);
 }
+.row input::placeholder { color: var(--muted); opacity: 1; }   /* the browser default greys it below 4.5:1 */
 .row button {
   width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; background: var(--accent);
   color: var(--on-accent); display: grid; place-items: center; cursor: pointer;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { crewQuick } from './api/chat'
 import type { FacilityInfo } from './api/types'
-import { ageSex, directions, personLine, plate, whyHospital } from './labels'
+import { ageSex, caseStatus, directions, personLine, plate, whyHospital } from './labels'
 
 describe('labels', () => {
   it('writes a unit as its plate reads', () => {
@@ -33,5 +33,17 @@ describe('labels', () => {
 
   it("opens the road in the phone's maps app", () => {
     expect(directions(12.9, 77.6)).toBe('https://www.google.com/maps/dir/?api=1&destination=12.9,77.6&travelmode=driving')
+  })
+})
+
+describe('caseStatus', () => {
+  const trip = (role: 'PRIMARY' | 'SUPPORT', status: 'EN_ROUTE' | 'ARRIVED') => ({ caseId: 'c-1', role, status })
+
+  it('says where the case\'s own unit is while it responds, so it never contradicts the unit line', () => {
+    const c = { id: 'c-1', status: 'RESPONDING' as const }
+    expect(caseStatus(c, [trip('SUPPORT', 'ARRIVED'), trip('PRIMARY', 'EN_ROUTE')])).toBe('Unit on the way')
+    expect(caseStatus(c, [trip('PRIMARY', 'ARRIVED')])).toBe('Unit on scene')
+    expect(caseStatus(c, [])).toBe('Unit on the way')
+    expect(caseStatus({ id: 'c-1', status: 'ALERTED' }, [])).toBe('Awaiting a unit')
   })
 })

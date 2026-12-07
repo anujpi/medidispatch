@@ -3,7 +3,7 @@ import { getJson } from '../api/client'
 import type { CaseInfo, FacilityInfo, LiveSnapshot, MedicalRecordInfo, News2Info, UnitCard } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { TriageTag } from '../components/TriageTag'
-import { BAND, CASE_STATUS, NEED, STAFF_ROLE, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, personLine, plate } from '../labels'
+import { BAND, NEED, caseStatus, STAFF_ROLE, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, personLine, plate } from '../labels'
 import css from './hover.module.css'
 import type { Anchor, HoverTarget } from './hoverState'
 
@@ -81,8 +81,8 @@ function UnitBody({ unitId }: { unitId: string }) {
           <strong>{person ? person.name : plate(card.id)}</strong>
           <span className={css.sub}>
             {person
-              ? [plate(card.id), person.qualification].filter((x) => x).join(' · ')
-              : [UNIT_TYPE[card.type], card.vehicleNumber].filter((x) => x).join(' · ')}
+              ? [plate(card.id), person.qualification].filter((x) => x).join(', ')
+              : [UNIT_TYPE[card.type], card.vehicleNumber].filter((x) => x).join(', ')}
           </span>
         </div>
         <span className={`${css.chip} ${tone}`}>{state}</span>
@@ -102,11 +102,11 @@ function UnitBody({ unitId }: { unitId: string }) {
       <CallLine line={card.connectLine} note={alone && person ? `Connects to ${person.name.split(' ')[0]}`
         : 'Connects to whoever is on board'} />
       <p className={css.foot}>
-        {[card.baseName && !alone ? `Base: ${card.baseName}` : null,
+        {[card.baseName && !alone ? `Based at ${card.baseName}` : null,
           card.tripsToday === 1 ? '1 trip today' : `${card.tripsToday} trips today`,
-          card.lastProblem ? `${card.lastProblem.status === 'FAILED' ? 'broke down' : 'did not answer'} ${
+          card.lastProblem ? `${card.lastProblem.status === 'FAILED' ? 'Broke down' : 'Did not answer'} ${
             dayWord(card.lastProblem.startedAt)}` : null,
-        ].filter((x) => x).join(' · ')}
+        ].filter((x) => x).join('. ')}
       </p>
     </>
   )
@@ -147,7 +147,7 @@ function FacilityBody({ facility: f, snapshot }: { facility: FacilityInfo; snaps
         </span>
         <div className={css.title}>
           <strong>{f.name}</strong>
-          <span className={css.sub}>{hospital ? `Hospital${treats ? ' · ' + treats : ''}` : 'Clinic'}</span>
+          <span className={css.sub}>{hospital ? `Hospital${treats ? ': ' + treats : ''}` : 'Clinic'}</span>
         </div>
         {hospital && (
           <span className={`${css.chip} ${f.accepting ? css.free : css.off}`}>
@@ -180,13 +180,13 @@ function CaseBody({ openCase: c, snapshot }: { openCase: CaseInfo; snapshot: Liv
       <div className={css.head}>
         <div className={css.title}>
           <strong>{personLine(c.patientName, c.patientId, c.age, c.sex)}</strong>
-          <span className={css.sub}>{CASE_STATUS[c.status]} · opened {clockTime(c.openedAt)}</span>
+          <span className={css.sub}>{caseStatus(c, snapshot.activeTrips)}, opened {clockTime(c.openedAt)}</span>
         </div>
         <TriageTag band={c.band} waiting={c.status === 'ALERTED'} />
       </div>
       <p className={css.small}>
-        {news2.data && <>NEWS2 <strong>{news2.data.score}</strong> · </>}
-        {c.status === 'ALERTED' ? 'waiting' : 'open'} {waited} min · {coming ?? 'no unit yet'}
+        {news2.data && <>NEWS2 <strong>{news2.data.score}</strong>, </>}
+        {c.status === 'ALERTED' ? 'waiting' : 'open'} {waited} min, {coming ?? 'no unit yet'}
       </p>
       {allergies.length > 0 && <p className={css.allergy}>Allergic to {allergies.join(', ')}</p>}
       <p className={css.foot}>Click to open the case</p>

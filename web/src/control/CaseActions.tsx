@@ -39,6 +39,7 @@ export function CaseActions({ snapshot, openCase }: { snapshot: LiveSnapshot; op
         {canCancel && (
           <button type="button" className={`${css.small} ${css.danger}`} onClick={() => setMode('cancel')}>Cancel case</button>
         )}
+        {canSend && current && <span className={css.actionHint}>A different unit replaces {plate(current.unitId)}, which is freed.</span>}
       </div>
     )
   }

@@ -98,7 +98,8 @@ export function MemberShell({ patientId, children }: { patientId: string; childr
         { label: 'My people', icon: <Users size={24} aria-hidden="true" />, to: `${base}/people`, on: pathname.startsWith(`${base}/people`), tone: 'var(--v-sugar)' },
         { label: 'Settings', icon: <Settings size={24} aria-hidden="true" />, to: `${base}/settings`, on: pathname.startsWith(`${base}/settings`), tone: 'var(--muted)' },
         { label: 'Add a reading', icon: <Plus size={24} aria-hidden="true" />, to: `${base}/vitals/add`, gap: true, tone: 'var(--v-oxygen)' },
-        { label: 'Get help', icon: <CircleAlert size={24} aria-hidden="true" />, to: `${base}/sos`, sos: true },
+        { label: 'Hold for help', icon: <CircleAlert size={24} aria-hidden="true" />, sos: true,
+          onHeld: () => navigate(`${base}/sos`, { viewTransition: true }) },
       ]} />
     </div>
   )

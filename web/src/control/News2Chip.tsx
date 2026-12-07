@@ -14,7 +14,7 @@ export function News2Chip({ patientId }: { patientId: string }) {
     () => getJson<News2Info>(`/api/patients/${encodeURIComponent(patientId)}/news2`), 15_000)
   if (!news2.data) return null
   return (
-    <span className={`${styles.chip} ${styles.news2}`} title="NEWS2 on the newest reading">
+    <span className={`${styles.chip} ${styles.news2}`} title="NEWS2, the early warning score, on the newest reading: 0 to 20 from six vital signs. 5 or more needs an urgent look.">
       NEWS2 <b>{news2.data.score}</b>
     </span>
   )

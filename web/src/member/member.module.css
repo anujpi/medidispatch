@@ -29,13 +29,16 @@
   left: 50%;
   bottom: calc(14px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
+  width: calc(100% - 2 * var(--s4));
+  max-width: 420px;
   display: flex;
   align-items: center;
   gap: 10px;
   z-index: 10;
 }
+.barRow > .bar { flex: 1; min-width: 0; }
 
-/* help from every tab: a tap opens the 10-second countdown, which is where a mistaken tap is caught */
+/* help from every tab but Home: held, never tapped (SosHold) */
 .sosTab {
   flex: none;
   width: 58px;
@@ -73,25 +76,27 @@
   view-transition-name: tab-bar;
 }
 
+/* every tab shows its name under its icon, so nobody has to guess what a picture means */
 .tab {
+  flex: 1;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  height: 46px;
-  padding: 0 13px;
+  justify-content: center;
+  gap: 2px;
+  height: 52px;
+  padding: 0 6px;
   border-radius: 17px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-  transition: padding .35s cubic-bezier(.25, 1.2, .4, 1), background-color .2s, color .2s;
+  transition: background-color .2s, color .2s, transform .15s ease-out;
 }
 
 .tab span {
-  max-width: 0;
-  overflow: hidden;
   white-space: nowrap;
-  opacity: 0;
-  transition: max-width .35s cubic-bezier(.25, 1.2, .4, 1), opacity .25s, margin .35s;
 }
 
 .tab:active { transform: scale(.94); }
@@ -126,37 +131,30 @@
 }
 
 .tabOn {
-  padding: 0 16px;
   background: color-mix(in srgb, var(--accent) 16%, var(--surface));
   color: color-mix(in srgb, var(--accent-hover) 65%, var(--text));
-}
-
-.tabOn span {
-  max-width: 90px;
-  margin-left: 8px;
-  opacity: 1;
 }
 
 /* the smallest phones (320 px): tighter tabs and a smaller help button, so the row still fits */
 @media (max-width: 359px) {
   .barRow { gap: 6px; }
   .bar { padding: 4px; gap: 2px; }
-  .tab, .tabOn { padding: 0 12px; }
-  .tabOn span { max-width: 0; margin-left: 0; opacity: 0; }   /* the tint marks the open tab; the name is still read out */
+  .tab { padding: 0 2px; font-size: 10.5px; }
   .sosTab { width: 50px; height: 50px; }
 }
 
 /* On a laptop (design board D1): wider, the dock instead of the bar, Home in three columns (two when narrower)
    with extra cards (.desk) a phone does not show */
 .home { display: flex; flex-direction: column; gap: var(--s3); }
-.homeMain, .homeMid, .homeSide { display: contents; }
+.homeMain, .homeSide { display: contents; }
 .holdSlot { order: 1; display: grid; }
 .peek, .desk { display: none; }
 @media (min-width: 900px) {
-  .main { max-width: 1240px; padding: var(--s7) var(--s7) 120px; }
+  .main { max-width: 1240px; padding: var(--s7) var(--s7) 136px; }   /* the dock's height and its gap, plus air */
   .barRow { display: none; }
-  .home { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s4); align-items: start; }
-  .homeMain, .homeMid, .homeSide, .desk { display: flex; flex-direction: column; gap: var(--s3); }
+  /* two columns, not three: you and your help on the left, your people and the rest on the right */
+  .home { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: var(--s5); align-items: start; }
+  .homeMain, .homeSide, .desk { display: flex; flex-direction: column; gap: var(--s3); }
   .holdSlot { order: 0; }
   .peek {
     display: grid; gap: 10px; padding: var(--s4); border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
@@ -180,7 +178,7 @@
 @keyframes circleIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .tab, .tab span, .sosTab { transition: none; }
+  .tab, .sosTab { transition: none; }
   .bubble { animation: none; }
 }
 
@@ -341,12 +339,23 @@ a.tile:active { transform: scale(.97); }
   background: var(--line);
 }
 
+.meter { position: relative; }
 .meter span {
   display: block;
   height: 6px;
   border-radius: 3px;
-  background: var(--busy);
+  background: var(--ok);
   transition: width .4s ease-out;
+}
+/* where normal starts (96%): a small tick, so the bar shows how far below it a reading is */
+.meter i {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text-2);
 }
 
 .tileAdd { border-style: dashed; border-color: var(--line-strong); }
@@ -618,3 +627,6 @@ a.tile:active { transform: scale(.97); }
 .tile[data-vital] .spark polyline { stroke: var(--v); }
 .tile[data-vital] .meter span { background: var(--v); }
 .tile[data-vital].tileOff { border-color: color-mix(in srgb, var(--high) 55%, var(--line)); }
+/* off: the line and the oxygen bar turn amber too, so the bar never reads as fine next to "Outside normal" */
+.tile[data-vital].tileOff .spark polyline { stroke: var(--high); }
+.tile[data-vital].tileOff .meter span { background: var(--high); }

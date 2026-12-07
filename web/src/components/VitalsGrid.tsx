@@ -49,14 +49,14 @@ export function VitalsGrid({ latest, history, size = 'large', patientId }: {
               <dd className={css.trend}>
                 <svg viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true">
                   {line.band && <rect x="0" y={line.band[0]} width="160" height={line.band[1] - line.band[0]} className={css.band} />}
-                  <polyline points={line.points} />
+                  <path d={line.path} />
                 </svg>
                 <span className={css.trendScale}>Ranged {line.lowest} to {line.highest}</span>
               </dd>
             )}
             {size === 'large' && (
               <dd className={css.note}>
-                {off ? `${points} NEWS2 ${points === 1 ? 'point' : 'points'}. ${normalText}.` : normalText}
+                {`NEWS2 ${points}. ${normalText}.`}
               </dd>
             )}
           </div>

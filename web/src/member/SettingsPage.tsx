@@ -28,7 +28,7 @@ export function SettingsPage() {
   return (
     <MemberShell patientId={patientId}>
       <h1 className={css.title}>Settings</h1>
-      {error && <ErrorPanel error={error} />}
+      {error && <ErrorPanel error={error} home={`/patient/${encodeURIComponent(patientId)}`} />}
       <div className={css.card}>
         <div className={css.me}>
           <span className={css.avatar} aria-hidden="true">{initials(me?.name ?? null)}</span>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, CircleX, Loader, MessageCircle, Phone, ShieldAlert, UserRound } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleX, Hospital, Loader, MessageCircle, Phone, ShieldAlert, UserRound } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, getJson } from '../api/client'
 import { cancelHelp, helpOrNone } from '../api/me'
@@ -8,6 +8,7 @@ import { usePolling } from '../api/usePolling'
 import { BottomSheet } from './BottomSheet'
 import { EMERGENCY_NUMBER } from './emergency'
 import { helperWords } from './helperWords'
+import { plate } from '../labels'
 import { HelpMap } from './HelpMap'
 import css from './help.module.css'
 
@@ -111,6 +112,9 @@ export function EmergencyPage() {
           <div className={css.progress} role="img" aria-label={`Step ${stage + 1} of 4: ${STAGES[stage]}`}>
             <span style={{ width: `${Math.round(filled * 100)}%` }} />
           </div>
+          <ol className={css.stages} aria-hidden="true">
+            {STAGES.map((s, i) => <li key={s} data-at={i === stage || undefined} data-done={i < stage || undefined}>{s}</li>)}
+          </ol>
         </div>
       )} middle={(
         <>
@@ -118,12 +122,12 @@ export function EmergencyPage() {
             <div className={css.crew}>
               <div className={css.who}>
                 <span>{driver ? driver.name : what}</span>
-                {help.unitId && <b className={css.plate} aria-label={`Unit ${help.unitId}`}>{help.unitId.toUpperCase()}</b>}
+                {help.unitId && <b className={css.plate} aria-label={`Unit ${help.unitId}`}>{plate(help.unitId)}</b>}
                 <span>{unitKind(help.unitType)}</span>
               </div>
               <div className={css.vehicle} aria-hidden="true">
                 <Van />
-                <span>{driver ? driver.name[0] : what[0]}</span>
+                {driver && <span>{driver.name[0]}</span>}
               </div>
             </div>
           )}
@@ -137,13 +141,19 @@ export function EmergencyPage() {
                   <Phone size={18} aria-hidden="true" />Call {driver.name}
                 </a>
               )}
-              {help.hospitalPhone && (
-                <a className={driver ? css.circle : css.pill} href={`tel:${help.hospitalPhone}`}
-                   aria-label={`Call ${help.hospitalName ?? 'the hospital'}`}>
-                  <Phone size={18} aria-hidden="true" />{!driver && 'Call hospital'}
+              {help.hospitalPhone && !driver && (
+                <a className={css.pill} href={`tel:${help.hospitalPhone}`} aria-label={`Call ${help.hospitalName ?? 'the hospital'}`}>
+                  <Phone size={18} aria-hidden="true" />Call hospital
                 </a>
               )}
           </div>
+          {/* with a driver to call too, the hospital gets its own named row: two bare phone icons side by side get mixed up */}
+          {help.hospitalPhone && driver && (
+            <a className={css.row} href={`tel:${help.hospitalPhone}`} aria-label={`Call ${help.hospitalName ?? 'the hospital'}`}>
+              <Hospital size={20} aria-hidden="true" />
+              <span>Call {help.hospitalName ?? 'the hospital'}</span>
+            </a>
+          )}
           {contact && (
             <a className={css.row} href={`tel:${contact.phone}`} aria-label={`Call ${contact.name}, your emergency contact`}>
               <UserRound size={20} aria-hidden="true" />
@@ -193,8 +203,8 @@ function unitWord(type: ResourceType | null): string {
 }
 
 function unitKind(type: ResourceType | null): string {
-  if (type === 'AMBULANCE_ALS') return 'Ambulance · Advanced life support'
-  if (type === 'AMBULANCE_BLS') return 'Ambulance · Basic life support'
+  if (type === 'AMBULANCE_ALS') return 'Advanced life support ambulance'
+  if (type === 'AMBULANCE_BLS') return 'Basic life support ambulance'
   if (type === 'NURSE') return 'Visiting nurse'
   if (type === 'DOCTOR') return 'Visiting doctor'
   return 'On the way'

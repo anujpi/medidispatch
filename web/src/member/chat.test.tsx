@@ -5,6 +5,7 @@ import { clearSession, saveSession } from '../api/auth'
 import type { ChatMessage } from '../api/chat'
 import type { Person } from '../api/people'
 import type { HelpInfo } from '../api/types'
+import { ChatPanel } from '../components/ChatPanel'
 import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch } from '../test/fakes'
 
@@ -50,6 +51,26 @@ describe('the case chat', () => {
     expect(JSON.parse(String(post.body))).toEqual({ text: 'Door is open' })
   })
 
+  it('the family reads one status line: of back-to-back app events only the newest', async () => {
+    openAt('/patient/m-1/help/chat', {
+      '/api/patients/m-1/help': [200, HELP],
+      '/api/cases/c-1/chat?after=0': [200, { open: true, messages: [SENT,
+        { ...SENT, seq: 2, text: 'ALS-3 is on its way' }, { ...SURESH, seq: 3 }] }],
+    })
+    expect(await screen.findByText(/ALS-3 is on its way/)).toBeInTheDocument()
+    expect(screen.queryByText(/ALS-3 has been sent/)).not.toBeInTheDocument()
+  })
+
+  it('a staff quick reply only fills the box, to read before sending', async () => {
+    const fetch = fakeFetch({ '/api/cases/c-1/chat?after=0': [200, { open: true, messages: [] }] })
+    vi.stubGlobal('fetch', fetch)
+    render(<MemoryRouter><ChatPanel caseId="c-1" as="CREW" /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Please open the door' }))
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Please open the door')
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
+
   it('puts a message that could not be sent back in the box, with the reason', async () => {
     openAt('/patient/m-1/help/chat', {
       '/api/patients/m-1/help': [200, HELP],
@@ -70,7 +91,7 @@ describe('the case chat', () => {
         { ...SURESH, seq: 5, name: 'Asha', role: 'PATIENT', urgent: true, text: 'I feel worse' }] }],
     })
     expect(await screen.findByText('This case is closed, so the chat is read-only.')).toBeInTheDocument()
-    expect(screen.getByText('Asha · needs attention')).toBeInTheDocument()
+    expect(screen.getByText('Asha, needs attention')).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument()
   })
 

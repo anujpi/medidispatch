@@ -32,7 +32,7 @@ export function ChatPage() {
     )
   }
   const eta = help.etaMinutes != null && help.unitType
-    ? ` · ${SHORT[help.unitType]} ${help.etaMinutes} min away` : ''
+    ? `, ${SHORT[help.unitType]} ${help.etaMinutes} min away` : ''
   return (
     <div className={css.chatPage}>
       <ChatPanel key={help.caseId} caseId={help.caseId} as={personId ? 'CIRCLE' : 'PATIENT'} header={

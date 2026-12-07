@@ -46,7 +46,7 @@ describe('the hover card', () => {
 
     const card = within(await screen.findByRole('region', { name: 'Unit als-1' }))
     expect(await card.findByText('ALS-1')).toBeInTheDocument()
-    expect(card.getByText('ALS ambulance · KA 01 AB 1234')).toBeInTheDocument()
+    expect(card.getByText('ALS ambulance, KA 01 AB 1234')).toBeInTheDocument()
     expect(card.getByText('On a trip')).toBeInTheDocument()
     expect(card.getByText(/Going to/)).toHaveTextContent('Going to Asha Rao, critical. En route.')
     expect(card.getByText('Meena S')).toBeInTheDocument()
@@ -62,7 +62,7 @@ describe('the hover card', () => {
 
     const card = within(await screen.findByRole('region', { name: 'Unit nurse-2' }))
     expect(await card.findByText('Priya Nair')).toBeInTheDocument()
-    expect(card.getByText('NURSE-2 · B.Sc Nursing')).toBeInTheDocument()
+    expect(card.getByText('NURSE-2, B.Sc Nursing')).toBeInTheDocument()
     expect(card.getByText('Free')).toBeInTheDocument()
     expect(card.getByText(/Waiting at/)).toHaveTextContent('Waiting at Indiranagar Clinic.')
     expect(card.getByRole('link', { name: /Connects to Priya/ })).toHaveAttribute('href', 'tel:+918047003012')
@@ -72,7 +72,7 @@ describe('the hover card', () => {
     show('facility', 'blr-h-koramangala')
 
     const card = within(screen.getByRole('region', { name: 'Koramangala Hospital' }))
-    expect(card.getByText('Hospital · Trauma, Cardiac')).toBeInTheDocument()
+    expect(card.getByText('Hospital: Trauma, Cardiac')).toBeInTheDocument()
     expect(card.getByText('Accepting')).toBeInTheDocument()
     expect(card.getByText(/coming in/)).toHaveTextContent('0 patients coming in. 0 of its 1 unit free.')
     expect(card.getByRole('link', { name: /Emergency desk/ })).toHaveAttribute('href', 'tel:+918041001001')

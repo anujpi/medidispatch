@@ -282,7 +282,7 @@
 }
 
 .eta {
-  flex: 0 0 128px;
+  flex: 0 0 156px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -302,12 +302,14 @@
 }
 
 .etaValue {
-  font-size: 44px;
+  font-size: 64px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
+
+.etaValue small { margin-left: 3px; font-size: var(--fs-md); font-weight: 600; letter-spacing: 0; color: var(--text-2); }
 
 .arrivalBody {
   flex: 1 1 420px;
@@ -474,11 +476,26 @@
   font-weight: 600;
 }
 
+/* the medical record, between who the patient is and their vitals */
+.patientRecord { padding: 0 var(--s4) var(--s4); }
+.arrivalRecord { padding: 0 var(--s5) var(--s4); }
+
 .nextStep {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
   padding-top: var(--s2);
+}
+
+.stepBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 0 calc(-1 * var(--s4));
+  padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
 }
 
 .bigButton {
@@ -692,3 +709,7 @@
   color: var(--text-2);
   line-height: 1.7;
 }
+
+.needsHint { flex-basis: 100%; margin: 0 0 var(--s1); color: var(--text-2); font-size: var(--fs-sm); }
+
+.arrivalNoNeeds { margin: 0; padding: 0 var(--s5) var(--s3); color: var(--muted); font-size: var(--fs-sm); }

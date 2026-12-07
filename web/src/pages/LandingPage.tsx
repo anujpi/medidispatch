@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Heart, Phone, Plus } from 'lucide-react'
+import { Heart, Phone, Plus } from 'lucide-react'
+import { EMERGENCY_NUMBER } from '../member/emergency'
 import { Link } from 'react-router'
 import { JourneyStrip } from '../components/JourneyStrip'
 import type { JourneyStep } from '../components/journey'
@@ -44,7 +45,7 @@ export function LandingPage() {
         {ROADS.map((d, i) => <path key={d} d={d} className={css.road} strokeWidth={[22, 18, 14, 16][i]} />)}
         <text x="640" y="110" className={css.place}>Indiranagar</text>
         <text x="560" y="780" className={css.place}>Jayanagar</text>
-        <text x="900" y="460" className={css.place}>Koramangala</text>
+        <text x="40" y="790" className={css.place}>Koramangala</text>
       </svg>
       <div className={css.traffic} aria-hidden="true">
         {[0, 1, 3].map((road, i) => (
@@ -58,10 +59,11 @@ export function LandingPage() {
       </div>
 
       <header className={css.nav}>
-        <span className={css.brand}><Logo size={28} />MediDispatch</span>
+        <span className={css.brand}><Logo size={28} /><span className={css.brandWord}>MediDispatch</span></span>
         <span className={css.spacer} />
+        <a href={`tel:${EMERGENCY_NUMBER}`} className={css.sos}><Phone size={14} aria-hidden="true" /><span className={css.wide}>Emergency? </span>Call {EMERGENCY_NUMBER}</a>
         <Link to="/login" className={css.signIn}>Sign in</Link>
-        <Link to="/login" className={`${css.go} ${css.goSmall}`}>Get started <b><ArrowUpRight size={14} aria-hidden="true" /></b></Link>
+        <Link to="/login" className={`${css.go} ${css.goSmall}`}>Get started</Link>
       </header>
 
       <div className={css.heroGrid}>
@@ -72,7 +74,7 @@ export function LandingPage() {
           nearest ambulance sets off and your family can follow it.
         </p>
         <div className={css.actions}>
-          <Link to="/login" className={css.go}>Get started <b><ArrowUpRight size={16} aria-hidden="true" /></b></Link>
+          <Link to="/login" className={css.go}>Get started</Link>
           <Link to="/login?as=staff" className={css.ghost}>I'm a hospital or crew</Link>
         </div>
       </main>
@@ -80,11 +82,7 @@ export function LandingPage() {
       <div className={css.stage}>
       <div className={css.float} data-n="0" aria-hidden="true">
         <i className={css.heart}><Heart size={16} fill="currentColor" /></i>
-        <div><b>Appa's heart is back to normal</b><small>72 bpm · just now</small></div>
-      </div>
-      <div className={css.float} data-n="1" aria-hidden="true">
-        <i className={css.friend}>PR</i>
-        <div><b>Priya is on her way</b><small>in the case chat</small></div>
+        <div><b>Appa's heart is back to normal</b><small>72 bpm, just now</small></div>
       </div>
 
       <div className={css.phone} aria-hidden="true">
@@ -107,10 +105,10 @@ export function LandingPage() {
             <span className={css.progress}><span /></span>
             <div className={css.driver}>
               <span className={css.driverMark}>SM</span>
-              <div><b>Suresh · als-3</b><small>Your people can see this</small></div>
+              <div><b>Suresh, ALS-3</b><small>Your people can see this</small></div>
               <span className={css.call}><Phone size={16} /></span>
             </div>
-            <span className={css.hold}>Hold for help</span>
+            <span className={css.hold}>Message the crew</span>
           </div>
         </div>
       </div>
@@ -126,6 +124,11 @@ export function LandingPage() {
       </section>
 
       <section className={`${css.section} ${css.facts}`} aria-label="Before you sign up">
+        <div className={css.lead}>
+          <h3>108 still works</h3>
+          <p>MediDispatch doesn't replace 108. If the app can't reach us, it gives you a button that calls 108.</p>
+          <a href={`tel:${EMERGENCY_NUMBER}`}><Phone size={16} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
+        </div>
         <div>
           <h3>Your people follow along</h3>
           <p>The family and friends you add see that help is coming and where the ambulance is, and can talk in the case
@@ -136,14 +139,10 @@ export function LandingPage() {
           <p>The crew and the hospital see what you tell us about yourself, like allergies and conditions, when you need
             help. The hospital knows you are coming before the doors open.</p>
         </div>
-        <div>
-          <h3>108 still works</h3>
-          <p>MediDispatch doesn't replace 108. If the app can't reach us, it gives you a button that calls 108.</p>
-        </div>
       </section>
 
       <footer className={css.end}>
-        <Link to="/login" className={css.go}>Get started <b><ArrowUpRight size={16} aria-hidden="true" /></b></Link>
+        <Link to="/login" className={css.go}>Get started</Link>
         <span>Bengaluru only, for now.</span>
       </footer>
     </div>

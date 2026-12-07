@@ -1,4 +1,4 @@
-import { ClipboardList, Phone } from 'lucide-react'
+import { Phone } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { currentSession } from '../api/auth'
 import { getJson } from '../api/client'
@@ -8,9 +8,11 @@ import { usePolling } from '../api/usePolling'
 import { AppShell } from '../components/AppShell'
 import { ConnectionBadge } from '../components/ConnectionBadge'
 import { ErrorPanel } from '../components/ErrorPanel'
+import { News2Chip } from '../control/News2Chip'
+import { PatientRecord } from '../components/PatientRecord'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { CASE_STATUS, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, plate, years } from '../labels'
+import { TRIP_STATUS, caseStatus, UNIT_TYPE, clockTime, minutesBetween, plate, years } from '../labels'
 import styles from './pages.module.css'
 import css from './screens.module.css'
 
@@ -23,8 +25,8 @@ const SEX: Record<string, string> = { FEMALE: 'female', MALE: 'male', OTHER: 'ot
 
 /**
  * The dispatcher's patient file: who the patient is and how to reach their family, the open case and every unit on
- * it, the vital signs now with their trend over the last hours, and what has happened in the case. The medical
- * record (allergies, conditions, medicines, reports) is not stored yet; its panel says so instead of guessing.
+ * it, the vital signs now with their trend over the last hours, what has happened in the case, and the medical record
+ * (allergies first, then the oxygen target, conditions, medicines, blood group and reports).
  */
 export function PatientFilePage() {
   const { patientId = '', facilityId } = useParams()
@@ -73,6 +75,7 @@ export function PatientFilePage() {
               <section className={styles.panel} aria-labelledby="vitals-title">
                 <div className={styles.panelHead}>
                   <h2 id="vitals-title">Vitals now</h2>
+                  <News2Chip patientId={patient.id} />
                   <span className={styles.panelMeta}>
                     {latest ? `Last reading ${clockTime(latest.timeStamp)}. Lines show the last ${TREND_HOURS} hours.`
                       : `No readings in the last ${TREND_HOURS} hours`}
@@ -90,10 +93,8 @@ export function PatientFilePage() {
                 <div className={styles.panelHead}>
                   <h2 id="record-title">Medical record</h2>
                 </div>
-                <div className={styles.empty}>
-                  <ClipboardList size={22} className={styles.emptyIcon} aria-hidden="true" />
-                  <strong>Not recorded yet</strong>
-                  <span>Allergies, conditions, medicines and reports will appear here once they are recorded.</span>
+                <div className={styles.panelBody}>
+                  <PatientRecord patientId={patient.id} reports />
                 </div>
               </section>
             </aside>
@@ -115,7 +116,7 @@ function CurrentCase({ snapshot, patientId }: { snapshot: LiveSnapshot; patientI
     <section className={`${css.caseBar} ${c.band === 'CRITICAL' ? css.caseCritical : ''}`} aria-label="Open case">
       <TriageTag band={c.band} waiting={c.status === 'ALERTED'} />
       <strong>Open since {clockTime(c.openedAt)}</strong>
-      <span>{CASE_STATUS[c.status]}</span>
+      {trips.length === 0 && <span>{caseStatus(c, trips)}</span>}   {/* with units, their own lines say it */}
       {trips.map((t) => {
         const hospital = snapshot.facilities.find((f) => f.id === t.hospitalId)
         return (

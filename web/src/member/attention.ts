@@ -15,7 +15,7 @@ export interface Attention { level: Level; words: string; rank: number }
 export function attention(p: Person): Attention {
   if (p.help?.askedForHelp) {
     const eta = p.help.etaMinutes
-    return { level: 'danger', rank: 0, words: eta != null ? `Asked for help · ${eta} min away` : 'Asked for help' }
+    return { level: 'danger', rank: 0, words: eta != null ? `Asked for help, ${eta} min away` : 'Asked for help' }
   }
   if (p.band) {
     for (const sign of VITAL_SIGNS) {

@@ -6,7 +6,7 @@ import { useDriveMinutes } from '../api/useDriveMinutes'
 import { usePolling } from '../api/usePolling'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { CASE_STATUS, NEED, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, plate, years } from '../labels'
+import { NEED, caseStatus, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, plate, years } from '../labels'
 import type { LatLon } from '../map/routes'
 import styles from '../pages/pages.module.css'
 import css from './control.module.css'
@@ -45,7 +45,7 @@ export function CaseDetail({ snapshot, openCase, onClose }: {
         <dt>Patient</dt>
         <dd>{c.age !== null ? `${years(c.age)}${c.sex ? ', ' + c.sex.toLowerCase() : ''}` : 'Unknown'}</dd>
         <dt>Status</dt>
-        <dd>{CASE_STATUS[c.status]}</dd>
+        <dd>{caseStatus(c, trips)}</dd>
         <dt>Opened</dt>
         <dd>{clockTime(c.openedAt)} <span className={styles.muted}>({waited} min ago)</span></dd>
       </dl>

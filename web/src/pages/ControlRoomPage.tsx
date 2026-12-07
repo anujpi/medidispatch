@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bell, CircleCheck, List, Map as MapIcon, Radio, Truck } from 'lucide-react'
 import type { CaseInfo, LiveSnapshot, RiskBand } from '../api/types'
 import { useLiveSnapshot } from '../api/useLiveSnapshot'
 import { AppShell } from '../components/AppShell'
 import { ConnectionBadge } from '../components/ConnectionBadge'
 import { TriageTag } from '../components/TriageTag'
-import { CASE_STATUS, UNIT_TYPE, ageSex, minutesBetween, plate } from '../labels'
+import { BAND, UNIT_TYPE, caseStatus, ageSex, minutesBetween, plate } from '../labels'
 import { LiveMap } from '../map/LiveMap'
 import { AlertsPanel } from '../control/AlertsPanel'
 import { CaseDetail } from '../control/CaseDetail'
@@ -14,9 +14,6 @@ import { News2Chip } from '../control/News2Chip'
 import { anchorOf, useHoverCard, type HoverTarget } from '../control/hoverState'
 import { LATE_MINUTES, useAlerts } from '../control/alerts'
 import styles from './pages.module.css'
-
-// the dock's tiles in the theme's quiet ink: in the control room colour means attention, so only the alert badge has it
-const CALM = 'var(--text-2)'
 
 /** Does a search box's text match any of these words (a name, an id, a unit plate)? Empty matches everything. */
 function matches(query: string, ...words: (string | null)[]): boolean {
@@ -37,7 +34,8 @@ function byUrgency(a: CaseInfo, b: CaseInfo): number {
  * most urgent first (its NEWS2, how long it has waited, which unit is on it), the alerts, and the fleet. A case
  * picked in the list, the map or an alert is marked on both and opens in a drawer along the map's right edge; Esc
  * closes it. The case list and the fleet each have a search box. Neutral by design: colour appears only where
- * something needs attention (urgency, a critical case left waiting, a new alert), the dock included.
+ * something needs attention (urgency, a critical case left waiting, a new alert).
+ * The header names the sections and jumps to them.
  */
 export function ControlRoomPage() {
   const { snapshot, connected } = useLiveSnapshot()
@@ -48,7 +46,7 @@ export function ControlRoomPage() {
   const alerts = useAlerts(snapshot)
   // the card for the marker or fleet row under the mouse
   const card = useHoverCard()
-  // the dock scrolls to a section and marks it
+  // the header's section links scroll to a section and mark it
   const [at, setAt] = useState<string | null>(null)
   // Esc closes the case drawer
   useEffect(() => {
@@ -66,16 +64,18 @@ export function ControlRoomPage() {
   }
 
   return (
-    <AppShell app="Control room" wide headerEnd={<ConnectionBadge connected={connected} />} dock={[
-      { label: 'City map', icon: <MapIcon size={24} aria-hidden="true" />, onClick: () => jump('city-map'), on: at === 'city-map', tone: CALM },
-      { label: 'Alerts', icon: <Bell size={24} aria-hidden="true" />, onClick: () => jump('alerts-title'), on: at === 'alerts-title', tone: CALM,
+    <AppShell app="Control room" wide headerEnd={<ConnectionBadge connected={connected} />} sections={[
+      { label: 'Map', icon: <MapIcon size={14} aria-hidden="true" />, onClick: () => jump('city-map'), on: at === 'city-map' },
+      { label: 'Alerts', icon: <Bell size={14} aria-hidden="true" />, onClick: () => jump('alerts-title'), on: at === 'alerts-title',
         badge: alerts.alerts.length },
-      { label: 'Open cases', icon: <List size={24} aria-hidden="true" />, onClick: () => jump('queue-title'), on: at === 'queue-title', tone: CALM },
-      { label: 'Fleet', icon: <Truck size={24} aria-hidden="true" />, onClick: () => jump('fleet-title'), on: at === 'fleet-title', tone: CALM },
+      { label: 'Cases', icon: <List size={14} aria-hidden="true" />, onClick: () => jump('queue-title'), on: at === 'queue-title' },
+      { label: 'Fleet', icon: <Truck size={14} aria-hidden="true" />, onClick: () => jump('fleet-title'), on: at === 'fleet-title' },
     ]}>
       <div className={styles.pageHeader}>
         <h1>Control room</h1>
-        <p className={styles.subtitle}>Every open case and unit in Bengaluru, updated every second.</p>
+        {snapshot
+          ? <Summary snapshot={snapshot} />
+          : <p className={styles.subtitle}>Every open case and unit in Bengaluru, updated every second.</p>}
       </div>
       {!snapshot && (
         <section className={styles.panel}>
@@ -88,9 +88,8 @@ export function ControlRoomPage() {
       )}
       {snapshot && (
         <>
-          <Metrics snapshot={snapshot} />
           <div className={styles.mapGrid}>
-            <div className={styles.stack}>
+            <div className={`${styles.stack} ${styles.mapSide}`}>
               <section id="city-map" className={`${styles.panel} ${styles.mapPanel}`} aria-label="City map">
                 <LiveMap snapshot={snapshot} selectedCaseId={selected} onSelectCase={setPicked}
                          onHover={(kind, id, element) => {
@@ -101,12 +100,12 @@ export function ControlRoomPage() {
                            }
                          }} />
               </section>
-              <Fleet snapshot={snapshot} onHover={(t) => (t ? card.show(t) : card.hide())} />
             </div>
             <div className={styles.stack}>
               <AlertsPanel alerts={alerts.alerts} onAcknowledge={alerts.acknowledge}
                            onAcknowledgeAll={alerts.acknowledgeAll} onSelectCase={setPicked} />
               <Queue snapshot={snapshot} selected={selected} onSelect={setPicked} />
+              <Fleet snapshot={snapshot} onHover={(t) => (t ? card.show(t) : card.hide())} />
             </div>
           </div>
           {selectedCase && (
@@ -121,33 +120,23 @@ export function ControlRoomPage() {
   )
 }
 
-function Metrics({ snapshot }: { snapshot: LiveSnapshot }) {
+// the city in one line, what needs a dispatcher first; a number that needs attention is in the alarm colour
+function Summary({ snapshot }: { snapshot: LiveSnapshot }) {
   const count = <T,>(list: T[], test: (item: T) => boolean) => list.filter(test).length
   const critical = count(snapshot.openCases, (c) => c.band === 'CRITICAL')
   const awaiting = count(snapshot.openCases, (c) => c.status === 'ALERTED')
+  const free = count(snapshot.units, (u) => u.status === 'AVAILABLE')
+  const riding = count(snapshot.activeTrips, (t) => t.status === 'TRANSPORTING')
   return (
-    <div className={styles.metrics} aria-label="City summary">
-      <Metric label="Open cases" value={snapshot.openCases.length} />
-      <Metric label="Critical" value={critical} alarm={critical > 0} />
-      <Metric label="Awaiting a unit" value={awaiting} alarm={awaiting > 0} />
-      <Metric label="Units free" value={count(snapshot.units, (u) => u.status === 'AVAILABLE')}
-              of={snapshot.units.length} />
-      <Metric label="To hospital" value={count(snapshot.activeTrips, (t) => t.status === 'TRANSPORTING')} />
-    </div>
+    <p className={styles.summary} aria-label="City summary">
+      <span data-alarm={critical > 0 || undefined}>{critical} critical</span>,{' '}
+      <span data-alarm={awaiting > 0 || undefined}>{awaiting} awaiting a unit</span>,{' '}
+      {snapshot.openCases.length} open cases, {free} of {snapshot.units.length} units free, {riding} to hospital.
+    </p>
   )
 }
 
-function Metric({ label, value, of, alarm }: { label: string; value: number; of?: number; alarm?: boolean }) {
-  return (
-    <div className={`${styles.metric} ${alarm ? styles.metricAlarm : ''}`}>
-      <span className={styles.metricLabel}>{label}</span>
-      <span className={styles.metricValue}>
-        {value}
-        {of !== undefined && <span className={styles.metricOf}>of {of}</span>}
-      </span>
-    </div>
-  )
-}
+const count = (cases: CaseInfo[], band: RiskBand) => cases.filter((c) => c.band === band).length
 
 function Queue({ snapshot, selected, onSelect }: {
   snapshot: LiveSnapshot
@@ -155,23 +144,62 @@ function Queue({ snapshot, selected, onSelect }: {
   onSelect: (caseId: string) => void
 }) {
   const [query, setQuery] = useState('')
+  const [band, setBand] = useState<RiskBand | null>(null)
+  const search = useRef<HTMLInputElement>(null)
   // the case's own unit first, then the ones supporting it
   const unitsOf = (caseId: string) => snapshot.activeTrips.filter((t) => t.caseId === caseId)
     .sort((a, b) => (a.role === 'PRIMARY' ? 0 : 1) - (b.role === 'PRIMARY' ? 0 : 1))
     .map((t) => plate(t.unitId))
   const all = [...snapshot.openCases].sort(byUrgency)
-  const cases = all.filter((c) => matches(query, c.patientName, c.patientId, ...unitsOf(c.id)))
+  const cases = all.filter((c) => (band === null || c.band === band) && matches(query, c.patientName, c.patientId, ...unitsOf(c.id)))
+  const bands = (Object.keys(URGENCY) as RiskBand[]).filter((b) => all.some((c) => c.band === b))
+
+  // the keyboard: j and k step through the cases as listed (opening each), / goes to the search box
+  const step = useRef<(key: string) => boolean>(() => false)
+  useEffect(() => {
+    step.current = (key) => {
+      if (key === '/') {
+        search.current?.focus()
+        return true
+      }
+      if ((key !== 'j' && key !== 'k') || cases.length === 0) return false
+      const at = cases.findIndex((c) => c.id === selected)
+      const next = at === -1 ? 0 : Math.min(cases.length - 1, Math.max(0, at + (key === 'j' ? 1 : -1)))
+      onSelect(cases[next].id)
+      return true
+    }
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target instanceof Element ? e.target : null
+      if (e.ctrlKey || e.metaKey || e.altKey || t?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (step.current(e.key)) e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   return (
     <section className={styles.panel} aria-labelledby="queue-title">
       <div className={styles.panelHead}>
         <h2 id="queue-title">Open cases</h2>
         <span className={styles.count}>{all.length}</span>
-        <span className={styles.panelMeta}>Most urgent first</span>
-        <input type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)}
+        <span className={styles.panelMeta}>Most urgent first, NEWS2 5+ urgent. <kbd>j</kbd> <kbd>k</kbd> to step, <kbd>/</kbd> to search</span>
+        <input ref={search} type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)}
                placeholder="Patient or unit" aria-label="Search open cases" />
       </div>
+      {bands.length > 1 && (
+        <div className={styles.filters} role="group" aria-label="Show only">
+          <button type="button" aria-pressed={band === null} onClick={() => setBand(null)}>All {all.length}</button>
+          {bands.map((b) => (
+            <button key={b} type="button" aria-pressed={band === b} data-band={b} onClick={() => setBand(band === b ? null : b)}>
+              {BAND[b]} {count(all, b)}
+            </button>
+          ))}
+        </div>
+      )}
       {all.length > 0 && cases.length === 0 && (
-        <div className={styles.empty}><span>No open case matches "{query.trim()}".</span></div>
+        <div className={styles.empty}><span>{query.trim() ? `No open case matches "${query.trim()}".` : 'No open case at this urgency.'}</span></div>
       )}
       {all.length === 0 && (
         <div className={styles.empty}>
@@ -213,9 +241,9 @@ function Queue({ snapshot, selected, onSelect }: {
                     </button>
                     {c.age !== null && <span className={styles.detail}>{ageSex(c.age, c.sex)}</span>}
                   </td>
-                  <td className={styles.hideBelowWide}>{CASE_STATUS[c.status]}</td>
+                  <td className={styles.hideBelowWide}>{caseStatus(c, snapshot.activeTrips)}</td>
                   <td>
-                    {units.length === 0 && <span className={styles.muted}>Awaiting unit</span>}
+                    {units.length === 0 && <span className={styles.muted}>Awaiting a unit</span>}
                     {units.length > 0 && <span className={styles.strong}>{units[0]}</span>}
                     {units.length > 1 && (
                       <span className={styles.detail} title={`Supported by ${units.slice(1).join(', ')}`}
@@ -244,11 +272,13 @@ function Fleet({ snapshot, onHover }: { snapshot: LiveSnapshot; onHover: (target
   const units = [...snapshot.units]
     .sort((a, b) => order[a.status] - order[b.status] || a.id.localeCompare(b.id))
     .filter((u) => matches(query, plate(u.id), UNIT_TYPE[u.type], u.driverName))
+  const tally = (status: keyof typeof order) => snapshot.units.filter((u) => u.status === status).length
   return (
     <section className={styles.panel} aria-labelledby="fleet-title">
       <div className={styles.panelHead}>
         <h2 id="fleet-title">Fleet</h2>
         <span className={styles.count}>{snapshot.units.length}</span>
+        <span className={styles.panelMeta}>{tally('ASSIGNED')} on a trip, {tally('AVAILABLE')} free, {tally('OFFLINE')} offline</span>
         <input type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)}
                placeholder="Unit, type or driver" aria-label="Search the fleet" />
       </div>
@@ -257,6 +287,7 @@ function Fleet({ snapshot, onHover }: { snapshot: LiveSnapshot; onHover: (target
           <tr>
             <th>Unit</th>
             <th>Type</th>
+            <th>Driver</th>
             <th className={styles.right}>Status</th>
           </tr>
         </thead>
@@ -269,6 +300,7 @@ function Fleet({ snapshot, onHover }: { snapshot: LiveSnapshot; onHover: (target
                 onBlur={() => onHover(null)}>
               <td className={styles.strong}>{plate(u.id)}</td>
               <td>{UNIT_TYPE[u.type]}</td>
+              <td>{u.driverName ?? <span className={styles.muted}>None</span>}</td>
               <td className={styles.right}>
                 <span className={styles.dotCell}>
                   <span className={`${styles.dot} ${u.status === 'ASSIGNED' ? styles.dotBusy

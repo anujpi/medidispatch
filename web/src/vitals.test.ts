@@ -84,4 +84,11 @@ describe('NEWS2 points per sign', () => {
     expect(bp.points).toBe('2.0,22.0 102.0,2.0')
     expect([bp.lowest, bp.highest]).toEqual([118, 124])
   })
+
+  it('draws the trend as a smooth curve through the readings, not a jagged line', () => {
+    const t = trend([60, 60, 120, 120], 100, 20)
+    expect(t.path.startsWith('M')).toBe(true)
+    expect(t.path).toContain('Q')
+    expect(t.path).toMatch(/^M2,18 .* L98,2$/)                               // it still starts and ends on the readings
+  })
 })

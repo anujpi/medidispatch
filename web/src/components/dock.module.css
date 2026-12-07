@@ -1,10 +1,10 @@
-/* The dock (design boards D1, D2), macOS style. The bar keeps its height; tiles grow out of its top. Dock.tsx sets
-   --s on each tile from the mouse (1 to 1.7); the size follows on a short ease so it glides. Each tile's colour is
+/* The member's dock (design board D1), macOS style, with each tile's name under it. The bar keeps its height; tiles
+   grow out of its top. Dock.tsx sets --s on each item from the mouse (1 to 1.5); the size follows on a short ease. Each tile's colour is
    --tone (the theme's accent by default) with a soft top light, like an app icon. Tokens only, so every theme holds. */
 .dock {
   --base: 50px;
   position: fixed; left: 50%; bottom: 16px; z-index: 900; transform: translateX(-50%);
-  display: flex; align-items: flex-end; gap: 8px; height: 70px; padding: 0 10px 10px; box-sizing: border-box;
+  display: flex; align-items: flex-end; gap: 6px; height: 86px; padding: 0 10px 8px; box-sizing: border-box;
   border-radius: 24px;
   background: color-mix(in srgb, var(--surface) 55%, transparent);
   backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
@@ -15,9 +15,12 @@
 }
 .item {
   --s: 1;
-  position: relative; flex: none; width: calc(var(--base) * var(--s)); height: calc(var(--base) * var(--s));
-  padding: 0; border: 0; border-radius: 26%; display: grid; place-items: center; text-decoration: none; cursor: pointer;
-  color: #fff;
+  position: relative; flex: none; min-width: 62px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 0; border: 0; background: none; text-decoration: none; cursor: pointer; font: inherit;
+}
+.tile {
+  position: relative; width: calc(var(--base) * var(--s)); height: calc(var(--base) * var(--s));
+  border-radius: 26%; display: grid; place-items: center; color: #fff;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 55%),
     var(--tone, var(--accent));
@@ -25,22 +28,18 @@
               inset 0 0 0 1px rgba(255, 255, 255, .18);
   transition: width .12s ease-out, height .12s ease-out;
 }
-.item svg { width: 48%; height: 48%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .2)); }
-.item:focus-visible { --s: 1.35; outline: 2px solid var(--focus); outline-offset: 3px; }
-.tip {
-  position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); padding: 5px 10px; border-radius: 8px;
-  background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text); border: 1px solid var(--line);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
-  opacity: 0; pointer-events: none; transition: opacity .15s;
-}
-.item:hover .tip, .item:focus-visible .tip { opacity: 1; }
-/* the page you are on: a small dot under its tile */
-.on::after {
-  content: ""; position: absolute; bottom: -8px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px;
-  border-radius: 50%; background: var(--text-2);
-}
+.tile svg { width: 48%; height: 48%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .2)); }
+.item:focus-visible { outline: none; }
+.item:focus-visible .tile { outline: 2px solid var(--focus); outline-offset: 3px; }
+.name { color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; }
+/* the page you are on: its name in full ink */
+.on .name { color: var(--text); font-weight: 700; }
 .sos { --tone: var(--critical); }
+/* held for help: the tile fills from the bottom over the hold */
+.fill { position: absolute; inset: auto 0 0; height: 0; border-radius: inherit; background: rgba(255, 255, 255, .35); }
+.holding .fill { height: 100%; transition: height var(--hold-ms) linear; }
+.sos .tile { overflow: hidden; }
+.sos .tile svg { position: relative; }
 .badge {
   position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
   border-radius: 10px; background: var(--critical); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center;
@@ -49,6 +48,5 @@
 .gap { flex: none; width: 1px; height: 42px; margin: 0 4px 4px; background: var(--line-strong); }
 @media (max-width: 899px) { .dock { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .item, .tip { transition: none; }
-  .item:focus-visible { --s: 1; }
+  .tile { transition: none; }
 }

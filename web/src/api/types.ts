@@ -227,10 +227,15 @@ export interface News2Info {
   readingAt: string
 }
 
-/** The part of a patient's medical record the hover card shows (GET /api/patients/{id}/record). */
+/** A patient's medical record (GET /api/patients/{id}/record); empty lists when nothing is recorded. */
 export interface MedicalRecordInfo {
   bloodGroup: string | null
+  /** a clinician set an oxygen target of 88 to 92% (NEWS2 then scores SpO2 on scale 2) */
+  spo2TargetLowered: boolean
   allergies: { substance: string; reaction: string | null }[]
+  conditions: { name: string; sinceYear: number | null }[]
+  medicines: { name: string; dose: string | null; howOften: string | null }[]
+  reports: { title: string; date: string | null; finding: string | null }[]
 }
 
 export interface ProblemDetail {

@@ -1,5 +1,6 @@
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { Maximize } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { LiveSnapshot } from '../api/types'
 import { BAND, UNIT_TYPE, plate } from '../labels'
@@ -42,6 +43,8 @@ interface Drawn {
   legs: Map<string, Leg>
   fitted: boolean
   panned: string | null
+  /** everything there was at first sight, for the City button */
+  bounds?: L.LatLngBounds
 }
 
 
@@ -100,7 +103,30 @@ export function LiveMap({ snapshot, selectedCaseId, onSelectCase, onHover }: {
     }
   }, [snapshot, selectedCaseId])
 
-  return <div ref={box} className={css.map} />
+  return (
+    <div className={css.wrap}>
+      <div ref={box} className={css.map} />
+      <button type="button" className={css.city} onClick={() => drawn.current && fitAll(drawn.current)}>
+        <Maximize size={14} aria-hidden="true" />City
+      </button>
+      <details className={css.key} open>
+        <summary>Key</summary>
+        <ul>
+          <li><span className={`${css.facility} ${css.keyCross}`}><svg viewBox="0 0 16 16"><path d="M5.5 1h5v4.5H15v5h-4.5V15h-5v-4.5H1v-5h4.5z" /></svg></span>Hospital</li>
+          <li><span className={`${css.unit} ${css.keyUnit}`} />Free unit</li>
+          <li><span className={`${css.unit} ${css.busy} ${css.keyUnit}`} />Unit on a trip</li>
+          <li><span className={`${css.unit} ${css.offline} ${css.keyUnit}`} />Offline</li>
+          <li><span className={`${css.case} ${css.CRITICAL} ${css.keyDot}`} />Patient, colour by urgency</li>
+          <li><span className={`${css.case} ${css.HIGH} ${css.keyDot} ${css.keyRing}`} />Ring: waiting for a unit</li>
+        </ul>
+      </details>
+    </div>
+  )
+}
+
+// the whole city in view: hospitals, units and patients
+function fitAll(d: Drawn) {
+  if (d.bounds) d.map.fitBounds(d.bounds, { padding: [32, 32], maxZoom: 13 })
 }
 
 function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect: (id: string) => void,
@@ -163,9 +189,9 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
     for (const one of [...s.facilities, ...s.units, ...s.openCases]) {
       everything.push([one.latitude, one.longitude])
     }
-    const bounds = L.latLngBounds(everything)
+    d.bounds = L.latLngBounds(everything)
     d.map.invalidateSize()
-    d.map.fitBounds(bounds, { padding: [32, 32], maxZoom: 13 })
+    fitAll(d)
     d.fitted = true
   }
 

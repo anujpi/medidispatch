@@ -53,7 +53,7 @@ describe('alerts', () => {
 
     const fresh = freshAlerts(keys(before), conditions(after), after.at)
     expect(fresh.map((a) => [a.level, a.text])).toEqual([
-      ['warning', 'bls-1 went offline'],
+      ['warning', 'BLS-1 went offline'],
       ['warning', 'Jayanagar General went on diversion'],
     ])
     expect(fresh[0].caseId).toBeNull()

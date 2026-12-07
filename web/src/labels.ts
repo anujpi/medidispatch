@@ -1,4 +1,4 @@
-import type { Capability, CaseStatus, FacilityInfo, ResourceType, RiskBand, StaffRole, TripStatus } from './api/types'
+import type { Capability, CaseStatus, FacilityInfo, ResourceType, RiskBand, StaffRole, TripRole, TripStatus } from './api/types'
 
 /**
  * The service's enum values in the words a dispatcher or a nurse uses. The screens never show raw enum names
@@ -14,12 +14,31 @@ export const BAND: Record<RiskBand, string> = {
 
 export const CASE_STATUS: Record<CaseStatus, string> = {
   MONITORING: 'Monitoring',
-  ALERTED: 'Awaiting unit',
+  ALERTED: 'Awaiting a unit',
   RESPONDING: 'Unit on the way',
   TRANSPORTING: 'To hospital',
   STABILISED: 'Stabilised',
   CLOSED: 'Closed',
   CANCELLED: 'Cancelled',
+}
+
+// while a unit responds, where the case's own unit is
+const RESPONDING_AS: Partial<Record<TripStatus, string>> = {
+  ASSIGNED: 'Unit assigned',
+  EN_ROUTE: 'Unit on the way',
+  ARRIVED: 'Unit on scene',
+  TRANSPORTING: 'To hospital',
+}
+
+/**
+ * A case's status in words. "Responding" says where the case's own unit is (on the way, on scene), so it never
+ * contradicts the unit's line next to it; {@code trips} are the case's active trips, in any order.
+ */
+export function caseStatus(c: { id: string; status: CaseStatus }, trips: { caseId: string; role: TripRole; status: TripStatus }[]): string {
+  if (c.status !== 'RESPONDING') return CASE_STATUS[c.status]
+  const own = trips.filter((t) => t.caseId === c.id)
+  const primary = own.find((t) => t.role === 'PRIMARY') ?? own[0]
+  return (primary && RESPONDING_AS[primary.status]) ?? CASE_STATUS.RESPONDING
 }
 
 export const TRIP_STATUS: Record<TripStatus, string> = {
@@ -58,9 +77,10 @@ export const NEED: Record<Capability, string> = {
 
 const CLOCK = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false })
 
-/** "13:05": a time of day in Bengaluru, wherever the browser is. */
-export function clockTime(iso: string): string {
-  return CLOCK.format(new Date(iso))
+/** "13:05": a time of day in Bengaluru, wherever the browser is. Every time on every screen goes through here. */
+export function clockTime(at: string | Date): string {
+  const d = new Date(at)
+  return Number.isNaN(d.getTime()) ? '' : CLOCK.format(d)   // a missing time shows nothing, never "Invalid Date"
 }
 
 /** A unit as its plate reads, the same everywhere (the chat's lines too): "als-3" becomes "ALS-3". */

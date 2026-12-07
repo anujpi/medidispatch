@@ -12,6 +12,7 @@ import { PeopleMap } from './PeopleMap'
 import css from './people.module.css'
 import { ShareChips } from './ShareChips'
 import { KIND_NAMES, UNITS } from './readingVerdict'
+import { clockTime } from '../labels'
 
 const SHARE_WORDS: Record<keyof Sharing, string> = { location: 'Location', record: 'Medical record', insurance: 'Insurance' }
 const KEYS = ['location', 'record', 'insurance'] as const
@@ -33,7 +34,7 @@ export function PersonPage() {
   const [problem, setProblem] = useState<string | null>(null)
 
   if (!p) {
-    return <main className={css.page}>{error ? <ErrorPanel error={error} /> : <p className={css.note}>Loading</p>}</main>
+    return <main className={css.page}>{error ? <ErrorPanel error={error} home={`/patient/${encodeURIComponent(patientId)}`} /> : <p className={css.note}>Loading</p>}</main>
   }
   const a = attention(p)
   const you = mine ?? p.youShare
@@ -98,7 +99,7 @@ export function PersonPage() {
       {p.typed && (
         <p className={css.typed}>
           {KIND_NAMES[p.typed.kind]} <b>{p.typed.second != null ? `${p.typed.value}/${p.typed.second}` : p.typed.value}</b> {UNITS[p.typed.kind]}
-          {' · '}{new Date(p.typed.takenAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
+          {', '}{new Date(p.typed.takenAt).toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'Asia/Kolkata' })} {clockTime(p.typed.takenAt)}
         </p>
       )}
 
@@ -128,7 +129,7 @@ export function PersonPage() {
       {p.insurance && (
         <section className={css.card} aria-labelledby="ins">
           <h2 id="ins">Insurance</h2>
-          <span>{p.insurance.provider}{p.insurance.policyEnding && ` · policy ending ${p.insurance.policyEnding}`}</span>
+          <span>{p.insurance.provider}{p.insurance.policyEnding && `, policy ending ${p.insurance.policyEnding}`}</span>
         </section>
       )}
 

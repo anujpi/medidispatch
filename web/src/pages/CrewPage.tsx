@@ -7,6 +7,7 @@ import { useDriveMinutes } from '../api/useDriveMinutes'
 import { usePolling } from '../api/usePolling'
 import { AppShell } from '../components/AppShell'
 import { ErrorPanel } from '../components/ErrorPanel'
+import { PatientRecord } from '../components/PatientRecord'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
 import { NEED, UNIT_TYPE, ageSex, directions, plate, whyHospital } from '../labels'
@@ -81,7 +82,7 @@ function CallScreen({ call }: { call: Call }) {
         <span className={css.unitId}>{plate(unit.id)}</span>
         <span className={styles.muted}>{UNIT_TYPE[unit.type]}</span>
         <span className={`${styles.pill} ${unit.status === 'ASSIGNED' ? styles.pillBusy : unit.status === 'OFFLINE' ? styles.pillOff : ''}`}>
-          {unit.status === 'AVAILABLE' ? 'Free' : unit.status === 'ASSIGNED' ? 'On a call' : 'Offline'}
+          {unit.status === 'AVAILABLE' ? 'Free' : unit.status === 'ASSIGNED' ? 'On a trip' : 'Offline'}
         </span>
       </div>
 
@@ -97,7 +98,9 @@ function CallScreen({ call }: { call: Call }) {
         <>
           <section className={css.instruction} aria-label="Where to go">
             <span className={css.instructionLabel}>{instructionLabel(trip)}</span>
-            <h1>{toHospital ? hospital?.name ?? 'the hospital' : patientCase.patientName ?? patientCase.patientId}</h1>
+            {/* on scene the patient card below names them; this card says what to do now */}
+            <h1>{trip.status === 'ARRIVED' ? onScene(trip)
+              : toHospital ? hospital?.name ?? 'the hospital' : patientCase.patientName ?? patientCase.patientId}</h1>
             {toHospital && hospital && <span className={css.instructionWhy}>{whyHospital(trip.needs, hospital)}</span>}
             {trip.status !== 'ARRIVED' && (
               <span className={css.instructionEta}>
@@ -111,6 +114,8 @@ function CallScreen({ call }: { call: Call }) {
             )}
             {trip.role === 'SUPPORT' && <span className={css.instructionLabel}>You are the first responder; an ambulance is also coming.</span>}
           </section>
+
+          {trip.status === 'ARRIVED' && <NextStep trip={trip} />}
 
           {trip.status !== 'ARRIVED' && (
             <div className={css.crewMap}>
@@ -127,11 +132,12 @@ function CallScreen({ call }: { call: Call }) {
               <TriageTag band={patientCase.band} />
             </div>
             {trip.needs.length > 0 && <p className={css.patientNeeds}>Needs {trip.needs.map((n) => NEED[n].toLowerCase()).join(' and ')} care</p>}
+            <div className={css.patientRecord}><PatientRecord patientId={patientCase.patientId} /></div>
             <VitalsGrid latest={call.vitals.length > 0 ? call.vitals[call.vitals.length - 1] : null} size="small"
                         patientId={patientCase.patientId} />
           </section>
 
-          <NextStep trip={trip} />
+          {trip.status !== 'ARRIVED' && <NextStep trip={trip} bar />}
           <div className={chat.box}>
             <ChatPanel key={trip.caseId} caseId={trip.caseId} as="CREW" quick={crewQuick(trip.status)} />
           </div>
@@ -145,13 +151,19 @@ function instructionLabel(trip: TripInfo): string {
   switch (trip.status) {
     case 'ASSIGNED': return 'New call. Go to'
     case 'EN_ROUTE': return 'Go to'
-    case 'ARRIVED': return 'You are with'
+    case 'ARRIVED': return 'On scene'
     default: return 'Take the patient to'
   }
 }
 
+function onScene(trip: TripInfo): string {
+  return trip.role === 'PRIMARY' ? 'Check them, then choose what they need' : 'Stay with them until the ambulance comes'
+}
+
 // the one next step for this trip; a refusal shows the service's words
-function NextStep({ trip }: { trip: TripInfo }) {
+// one control (accept, arrived, handed over) rides along the bottom of the phone, in reach of a thumb at a glance;
+// on scene the choice of needs is longer, so it sits right under the card that asks for it
+function NextStep({ trip, bar }: { trip: TripInfo; bar?: boolean }) {
   const [needs, setNeeds] = useState<Capability[]>([])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -173,7 +185,7 @@ function NextStep({ trip }: { trip: TripInfo }) {
   }
 
   return (
-    <div className={css.nextStep}>
+    <div className={`${css.nextStep} ${bar ? css.stepBar : ''}`}>
       {problem && <p role="alert" className={css.stepProblem}>{problem}</p>}
       {trip.status === 'ASSIGNED' && (
         <button type="button" className={css.bigButton} disabled={busy} onClick={() => run(`/api/trips/${id}/accept`)}>
@@ -189,6 +201,7 @@ function NextStep({ trip }: { trip: TripInfo }) {
         <>
           <fieldset className={css.needs}>
             <legend>What does the patient need at hospital?</legend>
+            <p className={css.needsHint}>Leave all clear for the nearest emergency department.</p>
             {NEEDS.map((n) => (
               <label key={n} className={css.needChoice}>
                 <input type="checkbox" checked={needs.includes(n)} onChange={() => toggle(n)} /> {NEED[n]}

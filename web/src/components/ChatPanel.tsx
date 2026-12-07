@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react'
+import { clockTime } from '../labels'
+import { SendHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
 import { QUICK, sendChat, thread, type ChatMessage, type Writer } from '../api/chat'
@@ -73,24 +74,36 @@ export function ChatPanel({ caseId, as, header, quick }: {
     }
   }
 
+  // staff words reach a worried family, so a staff quick reply only fills the box, to read and send; a patient's
+  // or family member's ("Door is open") goes at once, since they may have no time to spare
+  const input = useRef<HTMLInputElement>(null)
+  const pick = (q: string) => {
+    if (as === 'CREW' || as === 'CONTROL') {
+      setDraft(q)
+      input.current?.focus()
+    } else {
+      void send(q)
+    }
+  }
+
   return (
     <section className={css.chat} aria-label="Chat">
       {header}
       <ol className={css.thread} aria-live="polite">
-        {[...messages].reverse().map((m) => <Bubble key={m.seq} m={m} />)}
+        {[...shown(messages)].reverse().map((m) => <Bubble key={m.seq} m={m} />)}
         {messages.length === 0 && <li className={css.event}>Everyone on this case sees what you write here.</li>}
       </ol>
       {open ? (
         <form className={css.compose} onSubmit={(e) => { e.preventDefault(); void send(draft) }}>
           <div className={css.quick}>
-            {(quick ?? QUICK[as]).map((q) => <button key={q} type="button" onClick={() => void send(q)}>{q}</button>)}
+            {(quick ?? QUICK[as]).map((q) => <button key={q} type="button" onClick={() => pick(q)}>{q}</button>)}
           </div>
           {problem && <p role="alert" className={css.problem}>{problem}</p>}
           <div className={css.row}>
-            <input aria-label="Message" placeholder="Message" value={draft} maxLength={500}
+            <input ref={input} aria-label="Message" placeholder="Message" value={draft} maxLength={500}
                    onChange={(e) => setDraft(e.target.value)} />
             <button type="submit" aria-label="Send" disabled={!draft.trim()}>
-              <ArrowRight size={20} aria-hidden="true" />
+              <SendHorizontal size={20} aria-hidden="true" />
             </button>
           </div>
         </form>
@@ -101,17 +114,21 @@ export function ChatPanel({ caseId, as, header, quick }: {
   )
 }
 
+// one status line, not a log: of back-to-back app events only the newest, so people's messages aren't crowded out
+function shown(messages: ChatMessage[]): ChatMessage[] {
+  return messages.filter((m, i) => !(m.kind === 'EVENT' && messages[i + 1]?.kind === 'EVENT'))
+}
+
 function Bubble({ m }: { m: ChatMessage }) {
   if (m.kind === 'EVENT') {
-    const time = new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    return <li className={css.event}>{time} · {m.text}</li>
+    return <li className={css.event}><time className={css.eventTime}>{clockTime(m.at)}</time>{m.text}</li>
   }
   if (m.mine) return <li className={css.mine} data-pending={m.seq < 0 || undefined}>{m.text}</li>
   return (
     <li className={css.theirs} data-urgent={m.urgent || undefined}>
       <span className={css.avatar} data-role={m.role} aria-hidden="true">{initials(m.name)}</span>
       <div>
-        <span className={css.who}>{m.urgent ? `${m.name} · needs attention` : m.name}</span>
+        <span className={css.who}>{m.urgent ? `${m.name}, needs attention` : m.name}</span>
         <p>{m.text}</p>
       </div>
     </li>

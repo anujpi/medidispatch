@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, saveSession } from '../api/auth'
 import type { Person } from '../api/people'
 import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch } from '../test/fakes'
+import { HOLD_MS } from './useHold'
 
 const PATIENT = { token: 'pat', role: 'PATIENT', facilityId: null, unitId: null, patientId: 'm-1',
   expiresAt: '2999-01-01T00:00:00Z' } as const
@@ -33,7 +34,7 @@ describe('my people', () => {
     openAt('/patient/m-1/people', { '/api/me/people': [200, [RAVI, APPA]],
       '/api/me/invites': [200, { sent: [], received: [{ id: 'i-1', fromId: 'm-9', fromName: 'Priya Rao', phone: '', at: '' }] }] })
     const rows = await screen.findAllByRole('link', { name: /Ravi Kumar|Appa/ })
-    expect(rows[0]).toHaveTextContent('Asked for help · 6 min away')
+    expect(rows[0]).toHaveTextContent('Asked for help, 6 min away')
     expect(rows[1]).toHaveTextContent('All well')
     expect(screen.getByRole('region', { name: 'Invite from Priya Rao' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Map of the people who share their location' })).toBeInTheDocument()
@@ -72,7 +73,7 @@ describe('my people', () => {
       age: 68, sex: 'FEMALE', emergencyContact: null }], '/api/patients/m-1/vitals?hours=1': [200, []],
       '/api/me/people': [200, [APPA, RAVI]] })
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Appa asked for help · help 6 min away')
+    expect(alert).toHaveTextContent('Appa asked for help, help 6 min away')
     expect(alert).toHaveAttribute('href', '/patient/m-1/people/m-3')
   })
 })
@@ -132,6 +133,15 @@ describe('the dock on a laptop', () => {
     const dock = await screen.findByRole('navigation', { name: 'Dock' })
     expect(within(dock).getByRole('link', { name: 'My people' })).toHaveAttribute('aria-current', 'page')
     expect(within(dock).getByRole('link', { name: 'Add a reading' })).toHaveAttribute('href', '/patient/m-1/vitals/add')
-    expect(within(dock).getByRole('link', { name: 'Get help' })).toHaveAttribute('href', '/patient/m-1/sos')
+    const help = within(dock).getByRole('button', { name: 'Hold for help' })          // held, like every help button
+
+    vi.useFakeTimers()
+    fireEvent.click(help)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(screen.queryByText('Sending help in')).not.toBeInTheDocument()
+    fireEvent.pointerDown(help)
+    act(() => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(screen.getByText('Sending help in')).toBeInTheDocument()
+    vi.useRealTimers()
   })
 })

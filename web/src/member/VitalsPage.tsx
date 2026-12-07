@@ -9,6 +9,7 @@ import { MemberShell } from './MemberShell'
 import member from './member.module.css'
 import { KIND_NAMES, MOODS, TIMING_NAMES, UNITS, verdict, type Level } from './readingVerdict'
 import css from './reading.module.css'
+import { clockTime } from '../labels'
 
 type Show = 'ALL' | ReadingKind | 'SLEEP'
 
@@ -63,11 +64,11 @@ export function VitalsPage() {
     ...readings.filter((r) => show === 'ALL' || show === r.kind).map((r) => {
       const at = new Date(r.takenAt)
       const said = judge(r)
-      const timing = r.timing ? ` · ${TIMING_NAMES[r.timing].toLowerCase()}` : ''
+      const timing = r.timing ? `, ${TIMING_NAMES[r.timing].toLowerCase()}` : ''
       return { key: r.id, at: at.getTime(), day: dayKey(at),
         value: r.second != null ? `${r.value}/${r.second}` : String(r.value), unit: UNITS[r.kind],
-        what: `${KIND_NAMES[r.kind]}${timing} · ${said.words.split('.')[0]}`,
-        time: at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), level: said.level, photo: r.hasPhoto }
+        what: `${KIND_NAMES[r.kind]}${timing}: ${said.words.split('.')[0]}`,
+        time: clockTime(at), level: said.level, photo: r.hasPhoto }
     }),
     ...sleep.filter(() => show === 'ALL' || show === 'SLEEP').map((s): Row => ({
       key: `sleep-${s.day}`, at: new Date(`${s.day}T06:00:00`).getTime(), day: s.day,
@@ -93,15 +94,16 @@ export function VitalsPage() {
         ))}
       </div>
 
-      {error && <ErrorPanel error={error} />}
+      {error && <ErrorPanel error={error} home={`/patient/${encodeURIComponent(patientId)}`} />}
       {!data && !error && <p className={css.note}><Loader size={14} aria-hidden="true" /> Loading</p>}
 
       {chartKind && <Chart kind={chartKind} readings={readings} />}
+      {(show === 'ALL' || show === 'SLEEP') && <div className={member.desk}><SleepWeek sleep={sleep} /></div>}
 
       {data && rows.length === 0 && (
         <div className={css.card}>
-          <b>Nothing here yet</b>
-          <span className={css.note}>Add a reading from your meter, or how you slept, and it shows here.</span>
+          <b>No readings you typed yet</b>
+          <span className={css.note}>Your band's readings are on Home. Readings from your meter, and how you slept, show here once you add them.</span>
         </div>
       )}
 
@@ -173,6 +175,36 @@ export function Chart({ kind, readings }: { kind: ReadingKind; readings: Reading
         {points.map((p) => <circle key={p.id} className={css.point} data-level={judge(p).level} cx={x(p)} cy={y(p.value)} r="4.5" />)}
       </svg>
       <span className={css.note}>Green band: the normal range</span>
+    </section>
+  )
+}
+
+const MAX_HOURS = 10
+
+/** One bar per night for the last 7, short nights (under 6 hours) in a warmer colour. */
+export function SleepWeek({ sleep }: { sleep: SleepInfo[] }) {
+  if (sleep.length === 0) return null
+  const nights = [...sleep].sort((a, b) => a.day.localeCompare(b.day)).slice(-7)
+  const last = nights[nights.length - 1]
+  const average = nights.reduce((sum, n) => sum + n.hours, 0) / nights.length
+  return (
+    <section className={member.deskCard} aria-labelledby="sleep-title">
+      <div className={member.deskHead}>
+        <h2 id="sleep-title">Sleep</h2>
+        <span className={member.deskNote}>last night {last.hours} h, felt {MOODS[last.quality - 1].toLowerCase()}</span>
+      </div>
+      <ol className={member.bars} aria-label={`Sleep, last ${nights.length} nights`}>
+        {nights.map((n) => (
+          <li key={n.day} title={`${n.day}: ${n.hours} h`}>
+            <span className={n.hours < 6 ? member.nightShort : member.night}
+                  style={{ height: `${Math.min(100, (n.hours / MAX_HOURS) * 100)}%` }} />
+            <span className={member.deskLabel}>
+              {new Date(`${n.day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <span className={member.deskNote}>About {average.toFixed(1)} hours a night.</span>
     </section>
   )
 }

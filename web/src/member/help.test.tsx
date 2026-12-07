@@ -37,7 +37,7 @@ describe('asking for help', () => {
   it('holding the button starts the countdown; letting go early does nothing', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/vitals?hours=1': [200, []] }))
     openAt('/patient/m-1')
-    const hold = await screen.findByRole('button', { name: 'Hold for help' })
+    const [hold] = await screen.findAllByRole('button', { name: 'Hold for help' })     // Home's big one, then the dock's
 
     vi.useFakeTimers()
     fireEvent.pointerDown(hold)
@@ -46,7 +46,7 @@ describe('asking for help', () => {
     act(() => { vi.advanceTimersByTime(1000) })
     expect(screen.queryByText('Sending help in')).not.toBeInTheDocument()
 
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Hold for help' }))
+    fireEvent.pointerDown(hold)
     act(() => { vi.advanceTimersByTime(HOLD_MS) })
     expect(screen.getByText('Sending help in')).toBeInTheDocument()
   })
@@ -115,7 +115,7 @@ describe('asking for help', () => {
   it('the other member tabs have the round hold-for-help button too; Home has its own big one', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/me/settings': [200, {}] }))
     openAt('/patient/m-1/settings')
-    const hold = await screen.findByRole('button', { name: 'Hold for help' })
+    const [hold] = await screen.findAllByRole('button', { name: 'Hold for help' })     // the bar's, then the dock's
 
     vi.useFakeTimers()
     fireEvent.click(hold)                                       // a tap is not enough

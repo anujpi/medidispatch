@@ -33,7 +33,7 @@ describe('the Vitals tab', () => {
   it('lists readings and sleep by day, with what they mean and how they were checked', async () => {
     openVitals()
     const todays = within(await screen.findByRole('region', { name: 'Today' }))
-    expect(todays.getByText('Blood sugar · fasting · A little high, keep an eye on it')).toBeInTheDocument()
+    expect(todays.getByText('Blood sugar, fasting: A little high, keep an eye on it')).toBeInTheDocument()
     expect(todays.getByText('128/82')).toBeInTheDocument()
     expect(todays.getByText('Photo')).toBeInTheDocument()
     expect(todays.getByText('Typed')).toBeInTheDocument()
@@ -52,7 +52,7 @@ describe('the Vitals tab', () => {
 
   it('invites a first reading when there are none', async () => {
     openVitals([], [])
-    expect(await screen.findByText('Nothing here yet')).toBeInTheDocument()
+    expect(await screen.findByText('No readings you typed yet')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute('href', '/patient/m-1/vitals/add')
   })
 })

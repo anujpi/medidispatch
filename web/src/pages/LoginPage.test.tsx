@@ -30,6 +30,11 @@ describe('signing in', () => {
     expect(screen.getByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
   })
 
+  it('offers the emergency number to anyone, signed in or not', () => {
+    openAt('/login')
+    expect(screen.getByRole('link', { name: /Emergency\? Call 108/ })).toHaveAttribute('href', 'tel:108')
+  })
+
   it('asks for all ten digits', () => {
     openAt('/login')
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98450' } })
@@ -78,6 +83,8 @@ describe('signing out', () => {
     openAt('/control')
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(currentSession()).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tap again to sign out' }))
 
     expect(screen.getByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
     expect(currentSession()).toBeNull()

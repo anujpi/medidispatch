@@ -233,3 +233,12 @@
   --v-sugar: #34d399;
   --v-sleep: #8b8ff7;
 }
+
+/* the member screens (routes.tsx): notes and labels big enough for an older member to read without glasses */
+.member-type {
+  display: contents;
+  font-size: 16px;
+  --fs-xs: 13px;
+  --fs-sm: 15px;
+  --fs-md: 16px;
+}

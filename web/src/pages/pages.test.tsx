@@ -57,23 +57,39 @@ describe('the start page', () => {
   })
 })
 
+/** Asha's record: one allergy, COPD with a lowered oxygen target, one medicine, one report. */
+const COPD_RECORD = { bloodGroup: 'B+', spo2TargetLowered: true,
+  allergies: [{ substance: 'Penicillin', reaction: 'rash' }],
+  conditions: [{ name: 'COPD', sinceYear: 2016 }],
+  medicines: [{ name: 'Tiotropium', dose: '18 mcg', howOften: 'once a day' }],
+  reports: [{ title: 'Spirometry', date: '2025-03-02', finding: 'FEV1 48%' }] }
+const NO_RECORD = { bloodGroup: null, spo2TargetLowered: false, allergies: [], conditions: [], medicines: [], reports: [] }
+
 describe('the hospital page', () => {
   it('shows the hospital and each arrival with its countdown, needs and vitals', async () => {
     vi.stubGlobal('fetch', fakeFetch({
       '/api/facilities/blr-h-jayanagar': [200, JAYANAGAR],
       '/api/facilities/blr-h-jayanagar/inbound': [200, [{ ...ASHA, latestVitals: READING }]],
+      '/api/patients/p001/record': [200, COPD_RECORD],
+      '/api/patients/p001/news2': [200, { score: 9, band: 'HIGH', factors: [], spo2Scale: 2, readingAt: READING.timeStamp }],
     }))
 
     openAt('/hospital/blr-h-jayanagar')
 
     expect(await screen.findByRole('heading', { name: 'Jayanagar Heart & Stroke Centre' })).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Accepting new patients' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Live')
+    expect(screen.getByText(/Updated \d\d:\d\d/)).toBeInTheDocument()
     const card = within(screen.getByRole('article', { name: 'Asha Rao, arriving in 7 minutes' }))
     expect(card.getByText('68 F')).toBeInTheDocument()
     expect(card.getByText('Critical')).toBeInTheDocument()
     expect(card.getByText('Needs stroke care')).toBeInTheDocument()
     expect(card.getByText('ALS-1, ALS ambulance, 3.2 km away')).toBeInTheDocument()
     expect(card.getByText('124')).toBeInTheDocument()
+    expect(await card.findByText('Penicillin')).toBeInTheDocument()
+    expect(card.getByText('Keep SpO2 at 88 to 92%')).toBeInTheDocument()
+    expect(card.queryByText('Spirometry')).not.toBeInTheDocument()            // reports stay in the patient file
+    expect(await card.findByText('NEWS2')).toBeInTheDocument()
   })
 
   it('asks before going on diversion; Cancel changes nothing', async () => {
@@ -145,7 +161,7 @@ describe('the control room', () => {
     expect(rows[0]).toHaveTextContent('ALS-1')
     expect(rows[0]).toHaveTextContent('5min')                // opened 12:55, picture taken 13:00
     expect(rows[1]).toHaveTextContent('Meena Iyer')          // Medium, opened earlier
-    expect(rows[1]).toHaveTextContent('Awaiting unit')
+    expect(rows[1]).toHaveTextContent('Awaiting a unit')
   })
 
   it('within a band puts a case awaiting a unit first, and leads with the case\'s own unit', () => {
@@ -166,13 +182,29 @@ describe('the control room', () => {
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
 
     const summary = screen.getByLabelText('City summary')
-    expect(summary).toHaveTextContent('Units free1of 2')
-    expect(summary).toHaveTextContent('Critical1')
-    expect(summary).toHaveTextContent('Awaiting a unit1')
+    expect(summary).toHaveTextContent('1 critical, 1 awaiting a unit, 2 open cases, 1 of 2 units free, 0 to hospital.')
     const fleet = bodyRows('Fleet')
     expect(fleet[0]).toHaveTextContent('ALS-1')
     expect(fleet[0]).toHaveTextContent('On a trip')
     expect(fleet[1]).toHaveTextContent('Free')
+    expect(screen.getByText('1 on a trip, 1 free, 0 offline')).toBeInTheDocument()
+  })
+
+  it('steps through the cases with j and k, filters by urgency, and / goes to the search', () => {
+    openAt('/control')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
+
+    fireEvent.keyDown(window, { key: 'j' })
+    expect(screen.getByRole('complementary', { name: 'Asha Rao' })).toBeInTheDocument()         // most urgent first
+    fireEvent.keyDown(window, { key: 'j' })
+    expect(screen.getByRole('complementary', { name: 'Meena Iyer' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'k' })
+    expect(screen.getByRole('complementary', { name: 'Asha Rao' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Medium 1' }))
+    expect(bodyRows('Open cases')).toHaveLength(1)
+    fireEvent.keyDown(window, { key: '/' })
+    expect(screen.getByRole('searchbox', { name: 'Search open cases' })).toHaveFocus()
   })
 
   it('shows the city on a map: a dot per case, a square per unit, a cross per hospital', () => {
@@ -228,8 +260,8 @@ describe('the control room', () => {
     offline.units[1].status = 'OFFLINE'
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(offline)))
 
-    expect(section('Alerts').getByText('bls-1 went offline')).toBeInTheDocument()
-    fireEvent.click(section('Alerts').getByRole('button', { name: 'Acknowledge: bls-1 went offline' }))
+    expect(section('Alerts').getByText('BLS-1 went offline')).toBeInTheDocument()
+    fireEvent.click(section('Alerts').getByRole('button', { name: 'Acknowledge: BLS-1 went offline' }))
     expect(section('Alerts').getByText('No alerts. New ones appear here.')).toBeInTheDocument()
   })
 
@@ -277,6 +309,7 @@ describe('the crew page', () => {
     '/api/units/als-1/trip': trip === undefined ? [204, undefined] : [200, trip],
     '/api/cases/c-critical': [200, snapshot.openCases[1]],
     '/api/patients/p001/vitals?hours=1': [200, [READING]],
+    '/api/patients/p001/record': [200, COPD_RECORD],
   })
 
   it('shows where to go, the patient and their vitals, and sends the next step', async () => {
@@ -288,6 +321,10 @@ describe('the crew page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Asha Rao' })).toBeInTheDocument()
     expect(screen.getByText('Go to')).toBeInTheDocument()
     expect(screen.getByText('124')).toBeInTheDocument()
+    const known = within(await screen.findByLabelText('Medical record'))
+    expect(known.getByText('Penicillin')).toBeInTheDocument()                 // allergies first, before anything else
+    expect(known.getAllByRole('term').map((t) => t.textContent)).toEqual(['Allergies', 'Oxygen', 'Conditions', 'Medicines', 'Blood group'])
+    expect(known.getByText('Tiotropium, 18 mcg, once a day')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Arrived at the patient' }))
 
     await waitFor(() => {
@@ -301,6 +338,8 @@ describe('the crew page', () => {
     vi.stubGlobal('fetch', fetchMock)
     openAt('/crew/als-1')
 
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check them, then choose what they need' })).toBeInTheDocument()
+    expect(screen.getAllByText('Asha Rao')).toHaveLength(1)                 // named once, on the patient card
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Stroke' }))
     fireEvent.click(screen.getByRole('button', { name: 'Take to hospital' }))
 
@@ -341,6 +380,10 @@ describe('the crew page', () => {
     openAt('/crew/als-1')
 
     expect(await screen.findByText('No call')).toBeInTheDocument()
+    // colours and Sign out sit behind one Menu button on the crew phone, not in its top corner
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('popovertarget', 'shell-menu')
+    expect(screen.queryByRole('button', { name: 'Colours' })).toBeNull()
+    expect(document.getElementById('shell-menu')).toContainElement(screen.getByRole('button', { name: 'Sign out', hidden: true }))   // closed menu
   })
 
   it('says when there is no such unit', async () => {
@@ -374,6 +417,15 @@ describe('the patient page', () => {
     expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening), Asha$/ })).toBeInTheDocument()
     expect(screen.getAllByText('Outside normal').length).toBeGreaterThan(0)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('names the signs that are off, breathing too, and draws oxygen from 80 to 100', async () => {
+    answering(null)
+
+    expect(await screen.findByText(/^Your heart rate, breathing, oxygen, blood pressure and temperature are outside normal\./))
+      .toBeInTheDocument()
+    const bar = document.querySelector('[data-vital="spo2"] dd[aria-hidden] span') as HTMLElement
+    expect(bar.style.width).toBe('60%')                                    // 92%: three fifths of the way from 80
   })
 
   it('has the bottom bar and the hold-for-help button; an open case links to who is coming', async () => {
@@ -417,7 +469,7 @@ describe('the patient page', () => {
     expect(screen.getByText('Type a reading')).toBeInTheDocument()
   })
 
-  it('on a laptop also shows who we call, what the crew sees, sleep and today', async () => {
+  it('on a laptop also shows who we call, what the crew sees and today', async () => {
     const now = new Date()
     vi.stubGlobal('fetch', fakeFetch({
       '/api/patients/p001': [200, ASHA_RECORD],
@@ -432,9 +484,8 @@ describe('the patient page', () => {
 
     const crew = await screen.findByRole('region', { name: 'What the crew will see' })
     expect(crew).toHaveTextContent('B+')
-    expect(crew).toHaveTextContent('Penicillin · rash')
+    expect(crew).toHaveTextContent('Penicillin, rash')
     expect(screen.getByRole('link', { name: /Call/ })).toHaveAttribute('href', 'tel:+919845177302')
-    expect(screen.getByRole('list', { name: 'Sleep, last 1 nights' })).toBeInTheDocument()
     const today = screen.getByRole('region', { name: 'Today' })
     expect(today).toHaveTextContent('You typed blood sugar 108')
     expect(today).toHaveTextContent('Sleep check-in: 7 h, felt well.')
@@ -504,6 +555,7 @@ describe('the patient file', () => {
     vi.stubGlobal('fetch', fakeFetch({
       '/api/patients/p001': [200, ASHA_RECORD],
       '/api/patients/p001/vitals?hours=6': [200, [{ ...READING, heartRate: 90 }, READING]],
+      '/api/patients/p001/record': [200, COPD_RECORD],
     }))
 
     openAt('/control/patients/p001')
@@ -515,9 +567,21 @@ describe('the patient file', () => {
     expect(screen.getByRole('region', { name: 'Open case' })).toHaveTextContent('Open since')
     const vitals = section('Vitals now')
     expect(vitals.getByText('124')).toHaveClass(/p2/)   // 124 bpm scores 2 NEWS2 points: orange
-    expect(vitals.getByText('2 NEWS2 points. 0 points at 51–90.')).toBeInTheDocument()
+    expect(vitals.getByText('NEWS2 2. Normal 51–90.')).toBeInTheDocument()
     expect(section('What has happened in this case').getByText('ALS-1 sent')).toBeInTheDocument()
-    expect(section('Medical record').getByText('Not recorded yet')).toBeInTheDocument()
+    expect(await section('Medical record').findByText(/Spirometry/)).toHaveTextContent('Spirometry, 2 Mar 2025: FEV1 48%')
+  })
+
+  it('says when nothing is on record, and to ask about allergies', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/p001': [200, ASHA_RECORD], '/api/patients/p001/record': [200, NO_RECORD] }))
+    openAt('/control/patients/p001')
+    expect(await screen.findByText('Nothing on record. Ask about allergies.')).toBeInTheDocument()
+  })
+
+  it('says the record is not available when it cannot be read', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/p001': [200, ASHA_RECORD] }))   // the record answers 404
+    openAt('/control/patients/p001')
+    expect(await screen.findByText('Record not available. Ask about allergies.')).toBeInTheDocument()
   })
 })
 

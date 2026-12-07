@@ -111,7 +111,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.trend polyline {
+.trend path {
   fill: none;
   stroke: var(--text-2);
   stroke-width: 2;

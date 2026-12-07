@@ -11,6 +11,7 @@ import { MemberShell } from './MemberShell'
 import member from './member.module.css'
 import { PeopleMap } from './PeopleMap'
 import css from './people.module.css'
+import { clockTime } from '../labels'
 
 /**
  * My people (design screen 8): the people connected to you on a map (those who share where they are) and as a
@@ -34,9 +35,9 @@ export function PeopleTab() {
     <MemberShell patientId={patientId}>
       <div className={css.head}>
         <h1 className={member.title}>My people</h1>
-        <Link viewTransition to={`${base}/add`} className={css.add}><Plus size={16} aria-hidden="true" />Add</Link>
+        {!error && <Link viewTransition to={`${base}/add`} className={css.add}><Plus size={16} aria-hidden="true" />Add</Link>}
       </div>
-      {error && <ErrorPanel error={error} />}
+      {error && <ErrorPanel error={error} home={`/patient/${encodeURIComponent(patientId)}`} />}
       {!data && !error && <p className={css.note}><Loader size={14} aria-hidden="true" /> Loading</p>}
 
       {waiting.received.map((i) => <InviteCard key={i.id} invite={i} onDone={() => setRefresh(refresh + 1)} />)}
@@ -82,6 +83,6 @@ export function PeopleTab() {
 
 function placeWords(p: Place | null): string {
   if (!p) return 'Location not shared'
-  if (p.help) return `Where help was sent${p.at ? ` · ${new Date(p.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`
+  if (p.help) return `Where help was sent${p.at ? ` at ${clockTime(p.at)}` : ''}`
   return 'Home'
 }

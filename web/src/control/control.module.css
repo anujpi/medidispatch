@@ -41,7 +41,7 @@
 
 /* a fixed height: new alerts never push the case list down under the cursor */
 .alertList {
-  height: 156px;
+  max-height: 156px;
   overflow-y: auto;
 }
 
@@ -52,7 +52,7 @@
 }
 
 .noAlerts {
-  height: 100%;
+  padding: var(--s3) 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -128,7 +128,7 @@ button.alertText:hover {
 
 .detailBody { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* the chat takes what the case leaves, never less than room for a few messages and the reply box */
-.detailChat { flex: 1 1 280px; min-height: min(280px, 40vh); display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.detailChat { flex: 1 1 380px; min-height: min(380px, 55vh); display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .detailChat > div { flex: 1; height: auto; min-height: 0; margin: 0 var(--s3) var(--s3); }
 .detailChat .detailSub { border-top: none; }
 
@@ -326,3 +326,5 @@ button.alertText:hover {
   font-size: var(--fs-sm);
   font-weight: 600;
 }
+
+.actionHint { flex-basis: 100%; color: var(--muted); font-size: var(--fs-xs); }
