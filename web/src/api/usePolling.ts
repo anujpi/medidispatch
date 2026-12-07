@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiError } from './client'
+import { ApiError, problemText } from './client'
 
 /** What a polling screen gets. {@code data} keeps the last good answer while a later call fails. */
 export interface PollState<T> {
@@ -31,7 +31,7 @@ export function usePolling<T>(key: string, load: () => Promise<T>, everyMs: numb
       load().then(
         (data) => { if (current) setState({ data, error: null, loading: false, key }) },
         (e: unknown) => {
-          const error = e instanceof ApiError ? e : new ApiError(0, String(e))
+          const error = e instanceof ApiError ? e : new ApiError(0, problemText(e))
           if (current) setState((before) => ({ ...before, error, loading: false }))
         },
       )

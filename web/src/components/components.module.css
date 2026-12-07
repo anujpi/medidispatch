@@ -50,6 +50,17 @@
   color: var(--muted);
 }
 
+.crumbLink {
+  color: var(--muted);
+}
+.crumbLink:hover { color: var(--text); }
+
+/* the page's own name can be long (a patient's): it is clipped instead of pushing the header wider */
+.crumbHere {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .headerEnd {
   margin-left: auto;
   display: flex;
@@ -151,6 +162,32 @@
 }
 
 /* ---- ThemePicker: a compact segmented control of five small swatches ---- */
+/* one quiet button in the header; the swatches open under it (a native popover: outside click or Esc closes it) */
+.colours {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.colours:hover { border-color: var(--line-strong); color: var(--text); }
+.colours:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.themeMenu {
+  position: fixed;
+  inset: 56px var(--s4) auto auto;
+  margin: 0;
+  padding: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
 .themes {
   display: flex;
   gap: 2px;
@@ -205,7 +242,7 @@
 
 .errorIcon {
   flex: none;
-  color: var(--critical);
+  color: var(--critical-ink);
   margin-top: 2px;
 }
 
@@ -240,9 +277,9 @@
   background: currentColor;
 }
 
-.CRITICAL { color: var(--critical); background: color-mix(in srgb, var(--critical) 13%, transparent); }
-.HIGH { color: var(--high); background: color-mix(in srgb, var(--high) 13%, transparent); }
-.MEDIUM { color: var(--medium); background: color-mix(in srgb, var(--medium) 14%, transparent); }
+.CRITICAL { color: var(--critical-ink); background: color-mix(in srgb, var(--critical) 13%, transparent); }
+.HIGH { color: var(--high-ink); background: color-mix(in srgb, var(--high) 13%, transparent); }
+.MEDIUM { color: var(--medium-ink); background: color-mix(in srgb, var(--medium) 14%, transparent); }
 .LOW { color: var(--muted); background: var(--surface-2); }
 
 /* a case still waiting for a unit: the dot pulses, the only motion on these screens */
@@ -254,10 +291,12 @@
   50% { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 25%, transparent); }
 }
 
-/* phones: drop the clock and the brand's words so the header fits */
+/* phones: drop the clock, the role and the brand's words so the header fits */
 @media (max-width: 560px) {
   .header { padding: 0 var(--s4); }
   .clock { display: none; }
+  .who { display: none; }              /* the screen's name already says whose it is */
+  .headerEnd { gap: var(--s3); }
   .brandText {
     position: absolute;
     width: 1px;

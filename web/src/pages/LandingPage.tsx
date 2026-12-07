@@ -1,7 +1,9 @@
-import { ArrowUpRight, Phone, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, Heart, Phone, Plus } from 'lucide-react'
 import { Link } from 'react-router'
+import { JourneyStrip } from '../components/JourneyStrip'
+import type { JourneyStep } from '../components/journey'
 import { Logo } from '../components/Logo'
-import { ThemePicker } from '../components/ThemePicker'
 import css from './landing.module.css'
 
 /** The roads on the paper map; the ambulances drive along the same curves (CSS offset-path). */
@@ -12,16 +14,22 @@ const ROADS = [
   'M-20 640 C 300 600, 700 700, 1300 560',
 ]
 
+/** How long the story of a call stays on each step before moving on. */
+export const STORY_STEP_MS = 2600
+
 /**
  * The landing page (design board L1, Dec 6): what anyone sees at / before signing in. A paper map of Bengaluru
  * with ambulances driving its roads and people's pins pulsing, the promise in one line, and the app on a tilted phone
- * showing Help is coming. Both buttons lead to the sign-in, where the same code makes a new account. Inspired by
- * 21st.dev's GoRide hero (by clevision), rebuilt in CSS with the app's own tokens, so it follows the theme.
- * Everything that moves stops under reduced motion.
+ * showing Help is coming (on a phone, upright under the buttons). Below it, the answers someone wants before giving a
+ * phone number: what happens in a call, who sees what, and that 108 still works. Both ways in lead to the sign-in,
+ * where the same code makes a new account. Inspired by 21st.dev's GoRide hero (by clevision), rebuilt in CSS with
+ * the app's own tokens, so it follows the theme. Everything that moves stops under reduced motion.
  */
 export function LandingPage() {
+  const step = useStoryStep()
   return (
     <div className={css.page}>
+      <div className={css.top}>
       <svg className={css.map} viewBox="0 0 1280 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <pattern id="landing-grid" width="44" height="44" patternUnits="userSpaceOnUse">
@@ -52,11 +60,11 @@ export function LandingPage() {
       <header className={css.nav}>
         <span className={css.brand}><Logo size={28} />MediDispatch</span>
         <span className={css.spacer} />
-        <ThemePicker />
         <Link to="/login" className={css.signIn}>Sign in</Link>
         <Link to="/login" className={`${css.go} ${css.goSmall}`}>Get started <b><ArrowUpRight size={14} aria-hidden="true" /></b></Link>
       </header>
 
+      <div className={css.heroGrid}>
       <main className={css.hero}>
         <h1>Help,{' '}<br />one press away.</h1>
         <p>
@@ -65,12 +73,13 @@ export function LandingPage() {
         </p>
         <div className={css.actions}>
           <Link to="/login" className={css.go}>Get started <b><ArrowUpRight size={16} aria-hidden="true" /></b></Link>
-          <Link to="/login" className={css.ghost}>I'm a hospital or crew</Link>
+          <Link to="/login?as=staff" className={css.ghost}>I'm a hospital or crew</Link>
         </div>
       </main>
 
+      <div className={css.stage}>
       <div className={css.float} data-n="0" aria-hidden="true">
-        <i className={css.heart}>♥</i>
+        <i className={css.heart}><Heart size={16} fill="currentColor" /></i>
         <div><b>Appa's heart is back to normal</b><small>72 bpm · just now</small></div>
       </div>
       <div className={css.float} data-n="1" aria-hidden="true">
@@ -105,6 +114,49 @@ export function LandingPage() {
           </div>
         </div>
       </div>
+      </div>
+      </div>
+      </div>
+
+      <section className={css.section} aria-labelledby="story-title">
+        <h2 id="story-title">What happens when someone needs help</h2>
+        <figure className={css.story} aria-label="How a call unfolds">
+          <JourneyStrip step={step} name="Asha" />
+        </figure>
+      </section>
+
+      <section className={`${css.section} ${css.facts}`} aria-label="Before you sign up">
+        <div>
+          <h3>Your people follow along</h3>
+          <p>The family and friends you add see that help is coming and where the ambulance is, and can talk in the case
+            chat. You choose who also sees your location, medical record and insurance.</p>
+        </div>
+        <div>
+          <h3>The crew arrives knowing you</h3>
+          <p>The crew and the hospital see what you tell us about yourself, like allergies and conditions, when you need
+            help. The hospital knows you are coming before the doors open.</p>
+        </div>
+        <div>
+          <h3>108 still works</h3>
+          <p>MediDispatch doesn't replace 108. If the app can't reach us, it gives you a button that calls 108.</p>
+        </div>
+      </section>
+
+      <footer className={css.end}>
+        <Link to="/login" className={css.go}>Get started <b><ArrowUpRight size={16} aria-hidden="true" /></b></Link>
+        <span>Bengaluru only, for now.</span>
+      </footer>
     </div>
   )
+}
+
+/** Moves the story one step every {@link STORY_STEP_MS}, round and round; with reduced motion it stays on "Help is coming". */
+function useStoryStep(): JourneyStep {
+  const [step, setStep] = useState<JourneyStep>(1)
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => setStep((s) => ((s + 1) % 5) as JourneyStep), STORY_STEP_MS)
+    return () => window.clearInterval(timer)
+  }, [])
+  return step
 }

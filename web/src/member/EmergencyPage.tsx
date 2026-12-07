@@ -107,9 +107,7 @@ export function EmergencyPage() {
       )} top={(
         <div className={css.statusBlock}>
           <h1>{title}</h1>
-          <div className={css.tips} aria-label="Tips">
-            <div>{[...tips, tips[0]].map((t, i) => <span key={i} aria-hidden={i === tips.length || undefined}>{t}</span>)}</div>
-          </div>
+          <p className={css.tips}>{tips[0]}</p>
           <div className={css.progress} role="img" aria-label={`Step ${stage + 1} of 4: ${STAGES[stage]}`}>
             <span style={{ width: `${Math.round(filled * 100)}%` }} />
           </div>
@@ -142,18 +140,23 @@ export function EmergencyPage() {
               {help.hospitalPhone && (
                 <a className={driver ? css.circle : css.pill} href={`tel:${help.hospitalPhone}`}
                    aria-label={`Call ${help.hospitalName ?? 'the hospital'}`}>
-                  <Phone size={18} aria-hidden="true" />{!driver && `Call ${help.hospitalName ?? 'the hospital'}`}
+                  <Phone size={18} aria-hidden="true" />{!driver && 'Call hospital'}
                 </a>
               )}
           </div>
+          {contact && (
+            <a className={css.row} href={`tel:${contact.phone}`} aria-label={`Call ${contact.name}, your emergency contact`}>
+              <UserRound size={20} aria-hidden="true" />
+              <span>Call {contact.name.split(' ')[0]}, your emergency contact</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </a>
+          )}
         </>
       )}>
-        {contact && (
-          <a className={css.row} href={`tel:${contact.phone}`} aria-label={`Call ${contact.name}, your emergency contact`}>
-            <UserRound size={20} aria-hidden="true" />
-            <span>Call {contact.name.split(' ')[0]}, your emergency contact</span>
-            <ChevronRight size={16} aria-hidden="true" />
-          </a>
+        {tips.length > 1 && (
+          <ul className={css.tipList} aria-label="While you wait">
+            {tips.slice(1).map((t) => <li key={t}>{t}</li>)}
+          </ul>
         )}
 
         {problem && <p role="alert" className={css.problem}>{problem}</p>}
@@ -176,11 +179,11 @@ export function EmergencyPage() {
 
 function tipsFor(trip: HelpInfo['tripStatus'], driver: string | undefined): string[] {
   const phone = driver ? `Keep your phone close, ${driver} may call` : 'Keep your phone close'
-  if (trip === 'ASSIGNED') return ['The crew is getting ready to leave', 'Unlock your front door if you can', phone]
+  if (trip === 'ASSIGNED') return ['Unlock your front door if you can', 'The crew is getting ready to leave', phone]
   if (trip === 'EN_ROUTE') return ['Unlock your front door if you can', 'Sit or lie down somewhere comfortable', phone]
   if (trip === 'ARRIVED') return ['Let the crew in', 'Tell them how you feel and what you take']
   if (trip === 'TRANSPORTING') return ['Keep your ID and medicines with you', 'The hospital knows you are coming']
-  return ['Finding the nearest ambulance for you', 'Stay where you are', 'Keep your phone close']
+  return ['Stay where you are', 'Finding the nearest ambulance for you', 'Keep your phone close']
 }
 
 function unitWord(type: ResourceType | null): string {
@@ -198,14 +201,18 @@ function unitKind(type: ResourceType | null): string {
 }
 
 function Van() {
+  // theme colours, so it sits right on the sheet in every theme
+  const body = { fill: 'var(--surface)', stroke: 'var(--line-strong)', strokeWidth: 1.5 }
+  const red = { fill: 'var(--critical)' }
+  const dark = { fill: 'var(--text)' }
   return (
     <svg width="74" height="44" viewBox="0 0 74 44">
-      <path d="M3 34V14a4 4 0 0 1 4-4h38l14 10h8a4 4 0 0 1 4 4v10z" fill="#fff" stroke="#c9ced4" strokeWidth="1.5" />
-      <rect x="3" y="24" width="68" height="4" fill="#d13438" />
-      <path d="M22 13v9M17.5 17.5h9" stroke="#d13438" strokeWidth="3" />
-      <path d="M47 12l10 8H47z" fill="#2f3a45" />
-      <circle cx="16" cy="36" r="5" fill="#2f3a45" />
-      <circle cx="58" cy="36" r="5" fill="#2f3a45" />
+      <path d="M3 34V14a4 4 0 0 1 4-4h38l14 10h8a4 4 0 0 1 4 4v10z" style={body} />
+      <rect x="3" y="24" width="68" height="4" style={red} />
+      <path d="M22 13v9M17.5 17.5h9" style={{ stroke: 'var(--critical)', strokeWidth: 3 }} />
+      <path d="M47 12l10 8H47z" style={dark} />
+      <circle cx="16" cy="36" r="5" style={dark} />
+      <circle cx="58" cy="36" r="5" style={dark} />
     </svg>
   )
 }

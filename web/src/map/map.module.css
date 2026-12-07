@@ -28,9 +28,9 @@
   cursor: pointer;
 }
 
-.CRITICAL { background: var(--critical); color: var(--critical); }
-.HIGH { background: var(--high); color: var(--high); }
-.MEDIUM { background: var(--medium); color: var(--medium); }
+.CRITICAL { background: var(--critical); color: var(--critical-ink); }
+.HIGH { background: var(--high); color: var(--high-ink); }
+.MEDIUM { background: var(--medium); color: var(--medium-ink); }
 .LOW { background: var(--low); color: var(--low); }
 
 /* still waiting for a unit: a ring pulses round it */

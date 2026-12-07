@@ -13,27 +13,30 @@ export interface VitalSign {
   number: (r: VitalsReading) => number | null
   /** the value as written on screen (blood pressure is "systolic/diastolic") */
   text: (r: VitalsReading) => string
-  /** the normal range, inclusive */
+  /** the range that scores no NEWS2 points, inclusive (not a clinical normal: a systolic of 210 scores 0) */
   low: number
   high: number
   normalText: string
+  /** NEWS2 bands for this sign: [highest value in the band, its points], lowest band first; above the last: its points */
+  bands: [number, number][]
+  above: number
 }
 
 const whole = (n: number | null) => (n === null ? '–' : String(n))
 
 export const VITAL_SIGNS: VitalSign[] = [
   { key: 'hr', label: 'Heart rate', unit: 'bpm', number: (r) => r.heartRate, text: (r) => whole(r.heartRate),
-    low: 51, high: 90, normalText: 'Normal 51–90' },
+    low: 51, high: 90, normalText: '0 points at 51–90', bands: [[40, 3], [50, 1], [90, 0], [110, 1], [130, 2]], above: 3 },
   { key: 'rr', label: 'Breathing rate', unit: '/min', number: (r) => r.respRate, text: (r) => whole(r.respRate),
-    low: 12, high: 20, normalText: 'Normal 12–20' },
+    low: 12, high: 20, normalText: '0 points at 12–20', bands: [[8, 3], [11, 1], [20, 0], [24, 2]], above: 3 },
   { key: 'spo2', label: 'SpO2', unit: '%', number: (r) => r.spo2, text: (r) => whole(r.spo2),
-    low: 96, high: 100, normalText: 'Normal 96 or more' },
+    low: 96, high: 100, normalText: '0 points at 96 or more', bands: [[91, 3], [93, 2], [95, 1]], above: 0 },
   { key: 'bp', label: 'Blood pressure', unit: 'mmHg', number: (r) => r.systolicBp,
     text: (r) => (r.systolicBp === null ? '–' : `${r.systolicBp}/${r.diastolicBp ?? '–'}`),
-    low: 111, high: 219, normalText: 'Normal systolic 111–219' },
+    low: 111, high: 219, normalText: '0 points at systolic 111–219', bands: [[90, 3], [100, 2], [110, 1], [219, 0]], above: 3 },
   { key: 'temp', label: 'Temperature', unit: '°C', number: (r) => r.temperature,
     text: (r) => (r.temperature === null ? '–' : r.temperature.toFixed(1)),
-    low: 36.1, high: 38.0, normalText: 'Normal 36.1–38.0' },
+    low: 36.1, high: 38.0, normalText: '0 points at 36.1–38.0', bands: [[35.0, 3], [36.0, 1], [38.0, 0], [39.0, 1]], above: 2 },
 ]
 
 export const CONSCIOUSNESS: Record<Consciousness, string> = {
@@ -50,6 +53,31 @@ export function outOfRange(sign: VitalSign, r: VitalsReading): boolean {
   return n !== null && (n < sign.low || n > sign.high)
 }
 
+/**
+ * How many NEWS2 points this reading scores for the sign, so a screen can show how far off it is, not just that it
+ * is off. SpO2 uses scale 2 for a patient with a lowered oxygen target (COPD: 88–92 is their normal). 0 when not measured. A display aid; the engine does the real scoring.
+ */
+export function signPoints(sign: VitalSign, r: VitalsReading, spo2Scale = 1): number {
+  const n = sign.number(r)
+  if (n === null) return 0
+  if (sign.key === 'spo2' && spo2Scale === 2) return scale2(n, r.onOxygen === true)
+  for (const [upTo, points] of sign.bands) {
+    if (n <= upTo) return points
+  }
+  return sign.above
+}
+
+// NEWS2 SpO2 scale 2: 88-92 scores 0; above that scores only on oxygen (too much oxygen is a risk for them)
+function scale2(n: number, onOxygen: boolean): number {
+  if (n <= 83) return 3
+  if (n <= 85) return 2
+  if (n <= 87) return 1
+  if (n <= 92 || !onOxygen) return 0
+  if (n <= 94) return 1
+  if (n <= 96) return 2
+  return 3
+}
+
 /** @returns true unless the patient is fully alert (or it was not measured) */
 export function alertnessAbnormal(r: VitalsReading): boolean {
   return r.consciousness !== null && r.consciousness !== 'ALERT'
@@ -62,23 +90,51 @@ export function alertnessAbnormal(r: VitalsReading): boolean {
  * @returns an SVG polyline "points" string, empty when there are fewer than two values
  */
 export function trendPoints(values: (number | null)[], width: number, height: number): string {
+  return trend(values, width, height).points
+}
+
+/** A trend line drawn to scale, with where its reference band sits and the lowest and highest values it shows. */
+export interface Trend {
+  points: string
+  /** the band's top and bottom in drawing units, or null with no band or none of it in view */
+  band: [number, number] | null
+  lowest: number
+  highest: number
+}
+
+/**
+ * The trend as {@link trendPoints} draws it, plus a reference band (NEWS2's 0-point range) shaded behind it. When the
+ * readings are all above or all below the band, the scale reaches to the band's near edge, so it is always in view;
+ * it never stretches to the far edge (a systolic band up to 219 would flatten a line around 120).
+ */
+export function trend(values: (number | null)[], width: number, height: number, band?: [number, number]): Trend {
   const known: number[] = []
   for (const v of values) {
     if (v !== null) known.push(v)
   }
-  if (known.length < 2) return ''
-  let min = Math.min(...known)
-  let max = Math.max(...known)
+  if (known.length < 2) return { points: '', band: null, lowest: 0, highest: 0 }
+  const lowest = Math.min(...known)
+  const highest = Math.max(...known)
+  let min = lowest
+  let max = highest
+  if (band && min > band[1]) min = band[1]
+  if (band && max < band[0]) max = band[0]
   if (min === max) {
     min -= 1
     max += 1
   }
   const pad = 2
+  const y = (v: number) => height - pad - ((v - min) * (height - 2 * pad)) / (max - min)
   const points: string[] = []
   for (let i = 0; i < known.length; i++) {
     const x = pad + (i * (width - 2 * pad)) / (known.length - 1)
-    const y = height - pad - ((known[i] - min) * (height - 2 * pad)) / (max - min)
-    points.push(`${x.toFixed(1)},${y.toFixed(1)}`)
+    points.push(`${x.toFixed(1)},${y(known[i]).toFixed(1)}`)
   }
-  return points.join(' ')
+  let shaded: [number, number] | null = null
+  if (band) {
+    const top = y(Math.min(band[1], max))
+    const bottom = y(Math.max(band[0], min))
+    if (bottom > top) shaded = [top, bottom]
+  }
+  return { points: points.join(' '), band: shaded, lowest, highest }
 }

@@ -1,52 +1,73 @@
-import type { VitalsReading } from '../api/types'
-import { CONSCIOUSNESS, VITAL_SIGNS, alertnessAbnormal, outOfRange, trendPoints } from '../vitals'
+import { getJson } from '../api/client'
+import type { News2Info, VitalsReading } from '../api/types'
+import { usePolling } from '../api/usePolling'
+import { CONSCIOUSNESS, VITAL_SIGNS, alertnessAbnormal, signPoints, trend } from '../vitals'
 import css from './vitals.module.css'
 
 /**
  * A patient's vital signs as large numbers, one cell each: heart rate, breathing, SpO2, blood pressure, temperature
- * and alertness. A value outside its normal range is drawn in the warning colour and says so. With `history`, each
- * cell also draws the trend over that history.
+ * and alertness. A value outside its normal range is coloured by the NEWS2 points it scores (1 amber, 2 orange,
+ * 3 red) and says so in words too, so colour is never the only sign. With `history`, each
+ * cell also draws the trend over that history, with the 0-point band shaded behind it and the lowest and highest
+ * values in words.
  *
  * @param latest  the newest reading (null: nothing measured yet)
  * @param history readings oldest first, for the trend lines
  * @param size    "large" for the patient file, "small" for cards and phones
+ * @param patientId whose readings these are: their NEWS2 SpO2 scale is looked up, so a COPD patient's 90% is not
+ *                  marked as danger (without it, or if the lookup fails, scale 1)
  */
-export function VitalsGrid({ latest, history, size = 'large' }: {
+export function VitalsGrid({ latest, history, size = 'large', patientId }: {
   latest: VitalsReading | null
   history?: VitalsReading[]
   size?: 'large' | 'small'
+  patientId?: string
 }) {
+  const news2 = usePolling(`news2|${patientId ?? ''}`, () => (patientId
+    ? getJson<News2Info>(`/api/patients/${encodeURIComponent(patientId)}/news2`)
+    : Promise.resolve(null)), 60_000)
+  const scale = news2.data?.spo2Scale ?? 1
   if (!latest) {
     return <p className={css.none}>No readings yet.</p>
   }
   return (
     <dl className={`${css.grid} ${size === 'small' ? css.small : ''}`}>
       {VITAL_SIGNS.map((sign) => {
-        const off = outOfRange(sign, latest)
-        const points = history ? trendPoints(history.map((r) => sign.number(r)), 160, 34) : ''
+        const points = signPoints(sign, latest, scale)
+        const off = points > 0
+        const normalText = sign.key === 'spo2' && scale === 2 ? 'Their target 88–92 (lowered)' : sign.normalText
+        const band: [number, number] = sign.key === 'spo2' && scale === 2 ? [88, 92] : [sign.low, sign.high]
+        const line = history ? trend(history.map((r) => sign.number(r)), 160, 34, band) : null
         return (
           <div key={sign.key} className={css.cell}>
             <dt className={css.label}>{sign.label}</dt>
-            <dd className={`${css.value} ${off ? css.off : ''}`}>
+            <dd className={`${css.value} ${off ? css['p' + points] : ''}`}>
               {sign.text(latest)}<span className={css.unit}>{sign.unit}</span>
+              {off && <span className={css.hidden}>, {points} NEWS2 {points === 1 ? 'point' : 'points'}</span>}
             </dd>
-            {points && (
+            {line && line.points && (
               <dd className={css.trend}>
                 <svg viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true">
-                  <polyline points={points} />
+                  {line.band && <rect x="0" y={line.band[0]} width="160" height={line.band[1] - line.band[0]} className={css.band} />}
+                  <polyline points={line.points} />
                 </svg>
+                <span className={css.trendScale}>Ranged {line.lowest} to {line.highest}</span>
               </dd>
             )}
-            {size === 'large' && <dd className={css.note}>{off ? `Outside normal. ${sign.normalText}.` : sign.normalText}</dd>}
+            {size === 'large' && (
+              <dd className={css.note}>
+                {off ? `${points} NEWS2 ${points === 1 ? 'point' : 'points'}. ${normalText}.` : normalText}
+              </dd>
+            )}
           </div>
         )
       })}
       <div className={css.cell}>
         <dt className={css.label}>Alertness</dt>
-        <dd className={`${css.value} ${css.word} ${alertnessAbnormal(latest) ? css.off : ''}`}>
+        <dd className={`${css.value} ${css.word} ${alertnessAbnormal(latest) ? css.p3 : ''}`}>
           {latest.consciousness ? CONSCIOUSNESS[latest.consciousness] : '–'}
         </dd>
-        {size === 'large' && <dd className={css.note}>{alertnessAbnormal(latest) ? 'Not fully alert' : 'Fully alert'}</dd>}
+        {size === 'large' && <dd className={css.note}>{alertnessAbnormal(latest) ? 'Not fully alert. 3 NEWS2 points' : 'Fully alert'}</dd>}
       </div>
     </dl>
   )

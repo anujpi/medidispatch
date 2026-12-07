@@ -22,7 +22,7 @@
   border: 1px solid var(--line); font-size: var(--fs-md); line-height: 1.4; color: var(--text);
 }
 .theirs[data-urgent] p { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 10%, var(--surface)); }
-.theirs[data-urgent] .who { color: var(--critical); font-weight: 600; }
+.theirs[data-urgent] .who { color: var(--critical-ink); font-weight: 600; }
 .who { font-size: var(--fs-xs); color: var(--muted); }
 
 .avatar {
@@ -30,7 +30,7 @@
   font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--text-2);
 }
 .avatar[data-role="CREW"] { background: color-mix(in srgb, var(--link) 15%, var(--surface)); color: var(--link); }
-.avatar[data-role="CONTROL"] { background: color-mix(in srgb, var(--ok) 15%, var(--surface)); color: var(--ok); }
+.avatar[data-role="CONTROL"] { background: color-mix(in srgb, var(--ok) 15%, var(--surface)); color: var(--ok-ink); }
 
 .event {
   align-self: center; font-size: var(--fs-xs); color: var(--muted); background: var(--surface-2);
@@ -61,7 +61,7 @@
 }
 .row button:disabled { opacity: .5; cursor: default; }
 
-.problem { margin: 0; color: var(--critical); font-size: var(--fs-sm); }
+.problem { margin: 0; color: var(--critical-ink); font-size: var(--fs-sm); }
 .closed {
   margin: 0; padding: var(--s4); text-align: center; color: var(--muted); font-size: var(--fs-sm);
   border-top: 1px solid var(--line);

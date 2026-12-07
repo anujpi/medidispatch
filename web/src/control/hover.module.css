@@ -70,7 +70,7 @@
 
 /* tone: the colour says the state (busy, free, offline), the words say it too */
 .busy { color: var(--busy); }
-.free { color: var(--ok); }
+.free { color: var(--ok-ink); }
 .off { color: var(--muted); }
 
 .small {
@@ -95,7 +95,7 @@
   margin: 0;
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--critical);
+  color: var(--critical-ink);
 }
 
 .line {

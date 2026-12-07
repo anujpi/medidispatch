@@ -1,4 +1,4 @@
-import type { Capability, CaseStatus, ResourceType, RiskBand, StaffRole, TripStatus } from './api/types'
+import type { Capability, CaseStatus, FacilityInfo, ResourceType, RiskBand, StaffRole, TripStatus } from './api/types'
 
 /**
  * The service's enum values in the words a dispatcher or a nurse uses. The screens never show raw enum names
@@ -63,14 +63,47 @@ export function clockTime(iso: string): string {
   return CLOCK.format(new Date(iso))
 }
 
+/** A unit as its plate reads, the same everywhere (the chat's lines too): "als-3" becomes "ALS-3". */
+export function plate(unitId: string): string {
+  return unitId.toUpperCase()
+}
+
+/** An age in years; a baby under one is "<1", never "0". */
+export function years(age: number): string {
+  return age < 1 ? '<1' : String(age)
+}
+
+/** "68 F", "<1 M" or "41": age and F or M, short, for lists and cards. "Other" shows the age alone, never "36 O". */
+export function ageSex(age: number, sex: string | null): string {
+  return `${years(age)}${sex === 'FEMALE' || sex === 'MALE' ? ' ' + sex.charAt(0) : ''}`
+}
+
 /** "Asha Rao, 68 F" (or the id for an anonymous patient). */
 export function personLine(name: string | null, fallbackId: string, age: number | null, sex: string | null): string {
   const who = name ?? fallbackId
   if (age === null) return who
-  return `${who}, ${age}${sex ? ' ' + sex.charAt(0) : ''}`
+  return `${who}, ${ageSex(age, sex)}`
 }
 
 /** Whole minutes from one ISO time to another, never negative. */
 export function minutesBetween(fromIso: string, toIso: string): number {
   return Math.max(0, Math.floor((Date.parse(toIso) - Date.parse(fromIso)) / 60_000))
+}
+
+/** Turn-by-turn in the phone's own maps app (Google Maps opens the app on a phone). */
+export function directions(latitude: number, longitude: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`
+}
+
+/**
+ * Why the service chose this hospital, in the order it tries (DestinationChooser): the nearest one with everything
+ * the patient needs and taking patients; then one with it even on diversion; then the nearest emergency department.
+ */
+export function whyHospital(needs: Capability[], hospital: FacilityInfo): string {
+  const care = needs.map((n) => NEED[n].toLowerCase()).join(' and ')
+  const hasAll = needs.every((n) => hospital.capabilities.includes(n))
+  if (needs.length === 0) return hospital.accepting ? 'Nearest hospital taking patients' : 'Nearest hospital'
+  if (hasAll && hospital.accepting) return `Nearest with ${care} care, taking patients`
+  if (hasAll) return `Nearest with ${care} care. On diversion, but has what they need`
+  return `No hospital near has ${care} care. Nearest emergency department`
 }

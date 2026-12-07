@@ -1,18 +1,28 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bell, CircleCheck, List, Map as MapIcon, Radio, Truck } from 'lucide-react'
 import type { CaseInfo, LiveSnapshot, RiskBand } from '../api/types'
 import { useLiveSnapshot } from '../api/useLiveSnapshot'
 import { AppShell } from '../components/AppShell'
 import { ConnectionBadge } from '../components/ConnectionBadge'
 import { TriageTag } from '../components/TriageTag'
-import { CASE_STATUS, UNIT_TYPE, minutesBetween } from '../labels'
+import { CASE_STATUS, UNIT_TYPE, ageSex, minutesBetween, plate } from '../labels'
 import { LiveMap } from '../map/LiveMap'
 import { AlertsPanel } from '../control/AlertsPanel'
 import { CaseDetail } from '../control/CaseDetail'
 import { HoverCard } from '../control/HoverCard'
+import { News2Chip } from '../control/News2Chip'
 import { anchorOf, useHoverCard, type HoverTarget } from '../control/hoverState'
 import { LATE_MINUTES, useAlerts } from '../control/alerts'
 import styles from './pages.module.css'
+
+// the dock's tiles in the theme's quiet ink: in the control room colour means attention, so only the alert badge has it
+const CALM = 'var(--text-2)'
+
+/** Does a search box's text match any of these words (a name, an id, a unit plate)? Empty matches everything. */
+function matches(query: string, ...words: (string | null)[]): boolean {
+  const q = query.trim().toLowerCase()
+  return q === '' || words.some((w) => w !== null && w.toLowerCase().includes(q))
+}
 
 const URGENCY: Record<RiskBand, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
 
@@ -23,9 +33,10 @@ function byUrgency(a: CaseInfo, b: CaseInfo): number {
 
 /**
  * The control room: the dispatcher's overview. A strip of the numbers that matter, the live map, the open cases
- * most urgent first (how long each has waited, which unit is on it), the alerts, and the fleet. A case picked in
- * the list, the map or an alert is marked on both and opens as a card over the map. Neutral by design: colour appears only where something needs
- * attention (urgency, a critical case left waiting).
+ * most urgent first (its NEWS2, how long it has waited, which unit is on it), the alerts, and the fleet. A case
+ * picked in the list, the map or an alert is marked on both and opens in a drawer along the map's right edge; Esc
+ * closes it. The case list and the fleet each have a search box. Neutral by design: colour appears only where
+ * something needs attention (urgency, a critical case left waiting, a new alert), the dock included.
  */
 export function ControlRoomPage() {
   const { snapshot, connected } = useLiveSnapshot()
@@ -38,6 +49,15 @@ export function ControlRoomPage() {
   const card = useHoverCard()
   // the dock scrolls to a section and marks it
   const [at, setAt] = useState<string | null>(null)
+  // Esc closes the case drawer
+  useEffect(() => {
+    if (!picked) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPicked(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [picked])
   const jump = (id: string) => {
     setAt(id)
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -46,11 +66,11 @@ export function ControlRoomPage() {
 
   return (
     <AppShell app="Control room" wide headerEnd={<ConnectionBadge connected={connected} />} dock={[
-      { label: 'City map', icon: <MapIcon size={24} aria-hidden="true" />, onClick: () => jump('city-map'), on: at === 'city-map', tone: 'var(--v-sugar)' },
-      { label: 'Alerts', icon: <Bell size={24} aria-hidden="true" />, onClick: () => jump('alerts-title'), on: at === 'alerts-title', tone: 'var(--v-temp)',
+      { label: 'City map', icon: <MapIcon size={24} aria-hidden="true" />, onClick: () => jump('city-map'), on: at === 'city-map', tone: CALM },
+      { label: 'Alerts', icon: <Bell size={24} aria-hidden="true" />, onClick: () => jump('alerts-title'), on: at === 'alerts-title', tone: CALM,
         badge: alerts.alerts.length },
-      { label: 'Open cases', icon: <List size={24} aria-hidden="true" />, onClick: () => jump('queue-title'), on: at === 'queue-title', tone: 'var(--v-bp)' },
-      { label: 'Fleet', icon: <Truck size={24} aria-hidden="true" />, onClick: () => jump('fleet-title'), on: at === 'fleet-title', tone: 'var(--v-oxygen)' },
+      { label: 'Open cases', icon: <List size={24} aria-hidden="true" />, onClick: () => jump('queue-title'), on: at === 'queue-title', tone: CALM },
+      { label: 'Fleet', icon: <Truck size={24} aria-hidden="true" />, onClick: () => jump('fleet-title'), on: at === 'fleet-title', tone: CALM },
     ]}>
       <div className={styles.pageHeader}>
         <h1>Control room</h1>
@@ -133,15 +153,23 @@ function Queue({ snapshot, selected, onSelect }: {
   selected: string | null
   onSelect: (caseId: string) => void
 }) {
-  const cases = [...snapshot.openCases].sort(byUrgency)
+  const [query, setQuery] = useState('')
+  const unitsOf = (caseId: string) => snapshot.activeTrips.filter((t) => t.caseId === caseId).map((t) => plate(t.unitId))
+  const all = [...snapshot.openCases].sort(byUrgency)
+  const cases = all.filter((c) => matches(query, c.patientName, c.patientId, ...unitsOf(c.id)))
   return (
     <section className={styles.panel} aria-labelledby="queue-title">
       <div className={styles.panelHead}>
         <h2 id="queue-title">Open cases</h2>
-        <span className={styles.count}>{cases.length}</span>
+        <span className={styles.count}>{all.length}</span>
         <span className={styles.panelMeta}>Most urgent first</span>
+        <input type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)}
+               placeholder="Patient or unit" aria-label="Search open cases" />
       </div>
-      {cases.length === 0 && (
+      {all.length > 0 && cases.length === 0 && (
+        <div className={styles.empty}><span>No open case matches "{query.trim()}".</span></div>
+      )}
+      {all.length === 0 && (
         <div className={styles.empty}>
           <CircleCheck size={22} className={styles.emptyIcon} aria-hidden="true" />
           <strong>No open cases</strong>
@@ -161,20 +189,25 @@ function Queue({ snapshot, selected, onSelect }: {
           </thead>
           <tbody>
             {cases.map((c) => {
-              const units = snapshot.activeTrips.filter((t) => t.caseId === c.id).map((t) => t.unitId)
+              const units = unitsOf(c.id)
               const waited = minutesBetween(c.openedAt, snapshot.at)
               const late = c.band === 'CRITICAL' && c.status === 'ALERTED' && waited >= LATE_MINUTES
               return (
                 <tr key={c.id} onClick={() => onSelect(c.id)}
                     className={`${styles.clickable} ${c.band === 'CRITICAL' ? styles.critical : ''} ${
                       c.id === selected ? styles.selectedRow : ''}`}>
-                  <td><TriageTag band={c.band} waiting={c.status === 'ALERTED'} /></td>
+                  <td>
+                    <span className={styles.priority}>
+                      <TriageTag band={c.band} waiting={c.status === 'ALERTED'} />
+                      <News2Chip patientId={c.patientId} />
+                    </span>
+                  </td>
                   <td>
                     <button type="button" className={`${styles.rowButton} ${styles.strong}`}
                             aria-pressed={c.id === selected}>
                       {c.patientName ?? c.patientId}
                     </button>
-                    {c.age !== null && <span className={styles.detail}>{c.age}{c.sex ? ' ' + c.sex.charAt(0) : ''}</span>}
+                    {c.age !== null && <span className={styles.detail}>{ageSex(c.age, c.sex)}</span>}
                   </td>
                   <td className={styles.hideSmall}>{CASE_STATUS[c.status]}</td>
                   <td>
@@ -200,12 +233,17 @@ function Queue({ snapshot, selected, onSelect }: {
 // hovering or focusing a row shows that unit's card next to it
 function Fleet({ snapshot, onHover }: { snapshot: LiveSnapshot; onHover: (target: HoverTarget | null) => void }) {
   const order = { ASSIGNED: 0, AVAILABLE: 1, OFFLINE: 2 }
-  const units = [...snapshot.units].sort((a, b) => order[a.status] - order[b.status] || a.id.localeCompare(b.id))
+  const [query, setQuery] = useState('')
+  const units = [...snapshot.units]
+    .sort((a, b) => order[a.status] - order[b.status] || a.id.localeCompare(b.id))
+    .filter((u) => matches(query, plate(u.id), UNIT_TYPE[u.type], u.driverName))
   return (
     <section className={styles.panel} aria-labelledby="fleet-title">
       <div className={styles.panelHead}>
         <h2 id="fleet-title">Fleet</h2>
-        <span className={styles.count}>{units.length}</span>
+        <span className={styles.count}>{snapshot.units.length}</span>
+        <input type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)}
+               placeholder="Unit, type or driver" aria-label="Search the fleet" />
       </div>
       <table className={`${styles.table} ${styles.compact}`}>
         <thead>
@@ -222,7 +260,7 @@ function Fleet({ snapshot, onHover }: { snapshot: LiveSnapshot; onHover: (target
                 onMouseLeave={() => onHover(null)}
                 onFocus={(e) => onHover({ kind: 'unit', id: u.id, anchor: anchorOf(e.currentTarget) })}
                 onBlur={() => onHover(null)}>
-              <td className={styles.strong}>{u.id}</td>
+              <td className={styles.strong}>{plate(u.id)}</td>
               <td>{UNIT_TYPE[u.type]}</td>
               <td className={styles.right}>
                 <span className={styles.dotCell}>

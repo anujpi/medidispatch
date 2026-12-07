@@ -1,7 +1,6 @@
 import { Route, Routes } from 'react-router'
 import { ControlRoomPage } from './pages/ControlRoomPage'
 import { CrewPage } from './pages/CrewPage'
-import { HomePage } from './pages/HomePage'
 import { HospitalPage } from './pages/HospitalPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PatientFilePage } from './pages/PatientFilePage'
@@ -31,7 +30,6 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireLogin />}>
-        <Route path="/" element={<HomePage />} />
         <Route path="/control" element={<ControlRoomPage />} />
         <Route path="/control/patients/:patientId" element={<PatientFilePage />} />
         <Route path="/hospital/:facilityId" element={<HospitalPage />} />

@@ -6,18 +6,19 @@ import { useDriveMinutes } from '../api/useDriveMinutes'
 import { usePolling } from '../api/usePolling'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { CASE_STATUS, NEED, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween } from '../labels'
+import { CASE_STATUS, NEED, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, plate, years } from '../labels'
 import type { LatLon } from '../map/routes'
 import styles from '../pages/pages.module.css'
 import css from './control.module.css'
 import { ChatPanel } from '../components/ChatPanel'
 import chat from '../components/chat.module.css'
 import { CaseActions, OutOfService } from './CaseActions'
+import { News2Chip } from './News2Chip'
 
 /**
- * The picked case, as a card over the map: who the patient is, how long they have waited, and every unit on the
+ * The picked case, as a drawer along the map's right edge (Esc or the cross closes it): who the patient is, how long they have waited, and every unit on the
  * case with where it is heading, when it should get there, and how to call its driver. The dispatcher's overrides
- * (send another unit, cancel, take a unit out of service) are here too.
+ * (send a unit or a different one, cancel, take a unit out of service) are here too.
  */
 export function CaseDetail({ snapshot, openCase, onClose }: {
   snapshot: LiveSnapshot
@@ -32,13 +33,14 @@ export function CaseDetail({ snapshot, openCase, onClose }: {
       <div className={css.detailHead}>
         <h2 id="detail-title">{c.patientName ?? c.patientId}</h2>
         <TriageTag band={c.band} waiting={c.status === 'ALERTED'} />
+        <News2Chip patientId={c.patientId} />
         <button type="button" className={`${css.iconButton} ${css.close}`} aria-label="Close" onClick={onClose}>
           <X size={16} aria-hidden="true" />
         </button>
       </div>
       <dl className={`${styles.details} ${css.detailFacts}`}>
         <dt>Patient</dt>
-        <dd>{c.age !== null ? `${c.age}${c.sex ? ', ' + c.sex.toLowerCase() : ''}` : 'Unknown'}</dd>
+        <dd>{c.age !== null ? `${years(c.age)}${c.sex ? ', ' + c.sex.toLowerCase() : ''}` : 'Unknown'}</dd>
         <dt>Status</dt>
         <dd>{CASE_STATUS[c.status]}</dd>
         <dt>Opened</dt>
@@ -71,7 +73,7 @@ function UnitOnCase({ trip, snapshot, openCase }: { trip: TripInfo; snapshot: Li
   return (
     <li className={css.unitRow}>
       <div className={css.unitLine}>
-        <span className={styles.strong}>{trip.unitId}</span>
+        <span className={styles.strong}>{plate(trip.unitId)}</span>
         {unit && <span className={styles.muted}>{UNIT_TYPE[unit.type]}</span>}
         {trip.role === 'SUPPORT' && <span className={styles.chip}>Support</span>}
         {unit && target && (
@@ -98,7 +100,7 @@ function LatestVitals({ patientId }: { patientId: string }) {
   const vitals = usePolling(`latest|${patientId}`,
     () => getJson<VitalsReading[]>(`/api/patients/${encodeURIComponent(patientId)}/vitals?hours=1`), 15_000)
   const readings = vitals.data ?? []
-  return <VitalsGrid latest={readings.length > 0 ? readings[readings.length - 1] : null} size="small" />
+  return <VitalsGrid latest={readings.length > 0 ? readings[readings.length - 1] : null} size="small" patientId={patientId} />
 }
 
 // the drive time to where the unit is going

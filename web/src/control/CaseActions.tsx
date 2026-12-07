@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError, postJson } from '../api/client'
+import { postJson, problemText } from '../api/client'
 import type { CaseInfo, LiveSnapshot } from '../api/types'
-import { UNIT_TYPE } from '../labels'
+import { UNIT_TYPE, plate } from '../labels'
 import css from './control.module.css'
 
 type Mode = 'none' | 'send' | 'cancel'
@@ -27,10 +27,14 @@ export function CaseActions({ snapshot, openCase }: { snapshot: LiveSnapshot; op
     return null                                       // on the way to hospital: nothing to override
   }
 
+  // sending replaces the main unit (it is freed): the button says so, so nobody frees an ambulance meaning to add one
+  const current = snapshot.activeTrips.find((t) => t.caseId === openCase.id && t.role === 'PRIMARY')
+  const sendLabel = current ? 'Send a different unit' : 'Send a unit'
+
   if (mode === 'none') {
     return (
       <div className={css.actions}>
-        {canSend && <button type="button" className={css.small} onClick={() => setMode('send')}>Send another unit</button>}
+        {canSend && <button type="button" className={css.small} onClick={() => setMode('send')}>{sendLabel}</button>}
         {canCancel && (
           <button type="button" className={`${css.small} ${css.danger}`} onClick={() => setMode('cancel')}>Cancel case</button>
         )}
@@ -54,20 +58,22 @@ export function CaseActions({ snapshot, openCase }: { snapshot: LiveSnapshot; op
 
   return (
     <form className={css.actionForm} onSubmit={submit}>
-      <h3>{mode === 'send' ? 'Send another unit' : 'Cancel this case'}</h3>
+      <h3>{mode === 'send' ? sendLabel : 'Cancel this case'}</h3>
       {mode === 'send' && (
         <select className={css.field} required value={unitId} onChange={(e) => setUnitId(e.target.value)}
                 aria-label="Unit to send">
           <option value="">{free.length === 0 ? 'No unit is free' : 'Choose a free unit'}</option>
           {free.map((f) => (
             <option key={f.unit.id} value={f.unit.id}>
-              {f.unit.id}, {UNIT_TYPE[f.unit.type]}, {f.km.toFixed(1)} km
+              {plate(f.unit.id)}, {UNIT_TYPE[f.unit.type]}, {f.km.toFixed(1)} km
             </option>
           ))}
         </select>
       )}
       {mode === 'send' && (
-        <p className={css.formNote}>The unit on the way now, if any, is freed.</p>
+        <p className={css.formNote}>
+          {current ? `${plate(current.unitId)} is taken off this case and freed.` : 'No unit is on this case yet.'}
+        </p>
       )}
       {mode === 'cancel' && (
         <p className={css.formNote}>Every unit on this case is freed. If the readings stay bad, a new case opens.</p>
@@ -132,7 +138,7 @@ function useCall(done: () => void) {
         },
         (e: unknown) => {
           setBusy(false)
-          setError(e instanceof ApiError ? e.message : String(e))
+          setError(problemText(e))
         },
       )
     },

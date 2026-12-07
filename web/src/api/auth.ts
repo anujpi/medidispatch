@@ -85,7 +85,7 @@ export function canOpen(session: Session, path: string): boolean {
 
 /** The words for a role, in the header. */
 export const ROLE_NAME: Record<Role, string> = {
-  OPERATOR: 'Control room',
+  OPERATOR: 'Dispatcher',
   HOSPITAL: 'Hospital',
   CREW: 'Crew',
   PATIENT: 'Patient',

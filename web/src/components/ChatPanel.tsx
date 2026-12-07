@@ -16,7 +16,13 @@ const POLL_MS = 2_000
  * when the service has it; if sending fails it goes back into the box with the reason.
  */
 // ponytail: polling every 2 s; a per-case SSE stream would be instant and allow a typing indicator.
-export function ChatPanel({ caseId, as, header }: { caseId: string; as: Writer; header?: ReactNode }) {
+export function ChatPanel({ caseId, as, header, quick }: {
+  caseId: string
+  as: Writer
+  header?: ReactNode
+  /** one-tap replies in place of the writer's usual ones, e.g. the crew's for where the trip is */
+  quick?: string[]
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [open, setOpen] = useState(true)
   const [draft, setDraft] = useState('')
@@ -77,7 +83,7 @@ export function ChatPanel({ caseId, as, header }: { caseId: string; as: Writer; 
       {open ? (
         <form className={css.compose} onSubmit={(e) => { e.preventDefault(); void send(draft) }}>
           <div className={css.quick}>
-            {QUICK[as].map((q) => <button key={q} type="button" onClick={() => void send(q)}>{q}</button>)}
+            {(quick ?? QUICK[as]).map((q) => <button key={q} type="button" onClick={() => void send(q)}>{q}</button>)}
           </div>
           {problem && <p role="alert" className={css.problem}>{problem}</p>}
           <div className={css.row}>

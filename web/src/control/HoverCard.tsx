@@ -3,7 +3,7 @@ import { getJson } from '../api/client'
 import type { CaseInfo, FacilityInfo, LiveSnapshot, MedicalRecordInfo, News2Info, UnitCard } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { TriageTag } from '../components/TriageTag'
-import { BAND, CASE_STATUS, NEED, STAFF_ROLE, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, personLine } from '../labels'
+import { BAND, CASE_STATUS, NEED, STAFF_ROLE, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, personLine, plate } from '../labels'
 import css from './hover.module.css'
 import type { Anchor, HoverTarget } from './hoverState'
 
@@ -78,10 +78,10 @@ function UnitBody({ unitId }: { unitId: string }) {
       <div className={css.head}>
         <span className={`${css.icon} ${tone}`}>{icon}</span>
         <div className={css.title}>
-          <strong>{person ? person.name : card.id.toUpperCase()}</strong>
+          <strong>{person ? person.name : plate(card.id)}</strong>
           <span className={css.sub}>
             {person
-              ? [card.id.toUpperCase(), person.qualification].filter((x) => x).join(' · ')
+              ? [plate(card.id), person.qualification].filter((x) => x).join(' · ')
               : [UNIT_TYPE[card.type], card.vehicleNumber].filter((x) => x).join(' · ')}
           </span>
         </div>
@@ -171,7 +171,7 @@ function CaseBody({ openCase: c, snapshot }: { openCase: CaseInfo; snapshot: Liv
     () => getJson<News2Info>(`/api/patients/${c.patientId}/news2`), 15_000)
   let coming: string | null = null
   for (const t of snapshot.activeTrips) {
-    if (t.caseId === c.id && t.role === 'PRIMARY') coming = `${t.unitId.toUpperCase()} ${TRIP_STATUS[t.status].toLowerCase()}`
+    if (t.caseId === c.id && t.role === 'PRIMARY') coming = `${plate(t.unitId)} ${TRIP_STATUS[t.status].toLowerCase()}`
   }
   const waited = minutesBetween(c.openedAt, snapshot.at)
   const allergies = record.data ? record.data.allergies.map((a) => a.substance) : []

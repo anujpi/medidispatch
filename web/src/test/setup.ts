@@ -7,6 +7,9 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { saveSession } from '../api/auth'
 import { setLiveOpener } from '../api/liveFeed'
 
+// jsdom measures nothing, so it has no ResizeObserver; the maps ask for one
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
+
 beforeEach(() => {
   saveSession({ token: 'test-token', role: 'OPERATOR', facilityId: null, unitId: null,
     expiresAt: '2999-01-01T00:00:00Z' })

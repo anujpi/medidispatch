@@ -36,14 +36,15 @@ describe("the dispatcher's overrides in the case card", () => {
   it('sends the unit the dispatcher chose, with the reason', async () => {
     const { card, fetchMock } = openAshasCard({ '/api/cases/c-critical/send': [200, {}] })
 
-    fireEvent.click(card.getByRole('button', { name: 'Send another unit' }))
+    fireEvent.click(card.getByRole('button', { name: 'Send a different unit' }))
+    expect(card.getByText('ALS-1 is taken off this case and freed.')).toBeInTheDocument()   // says what it frees
     const choice = card.getByRole('combobox', { name: 'Unit to send' })
-    expect(within(choice).getByRole('option', { name: /bls-1, BLS ambulance, \d+\.\d km/ })).toBeInTheDocument()
+    expect(within(choice).getByRole('option', { name: /BLS-1, BLS ambulance, \d+\.\d km/ })).toBeInTheDocument()
     fireEvent.change(choice, { target: { value: 'bls-1' } })
     fireEvent.change(card.getByRole('textbox', { name: 'Reason' }), { target: { value: 'closer by road' } })
     fireEvent.click(card.getByRole('button', { name: 'Send unit' }))
 
-    expect(await card.findByRole('button', { name: 'Send another unit' })).toBeInTheDocument()   // form closed
+    expect(await card.findByRole('button', { name: 'Send a different unit' })).toBeInTheDocument()   // form closed
     expect(posts(fetchMock)).toEqual([['/api/cases/c-critical/send', { unitId: 'bls-1', reason: 'closer by road' }]])
   })
 

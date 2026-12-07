@@ -2,10 +2,9 @@
    lakes are tints of the sugar and oxygen colours. Motion: ambulances drive, pins pulse, two cards bob, the help
    button breathes; all of it stops under reduced motion. */
 
-.page {
-  position: relative; min-height: 100vh; overflow: hidden; background: var(--bg); color: var(--text);
-  font-family: var(--font);
-}
+.page { background: var(--bg); color: var(--text); font-family: var(--font); }
+/* the first screen: the map behind, the words and the phone in front */
+.top { position: relative; min-height: 100vh; overflow: hidden; padding-bottom: 64px; }
 
 .map { position: absolute; inset: 0; width: 100%; height: 100%; }
 .grid { fill: none; stroke: color-mix(in srgb, var(--line) 80%, var(--bg)); stroke-width: 1; }
@@ -17,7 +16,7 @@
 .traffic { position: absolute; inset: 0; pointer-events: none; }
 .ambulance {
   position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center;
-  background: var(--surface); border: 2px solid var(--critical); color: var(--critical);
+  background: var(--surface); border: 2px solid var(--critical); color: var(--critical-ink);
   box-shadow: 0 6px 14px color-mix(in srgb, var(--critical) 25%, transparent);
   offset-rotate: 0deg; animation: drive 14s linear infinite;
 }
@@ -44,7 +43,7 @@
 }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 17px; letter-spacing: -.01em; }
 .spacer { flex: 1; }
-.signIn { color: var(--text-2); text-decoration: none; font-size: var(--fs-md); font-weight: 600; }
+.signIn { color: var(--text-2); text-decoration: none; font-size: var(--fs-md); font-weight: 600; white-space: nowrap; }
 
 .go {
   display: inline-flex; align-items: center; gap: 12px; height: 52px; padding: 0 8px 0 22px; border-radius: 16px;
@@ -61,7 +60,12 @@
 }
 .go:focus-visible, .ghost:focus-visible, .signIn:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
-.hero { position: relative; z-index: 1; width: min(660px, calc(100% - 48px)); margin: 120px 0 0 80px; }
+/* words left, phone right; a grid, so nothing ever lies over the words */
+.heroGrid {
+  position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 660px) auto; justify-content: space-between;
+  align-items: center; gap: 48px; max-width: 1240px; margin: 64px auto 0; padding: 0 80px;
+}
+.hero { min-width: 0; }
 .hero h1 { margin: 0 0 20px; font-size: 84px; line-height: .95; letter-spacing: -.045em; font-weight: 900; }
 .hero p { margin: 0 0 30px; max-width: 470px; font-size: 18px; line-height: 1.55; color: var(--text-2); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -71,9 +75,10 @@
   border-radius: 16px; background: var(--surface); box-shadow: 0 14px 34px rgba(40, 30, 20, .14);
   animation: bob 5s ease-in-out infinite;
 }
-/* both overlap the phone's edges, in front of it */
-.float[data-n="0"] { right: 360px; top: 440px; animation-delay: -2s; }
-.float[data-n="1"] { right: 36px; top: 170px; }
+/* both overlap the phone's edges, in front of it; they only fit on a wide screen */
+.stage { position: relative; }
+.float[data-n="0"] { left: -170px; top: 290px; animation-delay: -2s; }
+.float[data-n="1"] { right: -60px; top: 70px; }
 .float i { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; }
 .float b { display: block; font-size: 13px; }
 .float small { color: var(--muted); font-size: 12px; }
@@ -82,16 +87,16 @@
 @keyframes bob { 50% { transform: translateY(-8px); } }
 
 .phone {
-  position: absolute; z-index: 1; right: 150px; top: 108px; width: 300px; height: 620px; box-sizing: border-box; padding: 10px;
-  border-radius: 46px; background: #111; transform: rotate(-3deg);
+  position: relative; width: 300px; height: 620px; box-sizing: border-box; padding: 10px;
+  border-radius: 46px; background: #111; transform: rotate(-3deg);   /* a phone is black in every theme */
   box-shadow: 0 40px 80px rgba(40, 30, 20, .28), 0 0 0 1px rgba(0, 0, 0, .4);
 }
 .screen { position: relative; width: 100%; height: 100%; border-radius: 37px; overflow: hidden; background: var(--surface-2); }
 .phoneMap { position: absolute; inset: 0; width: 100%; height: 100%; }
 .route { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1 9; }
 .youHalo { fill: var(--accent); opacity: .16; }
-.you { fill: var(--accent); stroke: #fff; stroke-width: 3; }
-.unit { fill: #fff; stroke: var(--critical); stroke-width: 2.5; }
+.you { fill: var(--accent); stroke: var(--surface); stroke-width: 3; }
+.unit { fill: var(--surface); stroke: var(--critical); stroke-width: 2.5; }
 .unitCross { stroke: var(--critical); stroke-width: 2.5; stroke-linecap: round; }
 .eta {
   position: absolute; left: 14px; top: 40px; padding: 8px 12px; border-radius: 14px; background: var(--text); color: var(--bg);
@@ -122,18 +127,41 @@
 }
 @keyframes breathe { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--critical) 6%, transparent); } }
 
-/* a narrower window: the phone and the cards make room for the words */
-@media (max-width: 1180px) {
-  .phone { right: 40px; transform: rotate(-3deg) scale(.85); transform-origin: top right; }
-  .float[data-n="1"] { display: none; }
+/* ---- below the first screen: the answers before a phone number ---- */
+.section { max-width: 1240px; margin: 0 auto; padding: 72px 80px 0; }
+.section h2 { margin: 0 0 28px; font-size: 36px; line-height: 1.1; letter-spacing: -.03em; font-weight: 800; }
+.story { margin: 0; padding: 28px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.facts h3 { margin: 0 0 8px; font-size: 19px; letter-spacing: -.01em; }
+.facts p { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.55; max-width: 38ch; }
+.end {
+  max-width: 1240px; margin: 0 auto; padding: 72px 80px 80px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px;
+  color: var(--muted);
 }
+
+/* a narrower window: the cards go, then the words get smaller */
+@media (max-width: 1280px) {
+  .float { display: none; }
+}
+@media (max-width: 1100px) {
+  .heroGrid, .section, .end { padding-left: 40px; padding-right: 40px; }
+  .hero h1 { font-size: 64px; }
+}
+/* a phone: one column, the phone upright under the buttons, Sign in stays as words */
 @media (max-width: 900px) {
   .nav { margin: 12px; }
-  .signIn, .goSmall { display: none; }
-  .hero { margin: 64px 24px 0; }
+  .goSmall { display: none; }
+  .traffic { display: none; }          /* on a narrow screen the ambulances would drive behind the words */
+  .heroGrid { grid-template-columns: 1fr; margin-top: 48px; padding: 0 24px; gap: 40px; }
   .hero h1 { font-size: 52px; }
   .hero p { font-size: 16px; }
-  .phone, .float { display: none; }
+  .stage { justify-self: center; }
+  .phone { width: 270px; height: 560px; transform: none; }
+  .section, .end { padding-left: 24px; padding-right: 24px; }
+  .section { padding-top: 56px; }
+  .section h2 { font-size: 28px; }
+  .story { padding: 20px 8px; }
+  .facts { grid-template-columns: 1fr; gap: 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

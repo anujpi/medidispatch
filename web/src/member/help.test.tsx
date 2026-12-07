@@ -6,7 +6,7 @@ import type { HelpInfo } from '../api/types'
 import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch } from '../test/fakes'
 import { COUNTDOWN_SECONDS } from './CountdownPage'
-import { HOLD_MS } from './HoldButton'
+import { HOLD_MS } from './useHold'
 
 const PATIENT = { token: 'pat', role: 'PATIENT', facilityId: null, unitId: null, patientId: 'm-1',
   expiresAt: '2999-01-01T00:00:00Z' } as const
@@ -84,6 +84,61 @@ describe('asking for help', () => {
     expect(await screen.findByRole('heading', { name: 'Ambulance arriving in 6 min' })).toBeInTheDocument()
   })
 
+  it('says where help is going: home when location is off; sending now is the first, big choice', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME] }))
+    openAt('/patient/m-1/sos')
+
+    expect(screen.getByText(/Sending to your home address/)).toBeInTheDocument()
+    const choices = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(choices.indexOf('Send help now')).toBeLessThan(choices.indexOf("Cancel, I'm all right"))
+  })
+
+  it('says where help is going once the phone knows where it is', async () => {
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+      getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 12.9, longitude: 77.6 } } as GeolocationPosition) } })
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME] }))
+    openAt('/patient/m-1/sos')
+
+    expect(await screen.findByText(/Sending to where you are now/)).toBeInTheDocument()
+  })
+
+  it('after "Help has been sent" it moves on to who is coming by itself', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/me/help': [201, COMING],
+      '/api/patients/m-1/help': [200, COMING] }))
+    openAt('/patient/m-1/sos')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send help now' }))
+    expect(await screen.findByRole('heading', { name: 'Help has been sent' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ambulance arriving in 6 min' }, { timeout: 4000 })).toBeInTheDocument()
+  })
+
+  it('the other member tabs have the round hold-for-help button too; Home has its own big one', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/me/settings': [200, {}] }))
+    openAt('/patient/m-1/settings')
+    const hold = await screen.findByRole('button', { name: 'Hold for help' })
+
+    vi.useFakeTimers()
+    fireEvent.click(hold)                                       // a tap is not enough
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(screen.queryByText('Sending help in')).not.toBeInTheDocument()
+    fireEvent.keyDown(hold, { key: 'Enter' })
+    act(() => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(screen.getByText('Sending help in')).toBeInTheDocument()
+  })
+
+  it('reads the count out at 10, 5, 3, 2 and 1, not every second', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME] }))
+    vi.useFakeTimers()
+    const { container } = openAt('/patient/m-1/sos')
+    const said = () => container.querySelector('[aria-live="assertive"]')?.textContent
+
+    expect(said()).toBe('10')
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(said()).toBe('')
+    for (let i = 0; i < 4; i++) act(() => { vi.advanceTimersByTime(1000) })   // one tick per render
+    expect(said()).toBe('5')
+  })
+
   it('if the service cannot be reached, it offers 108', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/me/help': [503, {}] }))
     openAt('/patient/m-1/sos')
@@ -112,6 +167,15 @@ describe('help is coming', () => {
     expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
     expect(screen.getByLabelText('Unit bls-3')).toHaveTextContent('BLS-3')
     expect(screen.getByRole('img', { name: 'Step 2 of 4: On the way' })).toBeInTheDocument()
+  })
+
+  it('with no driver yet, the hospital pill says just "Call hospital"; its label has the full name', async () => {
+    const noDriver = { ...COMING, driverName: null, hospitalName: 'St. Martha\'s Hospital, Nrupathunga Road', hospitalPhone: '+91 80 2222 1111' }
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, noDriver] }))
+    openAt('/patient/m-1/help')
+
+    const call = await screen.findByRole('link', { name: "Call St. Martha's Hospital, Nrupathunga Road" })
+    expect(call).toHaveTextContent(/^Call hospital$/)
   })
 
   it('the sheet pulls up and down; the handle does it too', async () => {

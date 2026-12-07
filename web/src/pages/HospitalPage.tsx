@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { CircleCheck, Phone } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { ApiError, getJson, putJson } from '../api/client'
+import { getJson, problemText, putJson } from '../api/client'
 import type { FacilityInfo, InboundPatient } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { AppShell } from '../components/AppShell'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { NEED, UNIT_TYPE } from '../labels'
+import { NEED, UNIT_TYPE, ageSex, plate } from '../labels'
 import styles from './pages.module.css'
 import css from './screens.module.css'
 
@@ -98,27 +98,30 @@ function Arrival({ patient: p, fetchedAt }: { patient: InboundPatient; fetchedAt
         <div className={css.arrivalWho}>
           <TriageTag band={p.band} />
           <h3><Link to={`patients/${encodeURIComponent(p.patientId)}`}>{p.patientName ?? p.patientId}</Link></h3>
-          {p.age !== null && <span className={styles.muted}>{p.age}{p.sex ? ' ' + p.sex.charAt(0) : ''}</span>}
-          <span className={css.arrivalUnit}>{p.unitId}, {UNIT_TYPE[p.unitType]}, {p.distanceKm.toFixed(1)} km away</span>
+          {p.age !== null && <span className={styles.muted}>{ageSex(p.age, p.sex)}</span>}
+          <span className={css.arrivalUnit}>{plate(p.unitId)}, {UNIT_TYPE[p.unitType]}, {p.distanceKm.toFixed(1)} km away</span>
         </div>
         <p className={css.arrivalNeeds}>
           {p.needs.length > 0 ? `Needs ${p.needs.map((n) => NEED[n].toLowerCase()).join(' and ')} care` : 'No special needs given'}
         </p>
-        <VitalsGrid latest={p.latestVitals} size="small" />
+        <VitalsGrid latest={p.latestVitals} size="small" patientId={p.patientId} />
       </div>
     </article>
   )
 }
 
-// accepting or on diversion; the switch shows the new value at once, then the service's own answer takes over
+// accepting or on diversion; the switch shows the new value at once, then the service's own answer takes over.
+// Going on diversion turns ambulances away, so it asks first; coming back off it does not.
 function DiversionSwitch({ hospital, fetched }: { hospital: FacilityInfo; fetched: unknown }) {
   const [changed, setChanged] = useState<{ value: boolean; whileShowing: unknown } | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
   const accepting = changed && changed.whileShowing === fetched ? changed.value : hospital.accepting
 
   const flip = () => {
     const next = !accepting
+    setAsking(false)
     setBusy(true)
     setProblem(null)
     putJson(`/api/facilities/${encodeURIComponent(hospital.id)}/accepting`, { accepting: next }).then(
@@ -127,7 +130,7 @@ function DiversionSwitch({ hospital, fetched }: { hospital: FacilityInfo; fetche
         setBusy(false)
       },
       (e: unknown) => {
-        setProblem(e instanceof ApiError ? e.message : String(e))
+        setProblem(problemText(e))
         setBusy(false)
       },
     )
@@ -141,9 +144,19 @@ function DiversionSwitch({ hospital, fetched }: { hospital: FacilityInfo; fetche
         {problem && <span role="alert" className={css.switchProblem}>{problem}</span>}
       </span>
       <button type="button" role="switch" aria-checked={accepting} aria-label="Accepting new patients"
-              className={css.switch} disabled={busy} onClick={flip}>
+              className={css.switch} disabled={busy || asking} onClick={accepting ? () => setAsking(true) : flip}>
         <span className={css.knob} />
       </button>
+      {asking && (
+        <div className={css.confirm} role="alertdialog" aria-label="Go on diversion?">
+          <strong>Go on diversion?</strong>
+          <span>New ambulances will go to other hospitals until you switch back.</span>
+          <div className={css.confirmButtons}>
+            <button type="button" className={css.confirmYes} onClick={flip} autoFocus>Yes, go on diversion</button>
+            <button type="button" className={css.confirmNo} onClick={() => setAsking(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

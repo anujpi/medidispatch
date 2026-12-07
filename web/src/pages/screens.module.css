@@ -171,18 +171,53 @@
 }
 
 .switchText strong {
-  color: var(--ok);
+  color: var(--ok-ink);
   font-size: var(--fs-md);
 }
 
 .switchBoxOff .switchText strong {
-  color: var(--high);
+  color: var(--high-ink);
 }
 
 .switchProblem {
-  color: var(--critical);
+  color: var(--critical-ink);
   font-weight: 500;
 }
+
+/* "Go on diversion?": a small card under the switch, the yes solid, cancel quiet */
+.switchBox { position: relative; }
+.confirm {
+  position: absolute;
+  top: calc(100% + var(--s2));
+  right: 0;
+  z-index: 5;
+  width: 300px;
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  animation: confirmIn 150ms ease-out;
+}
+.confirm strong { color: var(--text); font-size: var(--fs-md); }
+.confirmButtons { display: flex; gap: var(--s2); margin-top: var(--s2); }
+.confirmYes, .confirmNo {
+  height: var(--control);
+  padding: 0 var(--s3);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.confirmYes { border: none; background: var(--text); color: var(--bg); }
+.confirmNo { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); }
+.confirmYes:focus-visible, .confirmNo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@keyframes confirmIn { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .confirm { animation: none; } }
 
 /* the switch: a 46×26 track, the knob slides right when on */
 .switch {
@@ -352,6 +387,61 @@
   opacity: 0.85;
 }
 
+.instructionWhy {
+  font-size: var(--fs-sm);
+  opacity: 0.85;
+}
+
+/* on the dark card: a light pill that hands the road over to the phone's maps app */
+.openMaps {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  margin-top: var(--s1);
+  padding: 0 var(--s4);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  transition: transform 150ms ease-out;
+}
+.openMaps:hover { text-decoration: none; }
+.openMaps:active { transform: scale(0.97); }
+.openMaps:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
+
+/* the road, small: the crew glances, the maps app drives */
+.crewMap {
+  position: relative;
+  height: 200px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  isolation: isolate;            /* Leaflet's panes stay under the sticky header */
+}
+
+/* loading: the shape of the call, before it arrives */
+.skeleton {
+  display: block;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  animation: breathe 1.2s ease-in-out infinite alternate;
+}
+.skeletonTop { height: 28px; width: 50%; }
+.skeletonCard { height: 150px; border-radius: 16px; }
+.skeletonMap { height: 200px; }
+@keyframes breathe { to { opacity: 0.55; } }
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .instructionMinutes {
   font-size: 40px;
   font-weight: 700;
@@ -422,9 +512,67 @@
   background: var(--hover);
 }
 
+/* finishing a call stands apart from taking them to hospital, so the two are never one slip apart */
+.finishApart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.finishOr {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+/* slide to finish: a track with the words, a round handle to drag to the end */
+.swipe {
+  position: relative;
+  height: 60px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  touch-action: pan-y;
+  user-select: none;
+}
+.swipeText {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-left: 52px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+.swipeHandle {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: grab;
+  touch-action: none;
+  transition: transform 250ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.swiping .swipeHandle { transition: none; cursor: grabbing; }
+.swipeHandle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.swipeHandle:disabled { cursor: progress; }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  .swipeHandle, .openMaps { transition: none; }
+}
+
 .stepProblem {
   margin: 0;
-  color: var(--critical);
+  color: var(--critical-ink);
   font-size: var(--fs-sm);
   font-weight: 500;
 }

@@ -168,7 +168,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--ok);
+  color: var(--ok-ink);
   font-size: var(--fs-md);
   font-weight: 600;
   animation: pop .2s ease-out;
@@ -233,7 +233,7 @@
 
 .problem {
   margin: 0;
-  color: var(--critical);
+  color: var(--critical-ink);
   font-size: var(--fs-sm);
   font-weight: 500;
 }

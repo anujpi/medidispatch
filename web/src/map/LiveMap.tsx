@@ -2,7 +2,7 @@ import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useEffect, useRef } from 'react'
 import type { LiveSnapshot } from '../api/types'
-import { BAND, UNIT_TYPE } from '../labels'
+import { BAND, UNIT_TYPE, plate } from '../labels'
 import css from './map.module.css'
 import { ahead, askRoute, type LatLon, type Leg } from './routes'
 import { TILE_CREDIT, TILE_MAX_NATIVE_ZOOM, tileUrl } from './tiles'
@@ -43,6 +43,10 @@ interface Drawn {
   fitted: boolean
   panned: string | null
 }
+
+
+/** How wide the case drawer is that opens over the map's right edge (control.module.css .detail). */
+export const DRAWER_PX = 360
 
 /**
  * The live city on a map: hospitals and clinics as crosses (faded on diversion), each open case as a dot in its
@@ -146,7 +150,7 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
     const state = u.status === 'ASSIGNED' ? css.busy : u.status === 'OFFLINE' ? css.offline : ''
     unitSpots.push({
       id: u.id, at: [u.latitude, u.longitude], size: 10, z: 500, look: `${css.unit} ${state}`,
-      tip: `${u.id}, ${UNIT_TYPE[u.type]}`,
+      tip: `${plate(u.id)}, ${UNIT_TYPE[u.type]}`,
     })
   }
   place(d.map, d.units, unitSpots, undefined, onHover && { kind: 'unit', fire: onHover })
@@ -165,12 +169,12 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
     d.fitted = true
   }
 
-  // a case selected (in the list or here) is brought into view, once
+  // a case selected (in the list or here) is brought into view, once, clear of the case drawer on the right
   if (selectedCaseId !== d.panned) {
     d.panned = selectedCaseId
     const c = s.openCases.find((one) => one.id === selectedCaseId)
-    if (c && !d.map.getBounds().contains([c.latitude, c.longitude])) {
-      d.map.panTo([c.latitude, c.longitude])
+    if (c) {
+      d.map.panInside([c.latitude, c.longitude], { paddingTopLeft: [40, 40], paddingBottomRight: [DRAWER_PX + 40, 40] })
     }
   }
 }

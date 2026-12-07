@@ -3,7 +3,7 @@ import type { ApiError } from '../api/client'
 import styles from './components.module.css'
 
 /**
- * An API failure in words. "Cannot reach the dispatch service" (it is down, or the network is) is a different
+ * An API failure in words. "Can't reach MediDispatch" (the service is down, or the network is) is a different
  * problem from "not found" (a wrong id), and whoever looks at the screen should know which. A 403 shows the
  * service's own words for why ("This patient isn't coming to ...").
  *
@@ -13,8 +13,8 @@ export function ErrorPanel({ error, notFound }: { error: ApiError; notFound?: st
   let title: string
   let detail: string
   if (error.unreachable) {
-    title = 'Cannot reach the dispatch service'
-    detail = 'Retrying automatically. Check that the service is running.'
+    title = "Can't reach MediDispatch"
+    detail = 'Trying again by itself. Check your connection.'
   } else if (error.status === 403) {
     title = 'This is closed to you'
     detail = error.message
@@ -22,7 +22,7 @@ export function ErrorPanel({ error, notFound }: { error: ApiError; notFound?: st
     title = notFound ?? 'Not found'
     detail = 'Check the id in the address.'
   } else {
-    title = `The service refused the request (${error.status})`
+    title = "That didn't work"
     detail = error.message
   }
   return (

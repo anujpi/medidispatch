@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Ambulance } from 'lucide-react'
+import { Ambulance, Navigation } from 'lucide-react'
 import { useParams } from 'react-router'
-import { ApiError, getJson, postJson } from '../api/client'
+import { getJson, postJson, problemText } from '../api/client'
 import type { Capability, CaseInfo, FacilityInfo, TripInfo, UnitInfo, VitalsReading } from '../api/types'
 import { useDriveMinutes } from '../api/useDriveMinutes'
 import { usePolling } from '../api/usePolling'
@@ -9,9 +9,12 @@ import { AppShell } from '../components/AppShell'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { NEED, UNIT_TYPE } from '../labels'
+import { NEED, UNIT_TYPE, ageSex, directions, plate, whyHospital } from '../labels'
 import styles from './pages.module.css'
 import { ChatPanel } from '../components/ChatPanel'
+import { HelpMap } from '../member/HelpMap'
+import { SwipeToFinish } from './SwipeToFinish'
+import { crewQuick } from '../api/chat'
 import chat from '../components/chat.module.css'
 import css from './screens.module.css'
 
@@ -41,9 +44,10 @@ async function loadCall(unitId: string): Promise<Call> {
 }
 
 /**
- * The crew's phone: one plain instruction (where to go next, and how long it takes by road), the patient and their
- * latest vitals, and one large button for the next step: accept, arrived, take to hospital (with what the patient
- * needs) or finish, handed over. Every step is safe to repeat, so a tap on a weak network can simply be tried again.
+ * The crew's phone: one plain instruction (where to go next, how long it takes by road, why that hospital, and a link
+ * that opens the phone's own maps), a small map of the road, the patient and their latest vitals, and the next step:
+ * accept, arrived or take to hospital (with what the patient needs) as one large button; finishing the call, which
+ * cannot be undone, as a slide to the end. Every step is safe to repeat, so a tap on a weak network can be tried again.
  */
 export function CrewPage() {
   const { unitId = '' } = useParams()
@@ -52,7 +56,13 @@ export function CrewPage() {
   return (
     <AppShell app="Crew" narrow>
       {error && <ErrorPanel error={error} notFound={`No unit with the id "${unitId}"`} />}
-      {loading && !data && !error && <p className={styles.muted}>Loading</p>}
+      {loading && !data && !error && (
+        <div className={css.phone} aria-busy="true" aria-label="Loading your call">
+          <span className={`${css.skeleton} ${css.skeletonTop}`} />
+          <span className={`${css.skeleton} ${css.skeletonCard}`} />
+          <span className={`${css.skeleton} ${css.skeletonMap}`} />
+        </div>
+      )}
       {data && <CallScreen call={data} />}
     </AppShell>
   )
@@ -68,7 +78,7 @@ function CallScreen({ call }: { call: Call }) {
   return (
     <div className={css.phone}>
       <div className={css.phoneTop}>
-        <span className={css.unitId}>{unit.id}</span>
+        <span className={css.unitId}>{plate(unit.id)}</span>
         <span className={styles.muted}>{UNIT_TYPE[unit.type]}</span>
         <span className={`${styles.pill} ${unit.status === 'ASSIGNED' ? styles.pillBusy : unit.status === 'OFFLINE' ? styles.pillOff : ''}`}>
           {unit.status === 'AVAILABLE' ? 'Free' : unit.status === 'ASSIGNED' ? 'On a call' : 'Offline'}
@@ -88,27 +98,42 @@ function CallScreen({ call }: { call: Call }) {
           <section className={css.instruction} aria-label="Where to go">
             <span className={css.instructionLabel}>{instructionLabel(trip)}</span>
             <h1>{toHospital ? hospital?.name ?? 'the hospital' : patientCase.patientName ?? patientCase.patientId}</h1>
+            {toHospital && hospital && <span className={css.instructionWhy}>{whyHospital(trip.needs, hospital)}</span>}
             {trip.status !== 'ARRIVED' && (
               <span className={css.instructionEta}>
                 <span className={css.instructionMinutes}>{minutes ?? '…'}</span> min by road, siren on
               </span>
             )}
+            {trip.status !== 'ARRIVED' && target && (
+              <a className={css.openMaps} href={directions(target.latitude, target.longitude)} target="_blank" rel="noreferrer">
+                <Navigation size={18} aria-hidden="true" /> Open in Maps
+              </a>
+            )}
             {trip.role === 'SUPPORT' && <span className={css.instructionLabel}>You are the first responder; an ambulance is also coming.</span>}
           </section>
+
+          {trip.status !== 'ARRIVED' && (
+            <div className={css.crewMap}>
+              <HelpMap crew home={[patientCase.latitude, patientCase.longitude]} unit={[unit.latitude, unit.longitude]}
+                       hospital={hospital ? [hospital.latitude, hospital.longitude] : null} riding={toHospital}
+                       minutes={minutes} glideMs={CREW_POLL_MS} />
+            </div>
+          )}
 
           <section className={`${styles.panel} ${css.patientCard}`} aria-label="Patient">
             <div className={css.patientHead}>
               <h2>{patientCase.patientName ?? patientCase.patientId}</h2>
-              {patientCase.age !== null && <span className={styles.muted}>{patientCase.age}{patientCase.sex ? ' ' + patientCase.sex.charAt(0) : ''}</span>}
+              {patientCase.age !== null && <span className={styles.muted}>{ageSex(patientCase.age, patientCase.sex)}</span>}
               <TriageTag band={patientCase.band} />
             </div>
             {trip.needs.length > 0 && <p className={css.patientNeeds}>Needs {trip.needs.map((n) => NEED[n].toLowerCase()).join(' and ')} care</p>}
-            <VitalsGrid latest={call.vitals.length > 0 ? call.vitals[call.vitals.length - 1] : null} size="small" />
+            <VitalsGrid latest={call.vitals.length > 0 ? call.vitals[call.vitals.length - 1] : null} size="small"
+                        patientId={patientCase.patientId} />
           </section>
 
           <NextStep trip={trip} />
           <div className={chat.box}>
-            <ChatPanel key={trip.caseId} caseId={trip.caseId} as="CREW" />
+            <ChatPanel key={trip.caseId} caseId={trip.caseId} as="CREW" quick={crewQuick(trip.status)} />
           </div>
         </>
       )}
@@ -139,7 +164,7 @@ function NextStep({ trip }: { trip: TripInfo }) {
       () => setBusy(false),
       (e: unknown) => {
         setBusy(false)
-        setProblem(e instanceof ApiError ? e.message : String(e))
+        setProblem(problemText(e))
       },
     )
   }
@@ -151,10 +176,14 @@ function NextStep({ trip }: { trip: TripInfo }) {
     <div className={css.nextStep}>
       {problem && <p role="alert" className={css.stepProblem}>{problem}</p>}
       {trip.status === 'ASSIGNED' && (
-        <button type="button" className={css.bigButton} disabled={busy} onClick={() => run(`/api/trips/${id}/accept`)}>Accept the call</button>
+        <button type="button" className={css.bigButton} disabled={busy} onClick={() => run(`/api/trips/${id}/accept`)}>
+          {busy ? 'Sending…' : 'Accept the call'}
+        </button>
       )}
       {trip.status === 'EN_ROUTE' && (
-        <button type="button" className={css.bigButton} disabled={busy} onClick={() => run(`/api/trips/${id}/arrive`)}>Arrived at the patient</button>
+        <button type="button" className={css.bigButton} disabled={busy} onClick={() => run(`/api/trips/${id}/arrive`)}>
+          {busy ? 'Sending…' : 'Arrived at the patient'}
+        </button>
       )}
       {trip.status === 'ARRIVED' && trip.role === 'PRIMARY' && (
         <>
@@ -167,15 +196,19 @@ function NextStep({ trip }: { trip: TripInfo }) {
             ))}
           </fieldset>
           <button type="button" className={css.bigButton} disabled={busy}
-                  onClick={() => run(`/api/trips/${id}/transport`, { needs })}>Take to hospital</button>
+                  onClick={() => run(`/api/trips/${id}/transport`, { needs })}>{busy ? 'Sending…' : 'Take to hospital'}</button>
         </>
       )}
       {trip.status === 'ARRIVED' && (
-        <button type="button" className={`${css.bigButton} ${css.quietButton}`} disabled={busy}
-                onClick={() => run(`/api/trips/${id}/complete`)}>Treated here, finish the call</button>
+        <div className={css.finishApart}>
+          {trip.role === 'PRIMARY' && <span className={css.finishOr}>Or, if no hospital is needed</span>}
+          <SwipeToFinish key={problem ?? ''} label="Treated here, finish the call" busy={busy}
+                         onDone={() => run(`/api/trips/${id}/complete`)} />
+        </div>
       )}
       {trip.status === 'TRANSPORTING' && (
-        <button type="button" className={css.bigButton} disabled={busy} onClick={() => run(`/api/trips/${id}/complete`)}>Handed over at the hospital</button>
+        <SwipeToFinish key={problem ?? ''} label="Handed over at the hospital" busy={busy}
+                       onDone={() => run(`/api/trips/${id}/complete`)} />
       )}
     </div>
   )

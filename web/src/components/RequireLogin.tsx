@@ -7,7 +7,7 @@ import { NotYourScreen } from '../pages/NotYourScreen'
 /**
  * Wraps every screen but the sign-in page: with no valid session it sends the person to /login, remembering where
  * they were going (?next=...). If the service ends the sign-in while they are on a screen (a 401), the app follows
- * the same way. Signed in but on someone else's screen (SEC2a): Home sends them to their own, anything else shows
+ * the same way. Signed in, / sends them to their own screen; on someone else's screen (SEC2a) they see
  * {@link NotYourScreen}.
  */
 export function RequireLogin() {
@@ -28,9 +28,8 @@ export function RequireLogin() {
     const next = location.pathname + location.search
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
   }
-  if (!canOpen(session, location.pathname)) {
-    if (location.pathname === '/') return <Navigate to={homeFor(session)} replace />
-    return <NotYourScreen session={session} />
-  }
+  // signed in, / is their own screen: the control room, their hospital, their unit, or their own help
+  if (location.pathname === '/') return <Navigate to={homeFor(session)} replace />
+  if (!canOpen(session, location.pathname)) return <NotYourScreen session={session} />
   return <Outlet />
 }

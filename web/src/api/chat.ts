@@ -1,4 +1,5 @@
 import { getJson, postJson } from './client'
+import type { TripStatus } from './types'
 
 /**
  * The case chat (step 5): one thread per case for the patient, their people, the crew on the way and the control
@@ -38,4 +39,11 @@ export const QUICK: Record<Writer, string[]> = {
   CREW: ['2 min away', 'Please open the door', "We're here"],
   CIRCLE: ['On my way', "I'm with them"],
   CONTROL: ['The crew can see your messages', 'Stay where you are'],
+}
+
+/** The crew's one-tap replies for where the trip is: "2 min away" means nothing once they are at the door. */
+export function crewQuick(status: TripStatus): string[] {
+  if (status === 'ARRIVED') return ['We are with them', 'Taking them to hospital', 'Please bring their medicines']
+  if (status === 'TRANSPORTING') return ['On our way to hospital', 'They are stable', 'Meet us at the hospital']
+  return QUICK.CREW
 }

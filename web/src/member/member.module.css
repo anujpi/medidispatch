@@ -23,11 +23,46 @@
 }
 
 /* the bottom bar: a floating pill; the open tab springs wide and shows its name, the others are icons */
-.bar {
+/* the bar and, beside it, the red help button: one row floating at the bottom */
+.barRow {
   position: fixed;
   left: 50%;
   bottom: calc(14px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 10;
+}
+
+/* help from every tab: a tap opens the 10-second countdown, which is where a mistaken tap is caught */
+.sosTab {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--critical);
+  color: #fff;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--critical) 35%, transparent);
+  transition: transform .15s ease-out;
+}
+.sosTab { position: relative; overflow: hidden; border: none; padding: 0; cursor: pointer; touch-action: none; user-select: none; }
+.sosTab > svg { position: relative; }
+.sosTab:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+/* held: it presses in and darkens from the bottom up over the hold time, like the big Hold for help button */
+.sosFill { position: absolute; inset: 0; transform-origin: bottom; transform: scaleY(0); background: rgba(0, 0, 0, .25); }
+.sosHolding { transform: scale(.94); }
+.sosHolding .sosFill { transform: scaleY(1); transition: transform var(--hold-ms) linear; }
+@media (prefers-reduced-motion: reduce) {
+  /* the fill is progress, not decoration: it stays, as a slow change in place */
+  .sosHolding .sosFill { transition: transform var(--hold-ms) linear !important; }
+}
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.bar {
+  position: relative;
   display: flex;
   gap: 4px;
   padding: 5px;
@@ -35,7 +70,6 @@
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 6px 20px rgba(60, 40, 20, .12);
-  z-index: 10;
   view-transition-name: tab-bar;
 }
 
@@ -94,13 +128,22 @@
 .tabOn {
   padding: 0 16px;
   background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  color: var(--accent-hover);
+  color: color-mix(in srgb, var(--accent-hover) 65%, var(--text));
 }
 
 .tabOn span {
   max-width: 90px;
   margin-left: 8px;
   opacity: 1;
+}
+
+/* the smallest phones (320 px): tighter tabs and a smaller help button, so the row still fits */
+@media (max-width: 359px) {
+  .barRow { gap: 6px; }
+  .bar { padding: 4px; gap: 2px; }
+  .tab, .tabOn { padding: 0 12px; }
+  .tabOn span { max-width: 0; margin-left: 0; opacity: 0; }   /* the tint marks the open tab; the name is still read out */
+  .sosTab { width: 50px; height: 50px; }
 }
 
 /* On a laptop (design board D1): wider, the dock instead of the bar, Home in three columns (two when narrower)
@@ -111,7 +154,7 @@
 .peek, .desk { display: none; }
 @media (min-width: 900px) {
   .main { max-width: 1240px; padding: var(--s7) var(--s7) 120px; }
-  .bar { display: none; }
+  .barRow { display: none; }
   .home { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s4); align-items: start; }
   .homeMain, .homeMid, .homeSide, .desk { display: flex; flex-direction: column; gap: var(--s3); }
   .holdSlot { order: 0; }
@@ -122,8 +165,8 @@
   .peek h2 { margin: 0; font-size: 15px; }
   .peek a { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
   .peek b { flex: 1; font-size: var(--fs-md); }
-  .peekWord { font-size: var(--fs-xs); font-weight: 600; padding: 4px 8px; border-radius: 8px; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
-  .peekWord[data-level="watch"], .peekWord[data-level="high"], .peekWord[data-level="low"] { color: var(--high); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
+  .peekWord { font-size: var(--fs-xs); font-weight: 600; padding: 4px 8px; border-radius: 8px; color: var(--ok-ink); background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+  .peekWord[data-level="watch"], .peekWord[data-level="high"], .peekWord[data-level="low"] { color: var(--high-ink); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
   .peekWord[data-level="danger"] { color: #fff; background: var(--critical); }
 }
 
@@ -137,7 +180,7 @@
 @keyframes circleIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .tab, .tab span { transition: none; }
+  .tab, .tab span, .sosTab { transition: none; }
   .bubble { animation: none; }
 }
 
@@ -212,14 +255,15 @@
 
 .howText h2 {
   margin: 0 0 4px;
+  color: inherit;                /* white on the gradient, like the words under it (base.css would make it dark) */
   font-size: 18px;
 }
 
 .howText p {
   margin: 0;
   font-size: var(--fs-sm);
+  font-weight: 500;
   line-height: 1.45;
-  opacity: .82;
 }
 
 .tiles {
@@ -268,10 +312,10 @@ a.tile:active { transform: scale(.97); }
 }
 
 .tileOff { border-color: color-mix(in srgb, var(--high) 55%, var(--line)); }
-.tileOff .tileValue { color: var(--high); }
+.tileOff .tileValue { color: var(--high-ink); }
 
 .offWord {
-  color: var(--high);
+  color: var(--high-ink);
   font-size: var(--fs-xs);
   font-weight: 600;
 }
@@ -487,7 +531,7 @@ a.tile:active { transform: scale(.97); }
   font-size: var(--fs-sm);
 }
 
-.danger { color: var(--critical); font-weight: 600; }
+.danger { color: var(--critical-ink); font-weight: 600; }
 
 .inline {
   display: inline-flex;
@@ -544,7 +588,7 @@ a.tile:active { transform: scale(.97); }
 .tagGroup { display: grid; gap: 4px; }
 .tagGroup ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .tag, .tagWarn { font-size: var(--fs-xs); font-weight: 600; padding: 3px 8px; border-radius: 7px; background: var(--surface-2); color: var(--text-2); }
-.tagWarn { color: var(--high); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
+.tagWarn { color: var(--high-ink); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
 .bars { margin: 0; padding: 0; list-style: none; display: flex; align-items: stretch; gap: 8px; height: 96px; }
 .bars li { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
 .night, .nightShort {
@@ -570,7 +614,7 @@ a.tile:active { transform: scale(.97); }
 .tile[data-vital="bp"] { --v: var(--v-bp); }
 .tile[data-vital="temp"] { --v: var(--v-temp); }
 .tile[data-vital] { background: color-mix(in srgb, var(--v) 9%, var(--surface)); border-color: color-mix(in srgb, var(--v) 22%, var(--line)); }
-.tile[data-vital] dt { color: var(--v); font-weight: 600; }
+.tile[data-vital] dt { color: color-mix(in srgb, var(--v) 60%, var(--text)); font-weight: 600; }   /* the vital's hue, deep enough to read */
 .tile[data-vital] .spark polyline { stroke: var(--v); }
 .tile[data-vital] .meter span { background: var(--v); }
 .tile[data-vital].tileOff { border-color: color-mix(in srgb, var(--high) 55%, var(--line)); }

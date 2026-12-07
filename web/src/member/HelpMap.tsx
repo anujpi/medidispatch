@@ -13,12 +13,14 @@ const UNIT = `<svg viewBox="0 0 40 22" width="40" height="22" aria-hidden="true"
   <rect x="3" y="9" width="24" height="4" fill="#d13438"/>
   <path d="M14 6v10M9 11h10" stroke="#d13438" stroke-width="3"/></svg>`
 const HOSPITAL = '<span>H</span>'
-/** the bottom sheet covers this much of the map; the view is framed in the part above it */
-const UNDER_SHEET = 400
+/** the bottom sheet (at its middle height) and the 108 chip over it cover this much of the map; the view is framed above */
+const UNDER_SHEET = 400 + 52
 /** under this many degrees of latitude (about 2 m) a move is GPS noise: the ambulance keeps its heading */
 const NOISE = 0.00002
 
-const framing = { paddingTopLeft: L.point(40, 100), paddingBottomRight: L.point(40, UNDER_SHEET), maxZoom: 16 }
+const sheetFraming = { paddingTopLeft: L.point(40, 100), paddingBottomRight: L.point(40, UNDER_SHEET), maxZoom: 16 }
+// the crew's small map has nothing over it
+const openFraming = { paddingTopLeft: L.point(30, 50), paddingBottomRight: L.point(30, 50), maxZoom: 16 }
 
 interface Parts {
   you: L.Marker
@@ -39,11 +41,15 @@ const minutesBox = (minutes: number | null, fallback: string) =>
  * Coming to you: your dot waits at home under a box with the minutes. Once you are picked up ({@code riding}), the
  * destination hospital shows with the minutes, the road goes there, and your dot rides along in the ambulance.
  * Each new position is glided to over {@code glideMs} (the time until the next one), so it never stands still or
- * jumps, and the view follows it. With reduced motion it jumps.
+ * jumps, and the view follows it. With reduced motion it jumps. With {@code crew} it is the crew's small map: the dot
+ * is "Patient", and there is no sheet over it to frame around.
  */
-export function HelpMap({ home, unit, hospital, riding, minutes, glideMs }: {
+export function HelpMap({ home, unit, hospital, riding, minutes, glideMs, crew }: {
   home: LatLon; unit: LatLon | null; hospital: LatLon | null; riding: boolean; minutes: number | null; glideMs: number
+  crew?: boolean
 }) {
+  const who = crew ? 'Patient' : 'You'
+  const framing = crew ? openFraming : sheetFraming
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const parts = useRef<Parts>(null)
@@ -54,12 +60,16 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs }: {
     L.tileLayer(tileUrl(), { maxZoom: 19, maxNativeZoom: TILE_MAX_NATIVE_ZOOM, attribution: TILE_CREDIT }).addTo(m)
     L.tileLayer(labelsUrl(), { maxZoom: 19, maxNativeZoom: TILE_MAX_NATIVE_ZOOM }).addTo(m)
     const you = L.marker(home, { icon: L.divIcon({ className: css.mapHome, html: DOT, iconSize: [18, 18] }),
-      keyboard: false, title: 'You', zIndexOffset: 1000 }).addTo(m)
+      keyboard: false, title: who, zIndexOffset: 1000 }).addTo(m)
     you.bindTooltip('', { permanent: true, direction: 'top', offset: [0, -14], className: css.mapLabel, opacity: 1 })
     map.current = m
+    // the page around the map changes size (rotating the phone, the keyboard): Leaflet must measure again
+    const resized = new ResizeObserver(() => m.invalidateSize())
+    resized.observe(box.current!)
     parts.current = { you, unit: null, hospital: null, line: null, leg: null, goal: '', glide: 0 }
     return () => {
       cancelAnimationFrame(parts.current?.glide ?? 0)
+      resized.disconnect()
       m.remove()
       map.current = null
     }
@@ -71,9 +81,9 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs }: {
   useEffect(() => {
     const p = parts.current
     if (!p) return
-    p.you.setTooltipContent(riding ? 'You' : minutesBox(minutes, 'You'))
+    p.you.setTooltipContent(riding ? who : minutesBox(minutes, who))
     p.hospital?.setTooltipContent(riding ? minutesBox(minutes, 'Hospital') : 'Hospital')
-  }, [minutes, riding])
+  }, [minutes, riding, who])
 
   useEffect(() => {
     const m = map.current
@@ -109,7 +119,7 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs }: {
     const goalKey = goal.join(',')
     if (!p.unit) {
       p.unit = L.marker(unit, { icon: L.divIcon({ className: css.mapUnit, html: UNIT, iconSize: [40, 22] }),
-        keyboard: false, title: 'Your help' }).addTo(m)
+        keyboard: false, title: crew ? 'You' : 'Your help' }).addTo(m)
     }
     if (!p.line) p.line = L.polyline([unit, goal], { className: css.mapLine }).addTo(m)
     const marker = p.unit
@@ -141,7 +151,9 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs }: {
     p.glide = requestAnimationFrame(step)
   }, [home[0], home[1], unit?.[0], unit?.[1], hospital?.[0], hospital?.[1], riding])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={box} className={css.map} role="img" aria-label={riding
-    ? 'Map: you are in the ambulance, on the way to hospital'
-    : unit ? 'Map: your help is on its way to you' : 'Map: where help will come'} />
+  const label = crew
+    ? riding ? 'Map: the road to the hospital' : 'Map: the road to the patient'
+    : riding ? 'Map: you are in the ambulance, on the way to hospital'
+      : unit ? 'Map: your help is on its way to you' : 'Map: where help will come'
+  return <div ref={box} className={css.map} role="img" aria-label={label} />
 }

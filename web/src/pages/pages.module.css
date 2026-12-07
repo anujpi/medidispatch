@@ -59,7 +59,7 @@
 
 .pillBusy::before { background: var(--busy); }
 .pillOff::before { background: var(--muted); }
-.pillWarn { border-color: color-mix(in srgb, var(--high) 40%, var(--line)); color: var(--high); }
+.pillWarn { border-color: color-mix(in srgb, var(--high) 40%, var(--line)); color: var(--high-ink); }
 .pillWarn::before { background: var(--high); }
 
 /* neutral chips (specialties) */
@@ -68,6 +68,30 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* "NEWS2 9" beside the triage tag: neutral, the number in the weight that carries it */
+.news2 { gap: 4px; font-size: var(--fs-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.news2 b { color: var(--text); font-weight: 700; }
+
+/* the queue's first cell: the triage tag and its NEWS2 side by side */
+.priority { display: inline-flex; align-items: center; gap: 6px; }
+
+/* a search box in a panel's head */
+.search {
+  margin-left: auto;
+  width: 170px;
+  height: 30px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.panelMeta + .search { margin-left: var(--s3); }
+.search::placeholder { color: var(--muted); }
+.search:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 .chip {
   height: 22px;
@@ -133,7 +157,7 @@
 }
 
 .metricAlarm .metricValue {
-  color: var(--critical);
+  color: var(--critical-ink);
 }
 
 /* ---- panels ---- */
@@ -343,7 +367,7 @@
 }
 
 .late {
-  color: var(--critical);
+  color: var(--critical-ink);
 }
 
 .dotCell {

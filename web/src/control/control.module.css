@@ -71,8 +71,8 @@
   font-size: var(--fs-sm);
 }
 
-.critical { color: var(--critical); flex: none; }
-.warning { color: var(--high); flex: none; }
+.critical { color: var(--critical-ink); flex: none; }
+.warning { color: var(--high-ink); flex: none; }
 
 .alertText {
   flex: 1;
@@ -106,19 +106,25 @@ button.alertText:hover {
 
 /* ---- the case card, floating over the map's top right ---- */
 .detail {
+  /* a drawer along the map's right edge (DRAWER_PX in LiveMap); the map pans the case clear of it */
   position: absolute;
-  top: var(--s3);
-  right: var(--s3);
+  top: 0;
+  right: 0;
+  bottom: 0;
   z-index: 1000;                 /* above Leaflet's panes and controls */
-  width: 340px;
-  max-width: calc(100% - 2 * var(--s3));
-  max-height: calc(100% - 2 * var(--s3));
+  width: 360px;
+  max-width: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  border-left: 1px solid var(--line-strong);
+  box-shadow: -10px 0 28px rgba(0, 0, 0, 0.12);
+  animation: drawerIn .2s cubic-bezier(.2, .8, .2, 1);
 }
+@keyframes drawerIn { from { transform: translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .detail { animation: none; } }
+
+.detailHead { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 
 .detailHead {
   display: flex;
@@ -252,7 +258,7 @@ button.alertText:hover {
 }
 
 .formError {
-  color: var(--critical);
+  color: var(--critical-ink);
   font-size: var(--fs-xs);
   font-weight: 500;
 }
@@ -291,7 +297,7 @@ button.alertText:hover {
 }
 
 .danger {
-  color: var(--critical);
+  color: var(--critical-ink);
 }
 
 .link {
@@ -306,7 +312,7 @@ button.alertText:hover {
 }
 
 .link:hover {
-  color: var(--critical);
+  color: var(--critical-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

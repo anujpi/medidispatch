@@ -134,6 +134,35 @@
 
 .white:active { transform: scale(.97); }
 
+/* the second choice on the red screen: there, but quieter than the white one */
+.outline {
+  width: 100%;
+  max-width: 420px;
+  height: 52px;
+  margin-top: 12px;
+  border: 2px solid rgba(255, 255, 255, .7);
+  border-radius: 26px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.outline:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.outline:disabled { opacity: .6; }
+
+/* where help is going, right under the count */
+.goingTo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  font-weight: 600;
+}
+
 .plain {
   min-height: 44px;
   border: none;
@@ -153,11 +182,11 @@
   place-items: center;
   border-radius: 50%;
   background: #fff;
-  color: var(--critical);
+  color: var(--critical-ink);
   animation: pop .3s ease-out;
 }
 
-/* ---- help is coming: a ride-app screen, a quiet map with a white sheet over it ---- */
+/* ---- help is coming: a ride-app screen, a quiet map with a sheet over it ---- */
 .page {
   max-width: 460px;
   min-height: 100vh;
@@ -171,10 +200,12 @@
   color: var(--text);
 }
 
+/* the map follows the theme like its tiles do (light grey, or dark grey for navy and charcoal): the dot, the road
+   and the labels use the theme's ink and surface, so they stand out on either */
 .track {
-  --ink: #1c1b19;
-  --grey: #5e6670;
-  --soft: #eef0f2;
+  --ink: var(--text);
+  --grey: var(--muted);
+  --soft: var(--surface-2);
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -187,6 +218,8 @@
   inset: 0;
   z-index: 0;
 }
+/* before the tiles arrive, paper, not Leaflet's grey: the dots and the ambulance already show on it */
+.map:global(.leaflet-container) { background: var(--soft); }
 
 /* where help is going: a dark dot with a fading ring */
 .mapHome span {
@@ -195,8 +228,8 @@
   height: 18px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 4px solid #fff;
-  background: #1c1b19;
+  border: 4px solid var(--surface);
+  background: var(--text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, .3), 0 0 0 0 rgba(28, 27, 25, .35);
   animation: breathe 2s ease-out infinite;
 }
@@ -215,15 +248,15 @@
   display: grid;
   place-items: center;
   border-radius: 7px;
-  border: 2px solid #d13438;
-  background: #fff;
-  color: #d13438;
+  border: 2px solid var(--critical);
+  background: var(--surface);
+  color: var(--critical);
   font: 800 14px/1 Inter, system-ui, sans-serif;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
 }
 
 .mapLine {
-  stroke: #1c1b19;
+  stroke: var(--text);
   stroke-width: 5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -236,8 +269,8 @@
   padding: 6px 8px 5px;
   border: 0;
   border-radius: 10px;
-  background: #1c1b19;
-  color: #fff;
+  background: var(--text);
+  color: var(--surface);
   box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
   display: flex;
   flex-direction: column;
@@ -246,7 +279,7 @@
 }
 
 .mapLabel b { font-size: 20px; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
-.mapLabel::before { border-top-color: #1c1b19; }
+.mapLabel::before { border-top-color: var(--text); }
 
 .round {
   position: absolute;
@@ -258,12 +291,12 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
-  color: #1c1b19;
+  background: var(--surface);
+  color: var(--text);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
 }
 
-/* the sheet: white, square-ish corners, no animation so it is simply there */
+/* the sheet: the theme's surface, square-ish corners, no animation so it is simply there */
 .sheet {
   position: absolute;
   left: 0;
@@ -277,7 +310,7 @@
   padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--surface);
   border-radius: 18px 18px 0 0;
   box-shadow: 0 -2px 16px rgba(0, 0, 0, .12);
   touch-action: none;
@@ -285,7 +318,7 @@
   transition: transform .34s cubic-bezier(.2, .9, .3, 1);
 }
 
-/* white under the sheet, for when it is pulled up past the top */
+/* the same surface under the sheet, for when it is pulled up past the top */
 .sheet::after {
   content: '';
   position: absolute;
@@ -293,7 +326,7 @@
   right: 0;
   top: 100%;
   height: 80px;
-  background: #fff;
+  background: var(--surface);
 }
 
 /* following the finger: no easing, or it lags behind */
@@ -309,8 +342,8 @@
   align-items: center;
   gap: 6px;
   border-radius: 20px;
-  background: #fff;
-  color: #d13438;
+  background: var(--surface);
+  color: var(--critical-ink);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
   font-size: 14px;
   font-weight: 700;
@@ -332,7 +365,7 @@
   width: 36px;
   height: 4px;
   border-radius: 2px;
-  background: #d5d9de;
+  background: var(--line-strong);
 }
 
 /* the part that shows when the sheet is pulled up */
@@ -356,21 +389,22 @@
   letter-spacing: -0.02em;
 }
 
-/* one tip at a time, rolling up every 3 seconds */
+/* the one thing to do now, standing still so it can be read; the rest are listed when the sheet is pulled up */
 .tips {
-  height: 20px;
-  overflow: hidden;
+  margin: 0;
   color: var(--grey);
   font-size: 14px;
+  line-height: 20px;
 }
 
-.tips > div {
-  display: flex;
-  flex-direction: column;
-  animation: tips 9s cubic-bezier(.6, 0, .3, 1) infinite;
+.tipList {
+  margin: 0;
+  padding: 12px 18px 12px 38px;
+  border-top: 1px solid var(--soft);
+  color: var(--grey);
+  font-size: 14px;
+  line-height: 22px;
 }
-
-.tips span { height: 20px; line-height: 20px; }
 
 .progress {
   height: 4px;
@@ -383,7 +417,7 @@
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: #1c1b19;
+  background: var(--text);
   transition: width 1.8s linear;
 }
 
@@ -431,9 +465,9 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 3px solid #fff;
-  background: #dfe8f4;
-  color: #3867a8;
+  border: 3px solid var(--surface);
+  background: color-mix(in srgb, var(--v-oxygen) 16%, var(--surface));
+  color: var(--v-oxygen);
   font-size: 16px;
   font-weight: 700;
 }
@@ -452,14 +486,14 @@
   gap: 10px;
   border-radius: 24px;
   background: var(--soft);
-  color: #1c1b19;
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
   transition: transform .12s ease-out;
 }
 
-.pill { flex: 1; padding: 0 18px; }
+.pill { flex: 1; min-width: 0; padding: 0 18px; white-space: nowrap; overflow: hidden; }   /* one line, always inside the pill; the full name is in its label */
 .circle { width: 48px; flex: none; justify-content: center; }
 
 .row {
@@ -471,7 +505,7 @@
   border: 0;
   border-top: 1px solid var(--soft);
   background: none;
-  color: #1c1b19;
+  color: var(--text);
   font: inherit;
   font-size: 15px;
   text-align: left;
@@ -481,7 +515,7 @@
 }
 
 .row span { flex: 1; }
-.row > svg:last-child:not(:first-child) { color: #9aa0a8; }
+.row > svg:last-child:not(:first-child) { color: var(--muted); }
 .row:active { background: var(--soft); }
 .pill:active, .circle:active, .sos:active, .round:active { transform: scale(.95); }
 
@@ -492,7 +526,7 @@
   gap: var(--s2);
   padding: var(--s3);
   border-radius: 14px;
-  background: #fbeceb;
+  background: color-mix(in srgb, var(--critical) 10%, var(--surface));
 }
 
 .confirm p { margin: 0; font-size: var(--fs-md); }
@@ -507,8 +541,8 @@
   cursor: pointer;
 }
 
-.cancelYes { background: #d13438; color: #fff; }
-.keep { background: #fff; color: #1c1b19; }
+.cancelYes { background: var(--critical); color: #fff; }
+.keep { background: var(--surface); color: var(--text); }
 
 .back {
   align-self: center;
@@ -520,7 +554,7 @@
 
 .problem {
   margin: 0 18px;
-  color: var(--critical);
+  color: var(--critical-ink);
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -532,13 +566,6 @@
   align-items: center;
   gap: 6px;
   color: var(--muted);
-}
-
-@keyframes tips {
-  0%, 30% { transform: translateY(0); }
-  33%, 63% { transform: translateY(-20px); }
-  66%, 96% { transform: translateY(-40px); }
-  100% { transform: translateY(-60px); }
 }
 
 @keyframes halo {
@@ -554,8 +581,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hold, .tick, .mapHome span, .tips > div { animation: none; }
-  .holding .holdFill, .timerLeft, .white, .hold, .mapUnit svg, .progress span, .sheet, .pill, .circle, .row { transition: none; }
+  .hold, .tick, .mapHome span { animation: none; }
+  .timerLeft, .white, .hold, .mapUnit svg, .progress span, .sheet, .pill, .circle, .row { transition: none; }
+  /* the hold fill is progress, not decoration: it stays, as a slow change in place (beats base.css's blanket rule) */
+  .holding .holdFill { transition: transform var(--hold-ms) linear !important; }
 }
 
 /* the case chat page (ChatPage): full screen, the chat's own header */

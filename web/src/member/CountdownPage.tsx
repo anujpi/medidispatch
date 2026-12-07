@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Phone } from 'lucide-react'
+import { Check, MapPin, Phone } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { askForHelp } from '../api/me'
@@ -10,14 +10,22 @@ import css from './help.module.css'
 /** Seconds to change one's mind before help is sent. */
 export const COUNTDOWN_SECONDS = 10
 const RING = 2 * Math.PI * 96
+/** the seconds read out loud */
+const SPOKEN = [10, 5, 3, 2, 1]
 
 type Phase = 'counting' | 'sending' | 'sent' | 'cancelled' | 'failed'
 type Spot = { latitude: number; longitude: number }
+/** where help will go: still asking the phone, where the phone is, or home (location off, refused or too slow) */
+type Where = 'finding' | 'here' | 'home'
+
+/** How long "Help has been sent" stays before the screen moves on to who is coming. */
+const SENT_PAUSE_MS = 2500
 
 /**
  * Sending help (design screen 11): ten seconds to cancel, then help is asked for. Nothing reaches the service until
  * the count ends, so Cancel works with no network. While it counts, the phone is asked where it is, so help goes
- * there (home if location is off or slow).
+ * there (home if location is off or slow), and the screen says which, so nobody waits at the wrong door.
+ * Sending now is the big button; cancelling is the smaller one under it, since the count sends by itself anyway.
  */
 export function CountdownPage() {
   const { patientId = '' } = useParams()
@@ -27,14 +35,18 @@ export function CountdownPage() {
   const [phase, setPhase] = useState<Phase>('counting')
   const [contact, setContact] = useState<string | null>(null)
   const spot = useRef<Spot | null>(null)
+  const [where, setWhere] = useState<Where>(navigator.geolocation ? 'finding' : 'home')
 
   useEffect(() => {
     getJson<PatientInfo>(`/api/patients/${encodeURIComponent(patientId)}`)
       .then((p) => setContact(p.emergencyContact?.name.split(' ')[0] ?? null), () => {})
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (p) => { spot.current = { latitude: p.coords.latitude, longitude: p.coords.longitude } },
-        () => {},
+        (p) => {
+          spot.current = { latitude: p.coords.latitude, longitude: p.coords.longitude }
+          setWhere('here')
+        },
+        () => setWhere('home'),
         { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 },
       )
     }
@@ -63,6 +75,20 @@ export function CountdownPage() {
     return () => window.clearTimeout(timer)
   }, [left, phase])
 
+  // a moment to read "Help has been sent", then on to who is coming (the button skips the wait)
+  useEffect(() => {
+    if (phase !== 'sent') return
+    const timer = window.setTimeout(() => navigate(`${home}/help`, { replace: true, viewTransition: true }), SENT_PAUSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [phase, home, navigate])
+
+  // a screen reader hears the count at the moments that matter, not every second over the buttons
+  const said = phase === 'sending' ? 'Sending help' : SPOKEN.includes(left) ? `${left}` : ''
+
+  const goingTo = where === 'here' ? 'Sending to where you are now'
+    : where === 'home' ? 'Sending to your home address. Your location is off'
+      : 'Finding where you are. Your home address if we can\'t'
+
   const again = () => {
     setLeft(COUNTDOWN_SECONDS)
     setPhase('counting')
@@ -73,7 +99,8 @@ export function CountdownPage() {
       {(phase === 'counting' || phase === 'sending') && (
         <>
           <h1>Sending help in</h1>
-          <div className={css.timer} role="timer" aria-live="polite" aria-label={`${left} seconds left`}>
+          <p className={css.hidden} aria-live="assertive" aria-atomic="true">{said}</p>
+          <div className={css.timer} role="timer" aria-label={`${left} seconds left`}>
             <svg width="220" height="220" viewBox="0 0 220 220" aria-hidden="true">
               <circle cx="110" cy="110" r="96" className={css.timerBack} />
               <circle cx="110" cy="110" r="96" className={css.timerLeft} strokeDasharray={RING}
@@ -81,12 +108,13 @@ export function CountdownPage() {
             </svg>
             <b>{left}</b>
           </div>
-          <p>We'll send the nearest ambulance to where you are{contact ? `, and you can call ${contact} from the next screen` : ''}.</p>
-          <button type="button" className={css.white} disabled={phase === 'sending'} onClick={() => setPhase('cancelled')}>
-            Cancel, I'm all right
-          </button>
-          <button type="button" className={css.plain} disabled={phase === 'sending'} onClick={() => void send()}>
+          <p className={css.goingTo} aria-live="polite"><MapPin size={16} aria-hidden="true" />{goingTo}.</p>
+          <p>The nearest ambulance comes to you{contact ? `, and you can call ${contact} from the next screen` : ''}.</p>
+          <button type="button" className={css.white} disabled={phase === 'sending'} onClick={() => void send()}>
             Send help now
+          </button>
+          <button type="button" className={css.outline} disabled={phase === 'sending'} onClick={() => setPhase('cancelled')}>
+            Cancel, I'm all right
           </button>
         </>
       )}

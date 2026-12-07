@@ -1,8 +1,9 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { Activity, CircleAlert, House, Plus, Settings, Users } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { Dock } from '../components/Dock'
 import css from './member.module.css'
+import { HOLD_MS, useHold } from './useHold'
 
 /** a press that moves this far sideways becomes a drag across the bar */
 const DRAG_PX = 6
@@ -12,7 +13,8 @@ const DRAG_PX = 6
  * Settings, as a floating pill where the open tab shows its name. Like the iOS 26 tab bar, you can put a finger on
  * the bar and slide it: a glass bubble follows the finger, the tab under it opens up (the bar grows and shrinks with
  * it), and letting go opens that tab. Moving between tabs cross-fades the page while the bar stays put and resizes.
- * A plain tap, a mouse click and the keyboard work as normal links. On a laptop (900 px and wider, design board D1)
+ * A plain tap, a mouse click and the keyboard work as normal links. Beside the bar, on every tab, a red Get help
+ * button opens the countdown (so help is one press away wherever you are). On a laptop (900 px and wider, design board D1)
  * the page widens and a dock replaces the bar, with Add a reading and Get help beside the tabs.
  * Used for /patient/{id} and the pages under it.
  */
@@ -79,6 +81,7 @@ export function MemberShell({ patientId, children }: { patientId: string; childr
   return (
     <div className={css.shell}>
       <main className={css.main}>{children}</main>
+      <div className={css.barRow}>
       <nav aria-label="Main" ref={bar} className={drag ? `${css.bar} ${css.barDragging}` : css.bar}
            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
         {drag && <span className={css.bubble} style={{ left: drag.x }} aria-hidden="true" />}
@@ -87,14 +90,35 @@ export function MemberShell({ patientId, children }: { patientId: string; childr
         <NavLink viewTransition to={`${base}/people`} className={tab(2)}><Users size={22} aria-hidden="true" /><span>My people</span></NavLink>
         <NavLink viewTransition to={`${base}/settings`} className={tab(3)}><Settings size={22} aria-hidden="true" /><span>Settings</span></NavLink>
       </nav>
+      {pathname !== base && <SosHold onHeld={() => navigate(`${base}/sos`, { viewTransition: true })} />}
+      </div>
       <Dock label="Dock" items={[
         { label: 'Home', icon: <House size={24} aria-hidden="true" />, to: base, on: pathname === base, tone: 'var(--accent)' },
         { label: 'Vitals', icon: <Activity size={24} aria-hidden="true" />, to: `${base}/vitals`, on: pathname.startsWith(`${base}/vitals`), tone: 'var(--v-heart)' },
         { label: 'My people', icon: <Users size={24} aria-hidden="true" />, to: `${base}/people`, on: pathname.startsWith(`${base}/people`), tone: 'var(--v-sugar)' },
-        { label: 'Settings', icon: <Settings size={24} aria-hidden="true" />, to: `${base}/settings`, on: pathname.startsWith(`${base}/settings`), tone: '#8e8e93' },
+        { label: 'Settings', icon: <Settings size={24} aria-hidden="true" />, to: `${base}/settings`, on: pathname.startsWith(`${base}/settings`), tone: 'var(--muted)' },
         { label: 'Add a reading', icon: <Plus size={24} aria-hidden="true" />, to: `${base}/vitals/add`, gap: true, tone: 'var(--v-oxygen)' },
         { label: 'Get help', icon: <CircleAlert size={24} aria-hidden="true" />, to: `${base}/sos`, sos: true },
       ]} />
     </div>
+  )
+}
+
+/**
+ * The red help circle beside the tab bar, on every tab but Home (Home has the big Hold for help button). It needs the
+ * same hold as that button, never a tap, since it sits where a thumb rests: it fills from the bottom while held.
+ */
+function SosHold({ onHeld }: { onHeld: () => void }) {
+  const { holding, handlers } = useHold(onHeld)
+  const hint = useId()
+  return (
+    <>
+      <button type="button" className={`${css.sosTab} ${holding ? css.sosHolding : ''}`} aria-label="Hold for help"
+              aria-describedby={hint} style={{ '--hold-ms': `${HOLD_MS}ms` } as CSSProperties} {...handlers}>
+        <span className={css.sosFill} aria-hidden="true" />
+        <CircleAlert size={26} aria-hidden="true" />
+      </button>
+      <span id={hint} className={css.hidden}>Hold for one and a half seconds. A 10-second countdown lets you cancel.</span>
+    </>
   )
 }

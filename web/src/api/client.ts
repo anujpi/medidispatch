@@ -23,6 +23,14 @@ export class ApiError extends Error {
   }
 }
 
+/** What a person reads when no answer came back: no jargon, and what to do. */
+export const UNREACHABLE = "Can't reach MediDispatch. Check your connection and try again."
+
+/** A failed request in words a person can read: the service's own, or a plain line, never "TypeError: ...". */
+export function problemText(e: unknown): string {
+  return e instanceof ApiError ? e.message : "That didn't go through. Try again."
+}
+
 /**
  * Sends one request to the service and reads the JSON answer. Paths are relative ("/api/..."): the dev server's
  * proxy, or the same origin in production, takes them to the service. The signed-in person's token goes with every
@@ -47,11 +55,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(0, 'The dispatch service cannot be reached')
+    throw new ApiError(0, UNREACHABLE)
   }
   // a dev proxy whose target is down answers 502/503/504 itself: to the screen that is "unreachable" too
   if (response.status === 502 || response.status === 503 || response.status === 504) {
-    throw new ApiError(0, 'The dispatch service cannot be reached')
+    throw new ApiError(0, UNREACHABLE)
   }
   if (response.status === 401 && !path.startsWith('/api/auth/')) {
     signedOut()

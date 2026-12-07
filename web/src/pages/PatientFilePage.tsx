@@ -10,7 +10,7 @@ import { ConnectionBadge } from '../components/ConnectionBadge'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { CASE_STATUS, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween } from '../labels'
+import { CASE_STATUS, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, plate, years } from '../labels'
 import styles from './pages.module.css'
 import css from './screens.module.css'
 
@@ -27,7 +27,8 @@ const SEX: Record<string, string> = { FEMALE: 'female', MALE: 'male', OTHER: 'ot
  * record (allergies, conditions, medicines, reports) is not stored yet; its panel says so instead of guessing.
  */
 export function PatientFilePage() {
-  const { patientId = '' } = useParams()
+  const { patientId = '', facilityId } = useParams()
+  const up = facilityId ? { to: `/hospital/${encodeURIComponent(facilityId)}`, label: 'Hospital' } : { to: '/control', label: 'Control room' }
   const id = encodeURIComponent(patientId)
   const { snapshot, connected } = useLiveSnapshot()
   // the live case and timeline come from the control room's city feed; a hospital sees the file without them
@@ -41,7 +42,7 @@ export function PatientFilePage() {
   const latest = history.length > 0 ? history[history.length - 1] : null
 
   return (
-    <AppShell app="Patient file" wide headerEnd={live ? <ConnectionBadge connected={connected} /> : undefined}>
+    <AppShell app={record.data?.name ?? 'Patient file'} up={up} wide headerEnd={live ? <ConnectionBadge connected={connected} /> : undefined}>
       {record.error && <ErrorPanel error={record.error} notFound={`No patient with the id "${patientId}"`} />}
       {record.loading && !patient && !record.error && <p className={styles.muted}>Loading</p>}
       {patient && (
@@ -51,7 +52,7 @@ export function PatientFilePage() {
             <div className={css.who}>
               <h1>{patient.name ?? patient.id}</h1>
               <span>
-                {patient.age !== null ? `${patient.age}${patient.sex ? ', ' + SEX[patient.sex] : ''}. ` : ''}
+                {patient.age !== null ? `${years(patient.age)}${patient.sex ? ', ' + SEX[patient.sex] : ''}. ` : ''}
                 Patient id {patient.id}
               </span>
             </div>
@@ -78,7 +79,7 @@ export function PatientFilePage() {
                   </span>
                 </div>
                 {vitals.error && <div className={styles.panelBody}><ErrorPanel error={vitals.error} /></div>}
-                <VitalsGrid latest={latest} history={history} />
+                <VitalsGrid latest={latest} history={history} patientId={patient.id} />
               </section>
 
               {snapshot && <Timeline snapshot={snapshot} patientId={patient.id} />}
@@ -119,7 +120,7 @@ function CurrentCase({ snapshot, patientId }: { snapshot: LiveSnapshot; patientI
         const hospital = snapshot.facilities.find((f) => f.id === t.hospitalId)
         return (
           <span key={t.id}>
-            <span className={styles.strong}>{t.unitId}</span>{' '}
+            <span className={styles.strong}>{plate(t.unitId)}</span>{' '}
             {t.status === 'TRANSPORTING' && hospital ? `taking the patient to ${hospital.name}` : TRIP_STATUS[t.status].toLowerCase()}
           </span>
         )
@@ -139,7 +140,7 @@ function Timeline({ snapshot, patientId }: { snapshot: LiveSnapshot; patientId: 
     const unit = snapshot.units.find((u) => u.id === t.unitId)
     events.push({
       at: t.assignedAt,
-      text: `${t.unitId} sent${t.role === 'SUPPORT' ? ' as first responder' : ''}`,
+      text: `${plate(t.unitId)} sent${t.role === 'SUPPORT' ? ' as first responder' : ''}`,
       sub: `${unit ? UNIT_TYPE[unit.type] : 'Unit'}, now ${TRIP_STATUS[t.status].toLowerCase()}`,
     })
   }

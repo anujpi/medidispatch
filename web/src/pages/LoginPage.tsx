@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Activity, Ambulance, Heart, Hospital, MessageSquareText } from 'lucide-react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
-import { ApiError, postJson } from '../api/client'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { ApiError, postJson, problemText } from '../api/client'
 import { currentSession, homeFor, saveSession, type Session } from '../api/auth'
 import { DoodleScene } from '../components/DoodleScene'
 import { Logo } from '../components/Logo'
-import { ThemePicker } from '../components/ThemePicker'
 import css from './login.module.css'
 
 /** How long before a new code can be asked for (the service's own limit). */
@@ -54,7 +53,7 @@ export function LoginPage() {
       await postJson('/api/auth/code', { phone: '+91 ' + digits })
       setStep('code')
     } catch (e) {
-      setProblem(e instanceof ApiError ? e.message : String(e))
+      setProblem(problemText(e))
     } finally {
       setBusy(false)
     }
@@ -70,7 +69,7 @@ export function LoginPage() {
     } catch (e) {
       setProblem(e instanceof ApiError && e.status === 401
         ? 'That code is wrong or has expired. Check it, or ask for a new one.'
-        : e instanceof ApiError ? e.message : String(e))
+        : problemText(e))
       setBusy(false)
     }
   }
@@ -78,18 +77,19 @@ export function LoginPage() {
   return (
     <div className={css.page}>
       <main className={css.formSide}>
-        <div className={css.themes}><ThemePicker /></div>
         {step === 'phone' && (
           <form className={css.form} onSubmit={sendCode} noValidate>
             <div className={css.head}>
-              <span className={css.badge}><Logo size={26} /></span>
+              <Link to="/" className={css.badge} aria-label="MediDispatch home"><Logo size={26} /></Link>
               <h1 className={css.hero} aria-label={HERO_NAME}>
                 Help that comes
                 <span className={css.roll} aria-hidden="true">
                   <span>{[...HERO_WORDS, HERO_WORDS[0]].map((w, i) => <span key={i}>{w}</span>)}</span>
                 </span>
               </h1>
-              <p>Sign in to MediDispatch with your mobile number. We'll text you a 6-digit code; new here? The same code makes your account.</p>
+              <p>{params.get('as') === 'staff'
+                ? "Sign in with the mobile number your hospital or ambulance service gave us. We'll text you a 6-digit code."
+                : "Sign in to MediDispatch with your mobile number. We'll text you a 6-digit code; new here? The same code makes your account."}</p>
             </div>
             <div className={css.field}>
               <label htmlFor="phone">Mobile number</label>
@@ -112,7 +112,7 @@ export function LoginPage() {
                       try {
                         await postJson('/api/auth/code', { phone: '+91 ' + phone.replace(/\D/g, '') })
                       } catch (e) {
-                        setProblem(e instanceof ApiError ? e.message : String(e))
+                        setProblem(problemText(e))
                       }
                     }} />
         )}

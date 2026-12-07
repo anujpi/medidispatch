@@ -6,7 +6,7 @@ import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch, sampleSnapshot } from '../test/fakes'
 import type { FacilityInfo, HelpInfo, InboundPatient, PatientInfo, VitalsReading } from '../api/types'
 import { routeQuery } from '../map/routes'
-import { STORY_STEP_MS } from './HomePage'
+import { STORY_STEP_MS } from './LandingPage'
 
 // renders the whole app at one address, the way the browser would open it
 function openAt(path: string) {
@@ -49,74 +49,11 @@ const ASHA_RECORD: PatientInfo = {
 }
 
 describe('the start page', () => {
-  const CLINIC: FacilityInfo = { ...JAYANAGAR, id: 'blr-c-indiranagar', name: 'Indiranagar Clinic', kind: 'CLINIC',
-    capabilities: [], accepting: false }
-
-  it('asks who you are, with one card for each kind of person', async () => {
-    vi.stubGlobal('fetch', fakeFetch({ '/api/facilities': [200, [JAYANAGAR]] }))
-
+  it('a signed-in dispatcher goes straight to the control room', async () => {
+    FakeEventSource.install()
     openAt('/')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'From the first warning sign to the hospital door.' }))
-      .toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Who are you today?' })).toBeInTheDocument()
-    expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual(
-      ["I watch over the city", 'I work at a hospital', "I'm on an ambulance crew", "I'm a patient or family"])
-    expect(within(screen.getByRole('article', { name: 'I watch over the city' }))
-      .getByRole('link', { name: 'Open the control room' })).toHaveAttribute('href', '/control')
-    expect(await screen.findByRole('combobox', { name: 'Your hospital' })).toBeInTheDocument()
-  })
-
-  it('plays the story of a call on a journey strip', () => {
-    vi.useFakeTimers()
-    try {
-      vi.stubGlobal('fetch', fakeFetch({ '/api/facilities': [200, []] }))
-      openAt('/')
-      const story = within(screen.getByRole('figure', { name: 'How a call unfolds' }))
-      expect(story.getByText('Help is on its way to Asha.')).toBeInTheDocument()
-
-      act(() => vi.advanceTimersByTime(STORY_STEP_MS))
-
-      expect(story.getByText('The crew is with Asha now.')).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('offers only hospitals, not clinics, and opens the chosen one', async () => {
-    const OTHER: FacilityInfo = { ...JAYANAGAR, id: 'blr-h-hebbal', name: 'Hebbal Hospital' }
-    vi.stubGlobal('fetch', fakeFetch({
-      '/api/facilities': [200, [JAYANAGAR, CLINIC, OTHER]],
-      '/api/facilities/blr-h-hebbal': [200, OTHER],
-      '/api/facilities/blr-h-hebbal/inbound': [200, []],
-    }))
-    openAt('/')
-
-    const picker = await screen.findByRole('combobox', { name: 'Your hospital' })
-    expect(within(picker).getAllByRole('option').map((o) => o.textContent))
-      .toEqual(['Jayanagar Heart & Stroke Centre', 'Hebbal Hospital'])
-    fireEvent.change(picker, { target: { value: 'blr-h-hebbal' } })
-    fireEvent.click(screen.getByRole('button', { name: 'See who is coming' }))
-
-    expect(await screen.findByRole('heading', { name: 'Hebbal Hospital' })).toBeInTheDocument()
-  })
-
-  it('says so kindly when no hospital has joined yet', async () => {
-    vi.stubGlobal('fetch', fakeFetch({ '/api/facilities': [200, [CLINIC]] }))
-
-    openAt('/')
-
-    expect(await screen.findByText('No hospitals have joined yet.')).toBeInTheDocument()
-  })
-
-  it('opens a crew phone by the unit typed in', async () => {
-    vi.stubGlobal('fetch', fakeFetch({ '/api/facilities': [200, []] }))
-    openAt('/')
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your unit' }), { target: { value: ' als-99 ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Start my shift' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('No unit with the id "als-99"')
+    expect(await screen.findByText('Connecting to the live feed')).toBeInTheDocument()
   })
 })
 
@@ -135,8 +72,25 @@ describe('the hospital page', () => {
     expect(card.getByText('68 F')).toBeInTheDocument()
     expect(card.getByText('Critical')).toBeInTheDocument()
     expect(card.getByText('Needs stroke care')).toBeInTheDocument()
-    expect(card.getByText('als-1, ALS ambulance, 3.2 km away')).toBeInTheDocument()
+    expect(card.getByText('ALS-1, ALS ambulance, 3.2 km away')).toBeInTheDocument()
     expect(card.getByText('124')).toBeInTheDocument()
+  })
+
+  it('asks before going on diversion; Cancel changes nothing', async () => {
+    const fetchMock = fakeFetch({
+      '/api/facilities/blr-h-jayanagar': [200, JAYANAGAR],
+      '/api/facilities/blr-h-jayanagar/inbound': [200, []],
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    openAt('/hospital/blr-h-jayanagar')
+    expect(await screen.findByText('No patients on the way')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Accepting new patients' }))
+    expect(screen.getByRole('alertdialog', { name: 'Go on diversion?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some((c) => c[1]?.method === 'PUT')).toBe(false)
   })
 
   it('puts the hospital on diversion with the switch', async () => {
@@ -150,6 +104,7 @@ describe('the hospital page', () => {
     expect(await screen.findByText('No patients on the way')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('switch', { name: 'Accepting new patients' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, go on diversion' }))   // it asks first
 
     expect(await screen.findByText('On diversion')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Accepting new patients' })).toHaveAttribute('aria-checked', 'false')
@@ -171,7 +126,7 @@ describe('the hospital page', () => {
 
     openAt('/hospital/blr-h-jayanagar')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the dispatch service')
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach MediDispatch")
   })
 })
 
@@ -187,7 +142,7 @@ describe('the control room', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Live')
     const rows = bodyRows('Open cases')
     expect(rows[0]).toHaveTextContent('Asha Rao')            // Critical, opened later
-    expect(rows[0]).toHaveTextContent('als-1')
+    expect(rows[0]).toHaveTextContent('ALS-1')
     expect(rows[0]).toHaveTextContent('5min')                // opened 12:55, picture taken 13:00
     expect(rows[1]).toHaveTextContent('Meena Iyer')          // Medium, opened earlier
     expect(rows[1]).toHaveTextContent('Awaiting unit')
@@ -202,7 +157,7 @@ describe('the control room', () => {
     expect(summary).toHaveTextContent('Critical1')
     expect(summary).toHaveTextContent('Awaiting a unit1')
     const fleet = bodyRows('Fleet')
-    expect(fleet[0]).toHaveTextContent('als-1')
+    expect(fleet[0]).toHaveTextContent('ALS-1')
     expect(fleet[0]).toHaveTextContent('On a trip')
     expect(fleet[1]).toHaveTextContent('Free')
   })
@@ -240,7 +195,7 @@ describe('the control room', () => {
     const card = within(screen.getByRole('complementary', { name: 'Asha Rao' }))
     expect(card.getByText('68, female')).toBeInTheDocument()
     expect(card.getByText('Unit on the way')).toBeInTheDocument()
-    expect(card.getByText('als-1')).toBeInTheDocument()
+    expect(card.getByText('ALS-1')).toBeInTheDocument()
     expect(card.getByText('En route')).toBeInTheDocument()
     expect(card.getByText('Ravi Kumar')).toBeInTheDocument()
     expect(card.queryByRole('link', { name: /Ravi Kumar/ })).toBeNull()                 // no personal phone to dial
@@ -276,6 +231,29 @@ describe('the control room', () => {
     fireEvent.click(section('Alerts').getByRole('button', { name: 'Meena Iyer is critical' }))
 
     expect(screen.getByRole('complementary', { name: 'Meena Iyer' })).toBeInTheDocument()
+  })
+
+  it('Esc closes the picked case', () => {
+    openAt('/control')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
+    fireEvent.click(screen.getByRole('button', { name: 'Asha Rao' }))
+    expect(screen.getByRole('complementary', { name: 'Asha Rao' })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  })
+
+  it('searches the queue by patient or unit, and the fleet by unit or driver', () => {
+    openAt('/control')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search open cases' }), { target: { value: 'als-1' } })
+    expect(bodyRows('Open cases')).toHaveLength(1)
+    expect(bodyRows('Open cases')[0]).toHaveTextContent('Asha Rao')
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the fleet' }), { target: { value: 'ravi' } })
+    expect(bodyRows('Fleet')).toHaveLength(1)
+    expect(bodyRows('Fleet')[0]).toHaveTextContent('ALS-1')
   })
 })
 
@@ -319,6 +297,29 @@ describe('the crew page', () => {
       expect(JSON.parse(String(post?.[1].body))).toEqual({ needs: ['STROKE'] })
     })
     expect(screen.getByRole('button', { name: 'Treated here, finish the call' })).toBeInTheDocument()
+  })
+
+  it('hands the road to the maps app and shows it on a small map', async () => {
+    const fetchMock = callFor(snapshot.activeTrips[0])               // EN_ROUTE to Asha Rao (12.94, 77.61)
+    vi.stubGlobal('fetch', fetchMock)
+    openAt('/crew/als-1')
+
+    expect(await screen.findByRole('link', { name: 'Open in Maps' }))
+      .toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=12.94,77.61&travelmode=driving')
+    expect(screen.getByRole('img', { name: 'Map: the road to the patient' })).toBeInTheDocument()
+  })
+
+  it('a slide or Enter finishes the call; a tap does not', async () => {
+    const fetchMock = callFor({ ...snapshot.activeTrips[0], status: 'ARRIVED' })
+    vi.stubGlobal('fetch', fetchMock)
+    openAt('/crew/als-1')
+    const posts = () => (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter((c) => c[1]?.method === 'POST')
+
+    const finish = await screen.findByRole('button', { name: 'Treated here, finish the call' })
+    fireEvent.click(finish)
+    expect(posts()).toHaveLength(0)
+    fireEvent.keyDown(finish, { key: 'Enter' })
+    await waitFor(() => expect(posts().map((c) => c[0])).toEqual(['/api/trips/t-1/complete']))
   })
 
   it('says when there is no call', async () => {
@@ -496,12 +497,13 @@ describe('the patient file', () => {
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Asha Rao' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Control room' })).toHaveAttribute('href', '/control')   // the way back, up top
     expect(screen.getByRole('link', { name: /Rohan Rao, \+91 98451 77302/ })).toHaveAttribute('href', 'tel:+919845177302')
     expect(screen.getByRole('region', { name: 'Open case' })).toHaveTextContent('Open since')
     const vitals = section('Vitals now')
-    expect(vitals.getByText('124')).toHaveClass(/off/)
-    expect(vitals.getByText('Outside normal. Normal 51–90.')).toBeInTheDocument()
-    expect(section('What has happened in this case').getByText('als-1 sent')).toBeInTheDocument()
+    expect(vitals.getByText('124')).toHaveClass(/p2/)   // 124 bpm scores 2 NEWS2 points: orange
+    expect(vitals.getByText('2 NEWS2 points. 0 points at 51–90.')).toBeInTheDocument()
+    expect(section('What has happened in this case').getByText('ALS-1 sent')).toBeInTheDocument()
     expect(section('Medical record').getByText('Not recorded yet')).toBeInTheDocument()
   })
 })
@@ -521,9 +523,32 @@ describe('the landing page', () => {
 
     expect(screen.getByRole('heading', { name: 'Help, one press away.' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
-    expect(screen.getByRole('link', { name: "I'm a hospital or crew" })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: "I'm a hospital or crew" })).toHaveAttribute('href', '/login?as=staff')
     fireEvent.click(screen.getAllByRole('link', { name: /Get started/ })[0])
     expect(await screen.findByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
+  })
+
+  it('plays the story of a call, and says who sees what and that 108 still works', () => {
+    clearSession()
+    vi.useFakeTimers()
+    try {
+      openAt('/')
+      const story = within(screen.getByRole('figure', { name: 'How a call unfolds' }))
+      expect(story.getByText('Help is on its way to Asha.')).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(STORY_STEP_MS))
+      expect(story.getByText('The crew is with Asha now.')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: '108 still works' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('the sign-in logo leads back to the landing page', async () => {
+    clearSession()
+    openAt('/login')
+
+    fireEvent.click(screen.getByRole('link', { name: 'MediDispatch home' }))
+    expect(await screen.findByRole('heading', { name: 'Help, one press away.' })).toBeInTheDocument()
   })
 
   it('anywhere else, someone not signed in still goes straight to the sign-in', async () => {
@@ -538,11 +563,13 @@ describe('the colour theme', () => {
   it('switches when a swatch is clicked, and is remembered', () => {
     openAt('/nowhere')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Navy, white and hot pink' }))
+    expect(screen.getByRole('button', { name: 'Colours' })).toHaveAttribute('popovertarget', 'theme-menu')
+    // jsdom cannot open a popover, so the swatches are reached as hidden; the browser opens them from Colours
+    fireEvent.click(screen.getByRole('button', { name: 'Navy, white and hot pink', hidden: true }))
 
     expect(document.documentElement.dataset.theme).toBe('navy')
     expect(localStorage.getItem('medidispatch.theme')).toBe('navy')
-    expect(screen.getByRole('button', { name: 'Navy, white and hot pink' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Sunrise: warm white, tangerine and pink' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Navy, white and hot pink', hidden: true })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Sunrise: warm white, tangerine and pink', hidden: true })).toHaveAttribute('aria-pressed', 'false')
   })
 })

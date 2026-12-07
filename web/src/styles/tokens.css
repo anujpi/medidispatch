@@ -28,21 +28,28 @@
   --line-strong: #e6d6c2;
   --text: #1c1b19;
   --text-2: #4a463f;
-  --muted: #857c6e;
-  --accent: #d9480f;
+  --muted: #756d61;
+  --accent: #d2460f;
   --accent-2: #e11d74;
   --accent-hover: #c2410c;
   --on-accent: #ffffff;
   --link: #c2410c;
-  --focus: #d9480f;
+  --focus: #d2460f;
   --shadow: 0 1px 2px rgba(28, 27, 25, .06), 0 1px 1px rgba(28, 27, 25, .04);
 
   --critical: #d13438;
   --high: #d9650b;
   --medium: #b98900;
-  --low: #857c6e;
+  --low: #756d61;
   --ok: #2b8a57;
   --busy: #3867a8;
+
+  /* the status colours as TEXT (labels, tags, readings): darker inks that pass 4.5:1 on every surface and on
+     their own 13% tint; fills and map dots keep the bright colours above. Mint and lilac inherit these. */
+  --critical-ink: #ad2b2e;
+  --high-ink: #9a4808;
+  --medium-ink: #7c5c00;
+  --ok-ink: #25774b;
 }
 
 :root[data-theme="mint"] {
@@ -55,7 +62,7 @@
   --line-strong: #bfdfd1;
   --text: #10231d;
   --text-2: #36504a;
-  --muted: #66807a;
+  --muted: #5b726d;
   --accent: #0f766e;
   --accent-2: #2563eb;
   --accent-hover: #115e59;
@@ -67,7 +74,7 @@
   --critical: #d13438;
   --high: #d9650b;
   --medium: #b98900;
-  --low: #66807a;
+  --low: #5b726d;
   --ok: #2b8a57;
   --busy: #3867a8;
 }
@@ -82,7 +89,7 @@
   --line-strong: #d3c8f7;
   --text: #1d1838;
   --text-2: #46406b;
-  --muted: #776f9c;
+  --muted: #6b648c;
   --accent: #6d28d9;
   --accent-2: #db2777;
   --accent-hover: #5b21b6;
@@ -94,7 +101,7 @@
   --critical: #d13438;
   --high: #d9650b;
   --medium: #b98900;
-  --low: #776f9c;
+  --low: #6b648c;
   --ok: #2b8a57;
   --busy: #3867a8;
 }
@@ -124,6 +131,11 @@
   --low: #8592ae;
   --ok: #3fcf8e;
   --busy: #7aa7ff;
+
+  --critical-ink: #ff6b6e;
+  --high-ink: var(--high);
+  --medium-ink: var(--medium);
+  --ok-ink: var(--ok);
 }
 
 :root[data-theme="charcoal"] {
@@ -136,11 +148,11 @@
   --line-strong: #3b3e44;
   --text: #ece2cf;
   --text-2: #c9bea9;
-  --muted: #8f8778;
+  --muted: #978f81;
   --accent: #3b82ff;
   --accent-2: #22d3ee;
   --accent-hover: #5c97ff;
-  --on-accent: #ffffff;
+  --on-accent: #0b1220;
   --link: #79a8ff;
   --focus: #3b82ff;
   --shadow: 0 1px 2px rgba(0, 0, 0, .35);
@@ -148,9 +160,14 @@
   --critical: #ff5c5f;
   --high: #ff9447;
   --medium: #f0c445;
-  --low: #8f8778;
+  --low: #978f81;
   --ok: #46c98a;
   --busy: #79a8ff;
+
+  --critical-ink: var(--critical);
+  --high-ink: var(--high);
+  --medium-ink: var(--medium);
+  --ok-ink: var(--ok);
 }
 
 :root {

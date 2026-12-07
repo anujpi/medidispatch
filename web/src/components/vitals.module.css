@@ -74,9 +74,14 @@
   font-size: var(--fs-md);
 }
 
-/* outside the normal range: the warning colour (the text below also says it, colour is never the only sign) */
-.off {
-  color: var(--high);
+/* outside the normal range, coloured by its NEWS2 points; the note below (or the hidden text on small cards) says
+   it in words too, so colour is never the only sign */
+.p1 { color: var(--medium-ink); }
+.p2 { color: var(--high-ink); }
+.p3 { color: var(--critical-ink); }
+
+.hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 
 .unit {
@@ -91,6 +96,19 @@
   display: block;
   width: 100%;
   height: 34px;
+}
+
+/* the 0-point band behind the line: where the readings would score nothing */
+.trend .band {
+  fill: color-mix(in srgb, var(--ok) 8%, transparent);
+}
+
+.trendScale {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .trend polyline {

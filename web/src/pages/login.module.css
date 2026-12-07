@@ -21,12 +21,6 @@
   padding: var(--s8) var(--s6);
 }
 
-.themes {
-  position: absolute;
-  top: var(--s2);
-  left: var(--s2);
-}
-
 .form {
   width: 100%;
   max-width: 380px;
@@ -95,6 +89,7 @@
 }
 
 .badge { width: 56px; height: 56px; }
+a.badge:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .badgeSmall { width: 44px; height: 44px; }
 
 .field {
@@ -221,7 +216,7 @@
 
 .problem {
   margin: calc(-1 * var(--s2)) 0 0;
-  color: var(--critical);
+  color: var(--critical-ink);
   font-size: var(--fs-sm);
   font-weight: 500;
 }

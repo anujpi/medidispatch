@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VitalsReading } from './api/types'
-import { VITAL_SIGNS, alertnessAbnormal, outOfRange, trendPoints } from './vitals'
+import { VITAL_SIGNS, alertnessAbnormal, outOfRange, signPoints, trend, trendPoints } from './vitals'
 
 const NORMAL: VitalsReading = {
   patientId: 'p1', timeStamp: '2026-11-25T12:00:00Z', heartRate: 75, spo2: 98, systolicBp: 120, diastolicBp: 80,
@@ -52,5 +52,36 @@ describe('trend lines', () => {
 
   it('draw a flat series across the middle', () => {
     expect(trendPoints([5, 5], 104, 24)).toBe('2.0,12.0 102.0,12.0')
+  })
+})
+
+describe('NEWS2 points per sign', () => {
+  const sign = (key: string) => VITAL_SIGNS.find((s) => s.key === key)!
+  it('score each band edge as NEWS2 does', () => {
+    expect(signPoints(sign('spo2'), { ...NORMAL, spo2: 84 })).toBe(3)
+    expect(signPoints(sign('spo2'), { ...NORMAL, spo2: 93 })).toBe(2)
+    expect(signPoints(sign('temp'), { ...NORMAL, temperature: 39.2 })).toBe(2)
+    expect(signPoints(sign('temp'), { ...NORMAL, temperature: 38.1 })).toBe(1)
+    expect(signPoints(sign('hr'), { ...NORMAL, heartRate: 135 })).toBe(3)
+    expect(signPoints(sign('bp'), { ...NORMAL, systolicBp: 220 })).toBe(3)
+    expect(signPoints(sign('rr'), { ...NORMAL, respRate: 22 })).toBe(2)
+    for (const s of VITAL_SIGNS) expect(signPoints(s, NORMAL)).toBe(0)
+  })
+
+  it('score SpO2 on scale 2 for a lowered target: 90 is normal, too much oxygen on oxygen is not', () => {
+    expect(signPoints(sign('spo2'), { ...NORMAL, spo2: 90 }, 2)).toBe(0)
+    expect(signPoints(sign('spo2'), { ...NORMAL, spo2: 84 }, 2)).toBe(2)
+    expect(signPoints(sign('spo2'), { ...NORMAL, spo2: 98 }, 2)).toBe(0)
+    expect(signPoints(sign('spo2'), { ...NORMAL, spo2: 98, onOxygen: true }, 2)).toBe(3)
+  })
+
+  it('shades the 0-point band, keeping its near edge in view without stretching to the far one', () => {
+    expect(trend([60, 80], 104, 24, [51, 90]).band).toEqual([2, 22])          // all inside: the whole height
+    const high = trend([130, 140], 104, 24, [51, 90])                         // all above: the scale reaches down to 90
+    expect(high.band).toBeNull()                                              // only the band's edge is in view
+    expect(high.points).toBe('2.0,6.0 102.0,2.0')
+    const bp = trend([118, 124], 104, 24, [111, 219])                         // a systolic band never flattens the line
+    expect(bp.points).toBe('2.0,22.0 102.0,2.0')
+    expect([bp.lowest, bp.highest]).toEqual([118, 124])
   })
 })

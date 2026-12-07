@@ -110,7 +110,7 @@ describe('the control room', () => {
     )
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(city())))
     const fleet = within(screen.getByRole('region', { name: 'Fleet' }))
-    const row = fleet.getByText('als-1').closest('tr')!
+    const row = fleet.getByText('ALS-1').closest('tr')!
 
     fireEvent.mouseEnter(row)
     const card = await screen.findByRole('region', { name: 'Unit als-1' })
@@ -131,7 +131,7 @@ describe('the control room', () => {
       </MemoryRouter>,
     )
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(city())))
-    const row = within(screen.getByRole('region', { name: 'Fleet' })).getByText('als-1').closest('tr')!
+    const row = within(screen.getByRole('region', { name: 'Fleet' })).getByText('ALS-1').closest('tr')!
 
     fireEvent.mouseEnter(row)
     expect(await screen.findByRole('region', { name: 'Unit als-1' })).toBeInTheDocument()
