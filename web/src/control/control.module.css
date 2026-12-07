@@ -106,16 +106,18 @@ button.alertText:hover {
 
 /* ---- the case card, floating over the map's top right ---- */
 .detail {
-  /* a drawer along the map's right edge (DRAWER_PX in LiveMap); the map pans the case clear of it */
-  position: absolute;
-  top: 0;
+  /* a drawer the full height of the window under the header (DRAWER_PX in LiveMap wide): the facts, units and
+     actions scroll together, the chat stays at the bottom. On a wide screen it lies over the alerts and the queue,
+     so the whole map stays in view; where it covers the map, the map pans the case clear of it */
+  position: fixed;
+  top: 52px;                     /* the header's height */
   right: 0;
   bottom: 0;
-  z-index: 1000;                 /* above Leaflet's panes and controls */
-  width: 360px;
+  z-index: 1000;                 /* above Leaflet's panes and the dock */
+  width: 400px;
   max-width: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border-left: 1px solid var(--line-strong);
   box-shadow: -10px 0 28px rgba(0, 0, 0, 0.12);
@@ -124,7 +126,11 @@ button.alertText:hover {
 @keyframes drawerIn { from { transform: translateX(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .detail { animation: none; } }
 
-.detailHead { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.detailBody { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* the chat takes what the case leaves, never less than room for a few messages and the reply box */
+.detailChat { flex: 1 1 280px; min-height: min(280px, 40vh); display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.detailChat > div { flex: 1; height: auto; min-height: 0; margin: 0 var(--s3) var(--s3); }
+.detailChat .detailSub { border-top: none; }
 
 .detailHead {
   display: flex;
@@ -300,21 +306,17 @@ button.alertText:hover {
   color: var(--critical-ink);
 }
 
-.link {
+.outOfService {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: fit-content;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--fs-xs);
-  cursor: pointer;
+  margin-top: var(--s1);
 }
 
-.link:hover {
+.outOfService:hover {
+  border-color: color-mix(in srgb, var(--critical) 45%, var(--line-strong));
   color: var(--critical-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* the link from the case card to the full patient file */

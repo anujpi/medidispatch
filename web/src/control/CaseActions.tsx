@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Wrench } from 'lucide-react'
 import { postJson, problemText } from '../api/client'
 import type { CaseInfo, LiveSnapshot } from '../api/types'
 import { UNIT_TYPE, plate } from '../labels'
@@ -104,7 +105,12 @@ export function OutOfService({ unitId }: { unitId: string }) {
   })
 
   if (!open) {
-    return <button type="button" className={css.link} onClick={() => setOpen(true)}>Out of service</button>
+    // a real button, apart from the driver's name above it: it frees the unit, so it must not read as plain text
+    return (
+      <button type="button" className={`${css.small} ${css.outOfService}`} onClick={() => setOpen(true)}>
+        <Wrench size={12} aria-hidden="true" />Take out of service
+      </button>
+    )
   }
   return (
     <form className={css.inlineForm} onSubmit={(e) => {

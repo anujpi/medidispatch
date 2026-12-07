@@ -45,8 +45,8 @@ interface Drawn {
 }
 
 
-/** How wide the case drawer is that opens over the map's right edge (control.module.css .detail). */
-export const DRAWER_PX = 360
+/** How wide the case drawer is down the window's right edge (control.module.css .detail). */
+export const DRAWER_PX = 400
 
 /**
  * The live city on a map: hospitals and clinics as crosses (faded on diversion), each open case as a dot in its
@@ -174,7 +174,9 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
     d.panned = selectedCaseId
     const c = s.openCases.find((one) => one.id === selectedCaseId)
     if (c) {
-      d.map.panInside([c.latitude, c.longitude], { paddingTopLeft: [40, 40], paddingBottomRight: [DRAWER_PX + 40, 40] })
+      // only the part of the map the drawer lies over (none on a wide screen, where it covers the queue)
+      const under = Math.max(0, d.map.getContainer().getBoundingClientRect().right - (window.innerWidth - DRAWER_PX))
+      d.map.panInside([c.latitude, c.longitude], { paddingTopLeft: [40, 40], paddingBottomRight: [under + 40, 40] })
     }
   }
 }

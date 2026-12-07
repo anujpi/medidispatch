@@ -65,11 +65,11 @@ describe("the dispatcher's overrides in the case card", () => {
   it('takes a unit on the case out of service', async () => {
     const { card, fetchMock } = openAshasCard({ '/api/units/als-1/out-of-service': [200, {}] })
 
-    fireEvent.click(card.getByRole('button', { name: 'Out of service' }))
+    fireEvent.click(card.getByRole('button', { name: 'Take out of service' }))
     fireEvent.change(card.getByRole('textbox', { name: 'Why als-1 is out of service' }), { target: { value: 'flat tyre' } })
     fireEvent.click(card.getByRole('button', { name: 'Take out' }))
 
-    expect(await card.findByRole('button', { name: 'Out of service' })).toBeInTheDocument()
+    expect(await card.findByRole('button', { name: 'Take out of service' })).toBeInTheDocument()
     expect(posts(fetchMock)).toEqual([['/api/units/als-1/out-of-service', { reason: 'flat tyre' }]])
   })
 

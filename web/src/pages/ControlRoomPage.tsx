@@ -26,9 +26,10 @@ function matches(query: string, ...words: (string | null)[]): boolean {
 
 const URGENCY: Record<RiskBand, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
 
-// most urgent first, then the longest waiting
+// most urgent first; within a band, a case still waiting for a unit before one already served; then the longest waiting
 function byUrgency(a: CaseInfo, b: CaseInfo): number {
-  return URGENCY[a.band] - URGENCY[b.band] || a.openedAt.localeCompare(b.openedAt)
+  const waiting = (c: CaseInfo) => (c.status === 'ALERTED' ? 0 : 1)
+  return URGENCY[a.band] - URGENCY[b.band] || waiting(a) - waiting(b) || a.openedAt.localeCompare(b.openedAt)
 }
 
 /**
@@ -99,9 +100,6 @@ export function ControlRoomPage() {
                              card.hide(id)          // only this marker's card: it may have been removed meanwhile
                            }
                          }} />
-                {selectedCase && (
-                  <CaseDetail snapshot={snapshot} openCase={selectedCase} onClose={() => setPicked(null)} />
-                )}
               </section>
               <Fleet snapshot={snapshot} onHover={(t) => (t ? card.show(t) : card.hide())} />
             </div>
@@ -111,6 +109,9 @@ export function ControlRoomPage() {
               <Queue snapshot={snapshot} selected={selected} onSelect={setPicked} />
             </div>
           </div>
+          {selectedCase && (
+            <CaseDetail snapshot={snapshot} openCase={selectedCase} onClose={() => setPicked(null)} />
+          )}
           {card.target && (
             <HoverCard target={card.target} snapshot={snapshot} onEnter={card.keep} onLeave={() => card.hide()} />
           )}
@@ -154,7 +155,10 @@ function Queue({ snapshot, selected, onSelect }: {
   onSelect: (caseId: string) => void
 }) {
   const [query, setQuery] = useState('')
-  const unitsOf = (caseId: string) => snapshot.activeTrips.filter((t) => t.caseId === caseId).map((t) => plate(t.unitId))
+  // the case's own unit first, then the ones supporting it
+  const unitsOf = (caseId: string) => snapshot.activeTrips.filter((t) => t.caseId === caseId)
+    .sort((a, b) => (a.role === 'PRIMARY' ? 0 : 1) - (b.role === 'PRIMARY' ? 0 : 1))
+    .map((t) => plate(t.unitId))
   const all = [...snapshot.openCases].sort(byUrgency)
   const cases = all.filter((c) => matches(query, c.patientName, c.patientId, ...unitsOf(c.id)))
   return (
@@ -182,7 +186,7 @@ function Queue({ snapshot, selected, onSelect }: {
             <tr>
               <th>Priority</th>
               <th>Patient</th>
-              <th className={styles.hideSmall}>Status</th>
+              <th className={styles.hideBelowWide}>Status</th>
               <th>Unit</th>
               <th className={styles.right}>Waiting</th>
             </tr>
@@ -209,11 +213,14 @@ function Queue({ snapshot, selected, onSelect }: {
                     </button>
                     {c.age !== null && <span className={styles.detail}>{ageSex(c.age, c.sex)}</span>}
                   </td>
-                  <td className={styles.hideSmall}>{CASE_STATUS[c.status]}</td>
+                  <td className={styles.hideBelowWide}>{CASE_STATUS[c.status]}</td>
                   <td>
                     {units.length === 0 && <span className={styles.muted}>Awaiting unit</span>}
                     {units.length > 0 && <span className={styles.strong}>{units[0]}</span>}
-                    {units.length > 1 && <span className={styles.detail}>+ {units.slice(1).join(', ')}</span>}
+                    {units.length > 1 && (
+                      <span className={styles.detail} title={`Supported by ${units.slice(1).join(', ')}`}
+                            aria-label={`and ${units.slice(1).join(', ')} supporting`}>+{units.length - 1}</span>
+                    )}
                   </td>
                   <td className={styles.right} title="Waiting since the case opened">
                     <span className={`${styles.time} ${late ? styles.late : ''}`}>

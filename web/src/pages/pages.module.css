@@ -386,6 +386,13 @@
 .dotBusy { background: var(--busy); }
 .dotOff { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
 
+/* the queue's Status mostly repeats its triage tag: it gives way so Waiting is never cut off */
+@media (max-width: 1600px) {
+  .hideBelowWide {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .hideSmall {
     display: none;

@@ -148,6 +148,19 @@ describe('the control room', () => {
     expect(rows[1]).toHaveTextContent('Awaiting unit')
   })
 
+  it('within a band puts a case awaiting a unit first, and leads with the case\'s own unit', () => {
+    const s = sampleSnapshot()
+    s.openCases[0] = { ...s.openCases[0], band: 'CRITICAL', openedAt: '2026-11-24T12:58:00Z' }   // newer, but waiting
+    s.activeTrips.unshift({ ...s.activeTrips[0], id: 't-0', unitId: 'bls-1', role: 'SUPPORT' })
+    openAt('/control')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(s)))
+
+    const rows = bodyRows('Open cases')
+    expect(rows[0]).toHaveTextContent('Meena Iyer')
+    expect(rows[1]).toHaveTextContent(/ALS-1\s*\+1/)
+    expect(within(rows[1]).getByLabelText('and BLS-1 supporting')).toBeInTheDocument()
+  })
+
   it('sums up the city and lists the fleet, busy units first', () => {
     openAt('/control')
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))

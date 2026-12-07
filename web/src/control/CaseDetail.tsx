@@ -16,7 +16,7 @@ import { CaseActions, OutOfService } from './CaseActions'
 import { News2Chip } from './News2Chip'
 
 /**
- * The picked case, as a drawer along the map's right edge (Esc or the cross closes it): who the patient is, how long they have waited, and every unit on the
+ * The picked case, as a drawer down the window's right edge (Esc or the cross closes it), its chat always at the bottom: who the patient is, how long they have waited, and every unit on the
  * case with where it is heading, when it should get there, and how to call its driver. The dispatcher's overrides
  * (send a unit or a different one, cancel, take a unit out of service) are here too.
  */
@@ -26,7 +26,9 @@ export function CaseDetail({ snapshot, openCase, onClose }: {
   onClose: () => void
 }) {
   const c = openCase
+  // the case's own unit first, then the ones supporting it
   const trips = snapshot.activeTrips.filter((t) => t.caseId === c.id)
+    .sort((a, b) => (a.role === 'PRIMARY' ? 0 : 1) - (b.role === 'PRIMARY' ? 0 : 1))
   const waited = minutesBetween(c.openedAt, snapshot.at)
   return (
     <aside className={css.detail} aria-labelledby="detail-title">
@@ -38,6 +40,7 @@ export function CaseDetail({ snapshot, openCase, onClose }: {
           <X size={16} aria-hidden="true" />
         </button>
       </div>
+      <div className={css.detailBody}>
       <dl className={`${styles.details} ${css.detailFacts}`}>
         <dt>Patient</dt>
         <dd>{c.age !== null ? `${years(c.age)}${c.sex ? ', ' + c.sex.toLowerCase() : ''}` : 'Unknown'}</dd>
@@ -57,9 +60,12 @@ export function CaseDetail({ snapshot, openCase, onClose }: {
         {trips.map((t) => <UnitOnCase key={t.id} trip={t} snapshot={snapshot} openCase={c} />)}
       </ul>
       <CaseActions key={c.id} snapshot={snapshot} openCase={c} />
-      <h3 className={css.detailSub}>Chat</h3>
-      <div className={chat.box}>
-        <ChatPanel key={c.id} caseId={c.id} as="CONTROL" />
+      </div>
+      <div className={css.detailChat}>
+        <h3 className={css.detailSub}>Chat</h3>
+        <div className={chat.box}>
+          <ChatPanel key={c.id} caseId={c.id} as="CONTROL" />
+        </div>
       </div>
     </aside>
   )
