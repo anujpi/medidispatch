@@ -107,8 +107,8 @@ button.alertText:hover {
 /* ---- the case card, floating over the map's top right ---- */
 .detail {
   /* a drawer the full height of the window under the header (DRAWER_PX in LiveMap wide): the facts, units and
-     actions scroll together, the chat stays at the bottom. On a wide screen it lies over the alerts and the queue,
-     so the whole map stays in view; where it covers the map, the map pans the case clear of it */
+     actions scroll together, the chat stays at the bottom. Below 1280px it lies along the window's right edge;
+     where it covers the map, the map pans the case clear of it */
   position: fixed;
   top: 52px;                     /* the header's height */
   right: 0;
@@ -122,6 +122,19 @@ button.alertText:hover {
   border-left: 1px solid var(--line-strong);
   box-shadow: -10px 0 28px rgba(0, 0, 0, 0.12);
   animation: drawerIn .2s cubic-bezier(.2, .8, .2, 1);
+}
+/* a wide screen: the drawer lies over the map's right edge, beside the queue it was opened from, so the rows j/k
+   steps through stay in view (it sits in the sticky map column, whose height it takes) */
+@media (min-width: 1280px) {
+  .detail {
+    position: absolute;
+    top: 0;
+    width: min(400px, 62%);
+    border: 1px solid var(--line-strong);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    overflow: hidden;
+  }
+  .detailChat { flex-basis: 45%; min-height: min(280px, 45%); }
 }
 @keyframes drawerIn { from { transform: translateX(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .detail { animation: none; } }

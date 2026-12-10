@@ -2,6 +2,7 @@ package com.medidispatch.service;
 
 import com.medidispatch.core.domain.Facility;
 import com.medidispatch.core.domain.Location;
+import com.medidispatch.core.domain.ResourceStatus;
 import com.medidispatch.service.persistence.TestDatabase;
 import com.medidispatch.service.persistence.TestDatabaseConfig;
 import com.medidispatch.sim.HttpSimulation;
@@ -111,9 +112,33 @@ class SimulatorOverHttpTest {
         }
     }
 
-    /** A second city on top of a first would collide on ids, so set-up refuses a database that is not empty. */
+    /**
+     * A second run carries on with the city the first one registered: nothing is registered twice (that would be
+     * refused), and a unit taken off duty while no simulator ran is back in service.
+     */
     @Test
-    void setUpRefusesADatabaseThatIsNotEmpty() {
+    void aSecondRunCarriesOnWithTheSameCity() {
+        URI url = URI.create("http://localhost:" + port);
+        HttpSimulation first = new HttpSimulation(SMALL_FAST_CITY, url, OPERATOR, CODE);
+        assertFalse(first.setUp());                                   // an empty database: registered
+        first.stop();
+        long facilities = count("facilities");
+        long patients = count("patients");
+        String unitId = jdbc.sql("SELECT id FROM units ORDER BY id LIMIT 1").query(String.class).single();
+        service.takeOutOfService(unitId, "flat tyre");
+
+        HttpSimulation second = new HttpSimulation(SMALL_FAST_CITY, url, OPERATOR, CODE);
+        assertTrue(second.setUp());                                   // the same city: carried on with
+        second.stop();
+
+        assertEquals(facilities, count("facilities"));
+        assertEquals(patients, count("patients"));
+        assertEquals(ResourceStatus.AVAILABLE, service.findUnit(unitId).orElseThrow().status());
+    }
+
+    /** A different city on top of this one would collide on ids, so set-up refuses it and says how to start afresh. */
+    @Test
+    void setUpRefusesADifferentCity() {
         service.registerFacility(Facility.clinic("old-clinic", "Left Over", new Location(12.97, 77.59)));
         HttpSimulation city = new HttpSimulation(SMALL_FAST_CITY, URI.create("http://localhost:" + port), OPERATOR, CODE);
 
@@ -121,6 +146,10 @@ class SimulatorOverHttpTest {
 
         assertTrue(refused.getMessage().contains("docker compose down -v"), refused.getMessage());
         city.stop();
+    }
+
+    private long count(String table) {
+        return jdbc.sql("SELECT count(*) FROM " + table).query(Long.class).single();
     }
 
     private long handedOver() {

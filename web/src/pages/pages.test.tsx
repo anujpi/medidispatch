@@ -183,12 +183,18 @@ describe('the control room', () => {
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
 
     const summary = screen.getByLabelText('City summary')
-    expect(summary).toHaveTextContent('1 critical, 1 awaiting a unit, 2 open cases, 1 of 2 units free, 0 to hospital.')
+    expect(summary).toHaveTextContent('1 critical, 1 awaiting a unit, 2 open cases, 1 of 2 ambulances free, 0 to hospital.')
     const fleet = bodyRows('Fleet')
     expect(fleet[0]).toHaveTextContent('ALS-1')
     expect(fleet[0]).toHaveTextContent('On a trip')
     expect(fleet[1]).toHaveTextContent('Free')
-    expect(screen.getByText('1 on a trip, 1 free, 0 offline')).toBeInTheDocument()
+    expect(screen.getByText('1 on a trip, 1 free (1 ambulance), 0 offline')).toBeInTheDocument()
+
+    // a free nurse is not a free ambulance
+    const nurse = { ...sampleSnapshot().units[1], id: 'nurse-1', type: 'NURSE' as const }
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify({ ...sampleSnapshot(), units: [...sampleSnapshot().units, nurse] })))
+    expect(summary).toHaveTextContent('1 of 2 ambulances free, 1 of 1 nurses and doctors free,')
+    expect(screen.getByText('1 on a trip, 2 free (1 ambulance), 0 offline')).toBeInTheDocument()
   })
 
   it('keeps the rows still under the pointer; a new case waits behind a line', () => {

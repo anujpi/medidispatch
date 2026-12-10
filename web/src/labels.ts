@@ -60,6 +60,14 @@ export const UNIT_TYPE: Record<ResourceType, string> = {
   COURIER: 'Courier',
 }
 
+/** An ambulance, as against a nurse or a doctor: "free units" must say which are free. */
+export function isAmbulance(type: ResourceType): boolean {
+  return type === 'AMBULANCE_ALS' || type === 'AMBULANCE_BLS'
+}
+
+/** How a NEWS2 score maps to the urgency words on the triage tags (News2Scorer), said the same way everywhere. */
+export const NEWS2_BANDS = 'NEWS2 5 or 6 is High, 7 or more is Critical.'
+
 export const STAFF_ROLE: Record<StaffRole, string> = {
   DRIVER: 'driver',
   EMT: 'EMT',

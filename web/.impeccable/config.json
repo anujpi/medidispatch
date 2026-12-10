@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-07T04:02:34.220Z",
         "reason": "Claude triage: inset edge on table rows (selected case, critical row) in the control room's open-cases table, not a rounded card; deliberate triage marker since A2 (3dc255a)"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/pages/screens.module.css"
+        ],
+        "createdAt": "2026-12-10T07:06:33.751Z",
+        "reason": "Claude: L732 .undoRow::after is the 3px bottom progress bar of the crew Accept undo countdown, not a side tab; critique snapshot 2026-12-07T11-17-39Z already recorded it as a false positive"
       }
     ]
   }

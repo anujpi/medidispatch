@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * crews as {@link LiveSimulation}, but every reading, answer, position and arrival goes to the service over HTTP
  * ({@link HttpLink}), and the service does all the deciding and stores everything in its database.
  * <p>
- * Use: {@link #setUp()} (logs in, then registers the city; needs an empty database), then {@link #start()}, later
+ * Use: {@link #setUp()} (logs in, then registers the city, or carries on with it), then {@link #start()}, later
  * {@link #stop()}. The simulator logs in as an operator (dispatchers may run a crew's steps), with the service's demo
  * code: start both with the same {@code MEDIDISPATCH_DEMO_CODE}.
  */
@@ -100,14 +100,17 @@ public final class HttpSimulation {
     }
 
     /**
-     * Registers the city's hospitals, clinics, units and patients in the service.
+     * Logs in, then registers the city's hospitals, clinics, units and patients in the service, or carries on with
+     * the same city if an earlier run registered it (the database keeps its history between runs).
      *
-     * @throws IllegalStateException             if the service's database is not empty, or it refuses something
+     * @return {@code true} if an earlier run's city was carried on with, {@code false} if it was registered now
+     * @throws IllegalStateException             if the database holds a different city, or the service refuses
+     *                                           something
      * @throws java.io.UncheckedIOException      if the service cannot be reached
      */
-    public void setUp() {
+    public boolean setUp() {
         logIn();
-        link.setUp(plan);
+        return link.setUp(plan);
     }
 
     // asks for a code (the service needs one asked for, even for the demo code), then trades the code for a token

@@ -10,7 +10,7 @@ import { ErrorPanel } from '../components/ErrorPanel'
 import { PatientRecord } from '../components/PatientRecord'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { NEED, UNIT_TYPE, ageSex, plate, clockTime } from '../labels'
+import { NEED, NEWS2_BANDS, UNIT_TYPE, ageSex, plate, clockTime } from '../labels'
 import { News2Chip } from '../control/News2Chip'
 import styles from './pages.module.css'
 import css from './screens.module.css'
@@ -68,7 +68,7 @@ export function HospitalPage() {
             <div className={css.sectionHead}>
               <h2 id="arrivals-title">On the way to you</h2>
               <span className={styles.count}>{inbound.length}</span>
-              <span className={styles.panelMeta}>Soonest first. Vitals as last sent by the patient's sensor. NEWS2 5 or more needs an urgent look.{data && ` Updated ${clockTime(new Date(data.fetchedAt))}.`}</span>
+              <span className={styles.panelMeta}>Soonest first. Vitals as last sent by the patient's sensor. {NEWS2_BANDS}{data && ` Updated ${clockTime(new Date(data.fetchedAt))}.`}</span>
             </div>
             {inbound.length === 0 && (
               <div className={`${styles.panel} ${styles.empty}`}>

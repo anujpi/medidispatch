@@ -43,7 +43,9 @@ public final class HttpSimulatorMain {
         LiveConfig config = LiveConfig.bangalore().withStartSpeed(speed);
         HttpSimulation city = new HttpSimulation(config, service);
         try {
-            city.setUp();
+            System.out.println(city.setUp()
+                    ? "Carrying on with the city already in the database (cases and readings kept)."
+                    : "Registered a new city in an empty database.");
         } catch (RuntimeException e) {
             System.err.println("Could not set up the city at " + service + ": " + e.getMessage());
             System.exit(1);

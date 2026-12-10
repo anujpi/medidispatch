@@ -5,7 +5,7 @@ import { useLiveSnapshot } from '../api/useLiveSnapshot'
 import { AppShell } from '../components/AppShell'
 import { ConnectionBadge } from '../components/ConnectionBadge'
 import { TriageTag } from '../components/TriageTag'
-import { BAND, CASE_STATUS, UNIT_TYPE, caseStatus, ageSex, minutesBetween, plate } from '../labels'
+import { BAND, CASE_STATUS, NEWS2_BANDS, UNIT_TYPE, caseStatus, ageSex, isAmbulance, minutesBetween, plate } from '../labels'
 import { LiveMap } from '../map/LiveMap'
 import { AlertsPanel } from '../control/AlertsPanel'
 import { CaseDetail } from '../control/CaseDetail'
@@ -101,6 +101,10 @@ export function ControlRoomPage() {
                            }
                          }} />
               </section>
+              {/* here so that on a wide screen it can lie over the map, not the queue */}
+              {selectedCase && (
+                <CaseDetail snapshot={snapshot} openCase={selectedCase} onClose={() => setPicked(null)} />
+              )}
             </div>
             <div className={styles.stack}>
               <AlertsPanel alerts={alerts.alerts} onAcknowledge={alerts.acknowledge}
@@ -109,9 +113,6 @@ export function ControlRoomPage() {
               <Fleet snapshot={snapshot} onHover={(t) => (t ? card.show(t) : card.hide())} />
             </div>
           </div>
-          {selectedCase && (
-            <CaseDetail snapshot={snapshot} openCase={selectedCase} onClose={() => setPicked(null)} />
-          )}
           {card.target && (
             <HoverCard target={card.target} snapshot={snapshot} onEnter={card.keep} onLeave={() => card.hide()} />
           )}
@@ -126,13 +127,16 @@ function Summary({ snapshot }: { snapshot: LiveSnapshot }) {
   const count = <T,>(list: T[], test: (item: T) => boolean) => list.filter(test).length
   const critical = count(snapshot.openCases, (c) => c.band === 'CRITICAL')
   const awaiting = count(snapshot.openCases, (c) => c.status === 'ALERTED')
-  const free = count(snapshot.units, (u) => u.status === 'AVAILABLE')
+  const ambulances = snapshot.units.filter((u) => isAmbulance(u.type))
+  const others = snapshot.units.filter((u) => !isAmbulance(u.type))
+  const free = (units: typeof snapshot.units) => count(units, (u) => u.status === 'AVAILABLE')
   const riding = count(snapshot.activeTrips, (t) => t.status === 'TRANSPORTING')
   return (
     <p className={styles.summary} aria-label="City summary">
       <span data-alarm={critical > 0 || undefined}>{critical} critical</span>,{' '}
       <span data-alarm={awaiting > 0 || undefined}>{awaiting} awaiting a unit</span>,{' '}
-      {snapshot.openCases.length} open cases, {free} of {snapshot.units.length} units free, {riding} to hospital.
+      {snapshot.openCases.length} open cases, {free(ambulances)} of {ambulances.length} ambulances free,{' '}
+      {others.length > 0 && `${free(others)} of ${others.length} nurses and doctors free, `}{riding} to hospital.
     </p>
   )
 }
@@ -192,7 +196,7 @@ function Queue({ snapshot, selected, onSelect }: {
       <div className={styles.panelHead}>
         <h2 id="queue-title">Open cases</h2>
         <span className={styles.count}>{all.length}</span>
-        <span className={styles.panelMeta}>Needing a unit first, then most urgent. NEWS2 5+ urgent. <kbd>j</kbd> <kbd>k</kbd> to step, <kbd>/</kbd> to search</span>
+        <span className={styles.panelMeta}>Needing a unit first, then most urgent. {NEWS2_BANDS} <kbd>j</kbd> <kbd>k</kbd> to step, <kbd>/</kbd> to search</span>
         <input ref={search} type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)}
                placeholder="Patient or unit" aria-label="Search open cases" />
       </div>
@@ -292,12 +296,13 @@ function Fleet({ snapshot, onHover }: { snapshot: LiveSnapshot; onHover: (target
     .sort((a, b) => order[a.status] - order[b.status] || a.id.localeCompare(b.id))
     .filter((u) => matches(query, plate(u.id), UNIT_TYPE[u.type], u.driverName))
   const tally = (status: keyof typeof order) => snapshot.units.filter((u) => u.status === status).length
+  const freeAmbulances = snapshot.units.filter((u) => u.status === 'AVAILABLE' && isAmbulance(u.type)).length
   return (
     <section className={styles.panel} aria-labelledby="fleet-title">
       <div className={styles.panelHead}>
         <h2 id="fleet-title">Fleet</h2>
         <span className={styles.count}>{snapshot.units.length}</span>
-        <span className={styles.panelMeta}>{tally('ASSIGNED')} on a trip, {tally('AVAILABLE')} free, {tally('OFFLINE')} offline</span>
+        <span className={styles.panelMeta}>{tally('ASSIGNED')} on a trip, {tally('AVAILABLE')} free ({freeAmbulances} ambulance{freeAmbulances === 1 ? '' : 's'}), {tally('OFFLINE')} offline</span>
         <input type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)}
                placeholder="Unit, type or driver" aria-label="Search the fleet" />
       </div>

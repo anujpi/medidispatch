@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 
 /**
  * The city's link to the RUNNING dispatch service, over HTTP: what {@link LiveEngine} does in memory, done by calling
@@ -150,23 +152,92 @@ final class HttpLink implements CityLink {
     }
 
     /**
-     * Registers the city in the service: facilities first (units need their base), then units and their profiles,
-     * then patients, then each patient's medical record.
-     * Runs on the caller's thread and waits for every answer.
+     * Gets the service ready for this city. An empty database gets the whole city registered ({@link #register}).
+     * A database that already holds THIS city (every facility of the plan is there, from an earlier run with the
+     * same seed) is carried on with ({@link #catchUp}): nothing is registered again, so cases, trips and readings
+     * from earlier runs are kept. Either way each patient's wearable is then paired, since a device key is only
+     * shown once. Runs on the caller's thread and waits for every answer.
      *
-     * @param plan what to register
-     * @throws IllegalStateException if the service already has facilities (the database is not empty) or refuses
-     *                               something
+     * @param plan the city
+     * @return {@code true} if an earlier run's city was carried on with, {@code false} if it was registered now
+     * @throws IllegalStateException if the database holds a different city, or the service refuses something
      */
-    void setUp(BangaloreCity.Plan plan) {
+    boolean setUp(BangaloreCity.Plan plan) {
         ServiceClient.Response existing = service.get("/api/facilities");
-        if (!existing.ok()) {
+        if (!existing.ok() || existing.body() == null) {
             throw new IllegalStateException("GET /api/facilities answered " + existing.status());
         }
-        if (existing.body() != null && existing.body().size() > 0) {
-            throw new IllegalStateException("The service already has a city in its database. Wipe it first:"
-                    + " docker compose down -v, then docker compose up -d, then restart the service.");
+        Set<String> there = new HashSet<>();
+        for (JsonNode f : existing.body()) {
+            there.add(ServiceClient.text(f, "id"));
         }
+        boolean carryOn = !there.isEmpty();
+        if (carryOn) {
+            for (Facility f : plan.facilities()) {
+                if (!there.contains(f.id())) {
+                    throw new IllegalStateException("The database holds a different city (no " + f.id() + "). To"
+                            + " start afresh: docker compose down -v, then docker compose up -d, then restart the"
+                            + " service.");
+                }
+            }
+            catchUp();
+        } else {
+            register(plan);
+        }
+        // every patient's wearable is paired, and from now on sends its readings with its own key (SEC2b)
+        // ponytail: an earlier run's keys stay valid and unused; revoke them (DELETE /api/devices/{id}) if it matters
+        for (Patient p : plan.patients()) {
+            String path = "/api/patients/" + p.id() + "/devices";
+            ServiceClient.Response r = service.post(path, null);
+            if (!r.ok()) {
+                throw new IllegalStateException("POST " + path + " answered " + r.status()
+                        + (r.body() == null ? "" : ": " + ServiceClient.text(r.body(), "detail")));
+            }
+            deviceKeys.put(p.id(), ServiceClient.text(r.body(), "key"));
+        }
+        return carryOn;
+    }
+
+    /**
+     * Carries on with an earlier run's city. What happened while no simulator ran is settled from the live picture:
+     * a unit taken off for repair is back in service, and a patient on the way to hospital has been handed over.
+     * Every other open trip is picked up from the live feed once the city starts, like a new one; its crew's
+     * repeated steps (accept, arrive) are harmless, since the service answers a repeat with the trip unchanged.
+     */
+    private void catchUp() {
+        JsonNode picture = service.parse(firstPicture());
+        for (JsonNode u : picture.path("units")) {
+            if ("OFFLINE".equals(ServiceClient.text(u, "status"))) {
+                call(service.post("/api/units/" + ServiceClient.text(u, "id") + "/back-in-service", null),
+                        "back in service");
+            }
+        }
+        for (JsonNode t : picture.path("activeTrips")) {
+            if ("TRANSPORTING".equals(ServiceClient.text(t, "status"))) {
+                call(service.post("/api/trips/" + ServiceClient.text(t, "id") + "/complete", null), "handover");
+            }
+        }
+    }
+
+    // the live feed's first picture (the service sends one as soon as a screen connects), then hang up
+    private String firstPicture() {
+        try (Stream<String> lines = service.stream("/api/live")) {
+            StringBuilder data = new StringBuilder();
+            for (Iterator<String> it = lines.iterator(); it.hasNext(); ) {
+                String line = it.next();
+                if (line.startsWith("data:")) {
+                    data.append(line.substring(5).strip());
+                } else if (line.isEmpty() && !data.isEmpty()) {
+                    return data.toString();
+                }
+            }
+        }
+        throw new IllegalStateException("The live feed closed before sending a picture");
+    }
+
+    // an empty database: facilities first (units need their base), then units and their profiles, then patients and
+    // their medical records
+    private void register(BangaloreCity.Plan plan) {
         for (Facility f : plan.facilities()) {
             created("/api/facilities", facilityBody(f));
         }
@@ -184,16 +255,6 @@ final class HttpLink implements CityLink {
         }
         for (Patient p : plan.patients()) {
             created("/api/patients", patientBody(p));
-        }
-        // every patient's wearable is paired, and from now on sends its readings with its own key (SEC2b)
-        for (Patient p : plan.patients()) {
-            String path = "/api/patients/" + p.id() + "/devices";
-            ServiceClient.Response r = service.post(path, null);
-            if (!r.ok()) {
-                throw new IllegalStateException("POST " + path + " answered " + r.status()
-                        + (r.body() == null ? "" : ": " + ServiceClient.text(r.body(), "detail")));
-            }
-            deviceKeys.put(p.id(), ServiceClient.text(r.body(), "key"));
         }
         for (Patient p : plan.patients()) {
             String path = "/api/patients/" + p.id() + "/record";

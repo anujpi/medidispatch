@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
-import type { CaseInfo, LiveSnapshot, TripInfo, VitalsReading } from '../api/types'
+import type { CaseInfo, LiveSnapshot, RiskBand, TripInfo, VitalsReading } from '../api/types'
 import { useDriveMinutes } from '../api/useDriveMinutes'
 import { usePolling } from '../api/usePolling'
 import { TriageTag } from '../components/TriageTag'
@@ -15,8 +15,11 @@ import chat from '../components/chat.module.css'
 import { CaseActions, OutOfService } from './CaseActions'
 import { News2Chip } from './News2Chip'
 
+// what the service sends first for each urgency (LadderResponseDecider)
+const SENT_FOR: Record<RiskBand, string> = { CRITICAL: 'ALS ambulance', HIGH: 'ambulance', MEDIUM: 'nurse', LOW: 'unit' }
+
 /**
- * The picked case, as a drawer down the window's right edge (Esc or the cross closes it), its chat always at the bottom: who the patient is, how long they have waited, and every unit on the
+ * The picked case, as a drawer over the map (Esc or the cross closes it), its chat always at the bottom: who the patient is, how long they have waited, and every unit on the
  * case with where it is heading, when it should get there, and how to call its driver. The dispatcher's overrides
  * (send a unit or a different one, cancel, take a unit out of service) are here too.
  */
@@ -54,7 +57,7 @@ export function CaseDetail({ snapshot, openCase, onClose }: {
       <p className={css.fileLink}><Link to={`/control/patients/${encodeURIComponent(c.patientId)}`}>Open patient file</Link></p>
       <h3 className={css.detailSub}>Units</h3>
       {trips.length === 0 && (
-        <p className={css.detailNote}>No unit yet. The nearest free unit is sent as soon as one is available.</p>
+        <p className={css.detailNote}>No unit yet. The nearest free {SENT_FOR[c.band]} is sent as soon as one is available.</p>
       )}
       <ul className={css.units}>
         {trips.map((t) => <UnitOnCase key={t.id} trip={t} snapshot={snapshot} openCase={c} />)}

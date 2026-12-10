@@ -200,8 +200,11 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
     d.panned = selectedCaseId
     const c = s.openCases.find((one) => one.id === selectedCaseId)
     if (c) {
-      // only the part of the map the drawer lies over (none on a wide screen, where it covers the queue)
-      const under = Math.max(0, d.map.getContainer().getBoundingClientRect().right - (window.innerWidth - DRAWER_PX))
+      // only the part of the map the drawer lies over: its right edge from 1280px (control.module.css), else
+      // whatever of the map reaches under the drawer at the window's right edge
+      const under = window.matchMedia?.('(min-width: 1280px)').matches
+        ? DRAWER_PX
+        : Math.max(0, d.map.getContainer().getBoundingClientRect().right - (window.innerWidth - DRAWER_PX))
       d.map.panInside([c.latitude, c.longitude], { paddingTopLeft: [40, 40], paddingBottomRight: [under + 40, 40] })
     }
   }
