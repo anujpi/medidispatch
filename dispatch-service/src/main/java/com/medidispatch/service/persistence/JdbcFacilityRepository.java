@@ -22,7 +22,7 @@ import java.util.Set;
 public class JdbcFacilityRepository implements FacilityRepository {
 
     private static final String COLUMNS = """
-            id, name, kind, capabilities, accepting, phone,
+            id, name, kind, capabilities, accepting, phone, children_only,
             ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon
             """;
 
@@ -48,11 +48,13 @@ public class JdbcFacilityRepository implements FacilityRepository {
             throw new IllegalArgumentException("facility is required");
         }
         jdbc.sql("""
-                INSERT INTO facilities (id, name, kind, location, capabilities, accepting, phone)
-                VALUES (:id, :name, :kind, ST_Point(:lon, :lat, 4326)::geography, :capabilities, :accepting, :phone)
+                INSERT INTO facilities (id, name, kind, location, capabilities, accepting, phone, children_only)
+                VALUES (:id, :name, :kind, ST_Point(:lon, :lat, 4326)::geography, :capabilities, :accepting, :phone,
+                        :childrenOnly)
                 ON CONFLICT (id) DO UPDATE SET
                     name = excluded.name, kind = excluded.kind, location = excluded.location,
-                    capabilities = excluded.capabilities, accepting = excluded.accepting, phone = excluded.phone
+                    capabilities = excluded.capabilities, accepting = excluded.accepting, phone = excluded.phone,
+                    children_only = excluded.children_only
                 """)
                 .param("id", facility.id())
                 .param("name", facility.name())
@@ -62,6 +64,7 @@ public class JdbcFacilityRepository implements FacilityRepository {
                 .param("capabilities", toNames(facility.capabilities()))
                 .param("accepting", facility.accepting())
                 .param("phone", facility.phone(), Types.VARCHAR)
+                .param("childrenOnly", facility.childrenOnly())
                 .update();
     }
 
@@ -130,6 +133,7 @@ public class JdbcFacilityRepository implements FacilityRepository {
                 FacilityKind.valueOf(rs.getString("kind")),
                 fromNames(rs, "capabilities"),
                 rs.getBoolean("accepting"),
-                rs.getString("phone"));
+                rs.getString("phone"),
+                rs.getBoolean("children_only"));
     }
 }

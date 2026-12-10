@@ -225,6 +225,8 @@ export interface News2Info {
   factors: string[]
   spo2Scale: number
   readingAt: string
+  /** false for a child (under 16): NEWS2 is an adult score, so score and band mean nothing */
+  scored?: boolean
 }
 
 /** A patient's medical record (GET /api/patients/{id}/record); empty lists when nothing is recorded. */

@@ -5,7 +5,7 @@ import { useLiveSnapshot } from '../api/useLiveSnapshot'
 import { AppShell } from '../components/AppShell'
 import { ConnectionBadge } from '../components/ConnectionBadge'
 import { TriageTag } from '../components/TriageTag'
-import { BAND, UNIT_TYPE, caseStatus, ageSex, minutesBetween, plate } from '../labels'
+import { BAND, CASE_STATUS, UNIT_TYPE, caseStatus, ageSex, minutesBetween, plate } from '../labels'
 import { LiveMap } from '../map/LiveMap'
 import { AlertsPanel } from '../control/AlertsPanel'
 import { CaseDetail } from '../control/CaseDetail'
@@ -23,10 +23,11 @@ function matches(query: string, ...words: (string | null)[]): boolean {
 
 const URGENCY: Record<RiskBand, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
 
-// most urgent first; within a band, a case still waiting for a unit before one already served; then the longest waiting
+// every case still waiting for a unit first, since those are the dispatcher's to act on; then most urgent; then
+// the longest waiting
 function byUrgency(a: CaseInfo, b: CaseInfo): number {
   const waiting = (c: CaseInfo) => (c.status === 'ALERTED' ? 0 : 1)
-  return URGENCY[a.band] - URGENCY[b.band] || waiting(a) - waiting(b) || a.openedAt.localeCompare(b.openedAt)
+  return waiting(a) - waiting(b) || URGENCY[a.band] - URGENCY[b.band] || a.openedAt.localeCompare(b.openedAt)
 }
 
 /**
@@ -151,7 +152,14 @@ function Queue({ snapshot, selected, onSelect }: {
     .sort((a, b) => (a.role === 'PRIMARY' ? 0 : 1) - (b.role === 'PRIMARY' ? 0 : 1))
     .map((t) => plate(t.unitId))
   const all = [...snapshot.openCases].sort(byUrgency)
-  const cases = all.filter((c) => (band === null || c.band === band) && matches(query, c.patientName, c.patientId, ...unitsOf(c.id)))
+  // while the pointer or focus is on the table its rows keep their places, so a click lands on the case that was
+  // aimed at; a case that came in meanwhile waits behind a line above the rows, and the order catches up on leaving
+  const [held, setHeld] = useState<string[] | null>(null)
+  const live = new Map(all.map((c) => [c.id, c]))
+  const ordered = held ? held.flatMap((id) => live.get(id) ?? []) : all
+  const fresh = held ? all.filter((c) => !held.includes(c.id)) : []
+  const hold = () => setHeld((h) => h ?? all.map((c) => c.id))
+  const cases = ordered.filter((c) => (band === null || c.band === band) && matches(query, c.patientName, c.patientId, ...unitsOf(c.id)))
   const bands = (Object.keys(URGENCY) as RiskBand[]).filter((b) => all.some((c) => c.band === b))
 
   // the keyboard: j and k step through the cases as listed (opening each), / goes to the search box
@@ -184,7 +192,7 @@ function Queue({ snapshot, selected, onSelect }: {
       <div className={styles.panelHead}>
         <h2 id="queue-title">Open cases</h2>
         <span className={styles.count}>{all.length}</span>
-        <span className={styles.panelMeta}>Most urgent first, NEWS2 5+ urgent. <kbd>j</kbd> <kbd>k</kbd> to step, <kbd>/</kbd> to search</span>
+        <span className={styles.panelMeta}>Needing a unit first, then most urgent. NEWS2 5+ urgent. <kbd>j</kbd> <kbd>k</kbd> to step, <kbd>/</kbd> to search</span>
         <input ref={search} type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)}
                placeholder="Patient or unit" aria-label="Search open cases" />
       </div>
@@ -209,6 +217,14 @@ function Queue({ snapshot, selected, onSelect }: {
         </div>
       )}
       {cases.length > 0 && (
+        <div onPointerEnter={hold} onPointerLeave={() => setHeld(null)} onFocus={hold}
+             onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHeld(null) }}>
+        {fresh.length > 0 && (
+          <button type="button" className={styles.freshCases} data-critical={fresh.some((c) => c.band === 'CRITICAL') || undefined}
+                  onClick={() => setHeld(all.map((c) => c.id))}>
+            {fresh.length === 1 ? '1 new case, show it' : `${fresh.length} new cases, show them`}
+          </button>
+        )}
         <table className={`${styles.table} ${styles.tight}`}>
           <thead>
             <tr>
@@ -243,7 +259,9 @@ function Queue({ snapshot, selected, onSelect }: {
                   </td>
                   <td className={styles.hideBelowWide}>{caseStatus(c, snapshot.activeTrips)}</td>
                   <td>
-                    {units.length === 0 && <span className={styles.muted}>Awaiting a unit</span>}
+                    {units.length === 0 && (c.status === 'ALERTED'
+                      ? <span className={styles.needsUnit}>Needs a unit</span>
+                      : <span className={styles.muted}>{CASE_STATUS[c.status]}</span>)}
                     {units.length > 0 && <span className={styles.strong}>{units[0]}</span>}
                     {units.length > 1 && (
                       <span className={styles.detail} title={`Supported by ${units.slice(1).join(', ')}`}
@@ -260,6 +278,7 @@ function Queue({ snapshot, selected, onSelect }: {
             })}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   )

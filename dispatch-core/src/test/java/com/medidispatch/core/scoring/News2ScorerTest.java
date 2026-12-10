@@ -3,6 +3,8 @@ package com.medidispatch.core.scoring;
 import com.medidispatch.core.domain.Consciousness;
 import com.medidispatch.core.domain.Location;
 import com.medidispatch.core.domain.Patient;
+import com.medidispatch.core.domain.PersonDetails;
+import com.medidispatch.core.domain.Sex;
 import com.medidispatch.core.domain.RiskAssessment;
 import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.VitalsReading;
@@ -40,6 +42,19 @@ class News2ScorerTest {
 
     private int score(VitalsReading r) {
         return scorer.assess(r, PATIENT).score();
+    }
+
+    /** NEWS2 is an adult score: a 3-year-old's normal breathing 30 and pulse 120 would score 5. Not scored at all. */
+    @Test
+    void aChildIsNotScored() {
+        Patient child = new Patient("p1", new Location(12.97, 77.59), new PersonDetails("Anika", 3, Sex.FEMALE), null);
+        RiskAssessment a = scorer.assess(with(120, 98, 120, 30, 37.0, Consciousness.ALERT, null), child);
+
+        assertEquals(0, a.score());
+        assertEquals(RiskBand.LOW, a.band());
+        assertEquals(List.of(News2Scorer.NOT_FOR_CHILDREN), a.factors());
+        Patient sixteen = new Patient("p1", new Location(12.97, 77.59), new PersonDetails("Ravi", 16, Sex.MALE), null);
+        assertEquals(5, scorer.assess(with(120, 98, 120, 30, 37.0, Consciousness.ALERT, null), sixteen).score());
     }
 
     @Test

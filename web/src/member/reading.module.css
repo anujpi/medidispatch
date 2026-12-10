@@ -144,3 +144,7 @@
 .chip[data-kind]:not([data-kind="ALL"])[aria-pressed="true"] {
   background: color-mix(in srgb, var(--v) 16%, var(--surface)); color: var(--text); border-color: var(--v);
 }
+
+/* the band's latest at the top of Vitals, above what the member typed */
+.band { display: grid; gap: var(--s3); }
+.band .proofHead .note { text-align: right; }

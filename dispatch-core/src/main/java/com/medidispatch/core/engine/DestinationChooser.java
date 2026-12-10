@@ -13,7 +13,9 @@ import java.util.OptionalDouble;
 import java.util.Set;
 
 /**
- * Picks the hospital a patient is taken to. Clinics are never chosen: they have no emergency department.
+ * Picks the hospital a patient is taken to. Clinics are never chosen: they have no emergency department. A
+ * children's hospital is chosen only for a patient who needs paediatric care, by every rule below (an adult is never
+ * taken to one, even when everything else is on diversion), unless no other hospital is registered at all.
  * <p>
  * The rules, tried in order (the first that finds a hospital wins):
  * <ol>
@@ -70,12 +72,20 @@ public class DestinationChooser {
         if (needed == null) {
             throw new IllegalArgumentException("needed is required (empty means any emergency department)");
         }
-        // Only hospitals from here on, so no rule (not even "nearest at all") can fall back to a clinic.
+        // Only hospitals that take this patient from here on, so no rule (not even "nearest at all") can fall back to
+        // a clinic, or send an adult to a children's hospital; if only those exist, any hospital beats none.
+        List<Facility> hospitals = new ArrayList<>();
         List<Facility> all = new ArrayList<>();
         for (Facility f : facilities.findAll()) {
             if (f.isHospital()) {
-                all.add(f);
+                hospitals.add(f);
+                if (f.takes(needed)) {
+                    all.add(f);
+                }
             }
+        }
+        if (all.isEmpty()) {
+            all = hospitals;
         }
         List<Facility> capable = new ArrayList<>();
         for (Facility h : all) {

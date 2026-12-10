@@ -3,8 +3,10 @@ import { Loader, Plus } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import type { ReadingInfo, ReadingKind, SleepInfo } from '../api/readings'
+import type { VitalsReading } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { ErrorPanel } from '../components/ErrorPanel'
+import { Tiles } from '../pages/PatientPage'
 import { MemberShell } from './MemberShell'
 import member from './member.module.css'
 import { KIND_NAMES, MOODS, TIMING_NAMES, UNITS, verdict, type Level } from './readingVerdict'
@@ -19,6 +21,9 @@ const SHOWS: { id: Show; label: string }[] = [
   { id: 'SLEEP', label: 'Sleep' },
 ]
 const DAY_MS = 86_400_000
+// ponytail: 6 hours of band readings (one every ~20 s, so a day would be ~4,000 per poll); a week
+// needs a summary per hour from the service
+const BAND_HOURS = 6
 
 /** The chart for each kind: which readings, the normal band (green), and its title. Sugar charts fasting only. */
 const CHARTS: Record<ReadingKind, { title: string; low: number; high: number; only?: (r: ReadingInfo) => boolean }> = {
@@ -58,6 +63,9 @@ export function VitalsPage() {
     getJson<ReadingInfo[]>(`/api/patients/${id}/readings?days=30`),
     getJson<SleepInfo[]>(`/api/patients/${id}/sleep?days=14`),
   ]), 60_000)
+  // the band's own readings, apart: a band that sends nothing must not hide what the member typed
+  const band = usePolling(`${patientId}/band`, () => getJson<VitalsReading[]>(`/api/patients/${id}/vitals?hours=${BAND_HOURS}`), 60_000)
+  const bandLatest = band.data?.at(-1)
 
   const [readings, sleep] = data ?? [[], []]
   const rows: Row[] = [
@@ -97,13 +105,23 @@ export function VitalsPage() {
       {error && <ErrorPanel error={error} home={`/patient/${encodeURIComponent(patientId)}`} />}
       {!data && !error && <p className={css.note}><Loader size={14} aria-hidden="true" /> Loading</p>}
 
+      {show === 'ALL' && bandLatest && (
+        <section className={css.band} aria-labelledby="band-title">
+          <div className={css.proofHead}>
+            <h2 id="band-title">From your band</h2>
+            <span className={css.note}>{clockTime(bandLatest.timeStamp)}, lines show the last 6 hours</span>
+          </div>
+          <Tiles latest={bandLatest} history={band.data ?? []} />
+        </section>
+      )}
+
       {chartKind && <Chart kind={chartKind} readings={readings} />}
       {(show === 'ALL' || show === 'SLEEP') && <div className={member.desk}><SleepWeek sleep={sleep} /></div>}
 
       {data && rows.length === 0 && (
         <div className={css.card}>
-          <b>No readings you typed yet</b>
-          <span className={css.note}>Your band's readings are on Home. Readings from your meter, and how you slept, show here once you add them.</span>
+          <b>Nothing you added yet</b>
+          <span className={css.note}>Readings from your own meter, and how you slept, show here once you add them.</span>
         </div>
       )}
 

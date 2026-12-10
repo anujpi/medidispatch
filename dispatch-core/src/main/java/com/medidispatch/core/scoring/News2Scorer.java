@@ -25,6 +25,9 @@ import java.util.List;
  * A measurement that was not taken scores 0 and is listed as "not measured", so a low score is never mistaken for a
  * complete one. SpO2 uses scale 1, or scale 2 for a patient whose clinician lowered the oxygen target to 88 to 92%
  * ({@link Patient#spo2TargetLowered()}): on scale 2 their usual 89% scores 0, and too much oxygen scores too.
+ * <p>
+ * NEWS2 is for adults: a toddler's normal breathing and heart rates would score 5. A child ({@link Patient#isChild()})
+ * is not scored: LOW, 0, with the one factor {@value #NOT_FOR_CHILDREN}, and their readings never open a case.
  * <strong>A demonstration of the method, not a clinical device.</strong>
  */
 public class News2Scorer implements RiskScorer {
@@ -33,6 +36,9 @@ public class News2Scorer implements RiskScorer {
     private record Points(int points, String why) {}
 
     private final Clock clock;
+
+    /** The one factor of a child's assessment. */
+    public static final String NOT_FOR_CHILDREN = "NEWS2 is not used under 16";
 
     /**
      * Creates the scorer.
@@ -59,6 +65,10 @@ public class News2Scorer implements RiskScorer {
     public RiskAssessment assess(VitalsReading reading, Patient patient) {
         if (reading == null || patient == null) {
             throw new IllegalArgumentException("reading and patient are required");
+        }
+        if (patient.isChild()) {
+            // ponytail: no score for children at all; a paediatric score (PEWS) has no national standard to copy
+            return new RiskAssessment(reading.patientId(), 0, RiskBand.LOW, List.of(NOT_FOR_CHILDREN), clock.instant());
         }
         List<String> factors = new ArrayList<>();
         List<Integer> scored = new ArrayList<>();

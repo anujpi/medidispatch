@@ -194,6 +194,15 @@ describe('help is coming', () => {
     expect(screen.getByRole('button', { name: 'Show more' })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('with no case, the help page offers the way to ask, and 108', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME] }))
+    openAt('/patient/m-1/help')
+
+    expect(await screen.findByRole('heading', { name: "You haven't asked for help" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hold for help' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
+  })
+
   it('cancelling asks first, then calls help off and goes home', async () => {
     const fetch = fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, COMING],
       '/api/me/help': [204, undefined], '/api/patients/m-1/vitals?hours=1': [200, []] })

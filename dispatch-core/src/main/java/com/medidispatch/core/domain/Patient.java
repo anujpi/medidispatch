@@ -70,6 +70,12 @@ public class Patient {
     /** Name, age and sex; empty for an anonymous patient. */
     public Optional<PersonDetails> details() { return Optional.ofNullable(details); }
 
+    /** Below this age a patient is a child: NEWS2 (an adult score) is not used, and they need paediatric care. */
+    public static final int CHILD_UNDER = 16;
+
+    /** @return {@code true} if the age on file is under {@link #CHILD_UNDER}; {@code false} when no age is on file */
+    public boolean isChild() { return details != null && details.age() < CHILD_UNDER; }
+
     /** Whom to call about this patient; empty if none is on file. */
     public Optional<Contact> emergencyContact() { return Optional.ofNullable(emergencyContact); }
 

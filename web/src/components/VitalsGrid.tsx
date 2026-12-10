@@ -1,5 +1,6 @@
 import { getJson } from '../api/client'
 import type { News2Info, VitalsReading } from '../api/types'
+import { NOT_FOR_CHILDREN } from '../control/News2Chip'
 import { usePolling } from '../api/usePolling'
 import { CONSCIOUSNESS, VITAL_SIGNS, alertnessAbnormal, signPoints, trend } from '../vitals'
 import css from './vitals.module.css'
@@ -27,13 +28,15 @@ export function VitalsGrid({ latest, history, size = 'large', patientId }: {
     ? getJson<News2Info>(`/api/patients/${encodeURIComponent(patientId)}/news2`)
     : Promise.resolve(null)), 60_000)
   const scale = news2.data?.spo2Scale ?? 1
+  // a child is not scored (NEWS2 is an adult score): no points, no warning colours from adult ranges
+  const child = news2.data?.scored === false
   if (!latest) {
     return <p className={css.none}>No readings yet.</p>
   }
   return (
     <dl className={`${css.grid} ${size === 'small' ? css.small : ''}`}>
       {VITAL_SIGNS.map((sign) => {
-        const points = signPoints(sign, latest, scale)
+        const points = child ? 0 : signPoints(sign, latest, scale)
         const off = points > 0
         const normalText = sign.key === 'spo2' && scale === 2 ? 'Their target 88–92 (lowered)' : sign.normalText
         const band: [number, number] = sign.key === 'spo2' && scale === 2 ? [88, 92] : [sign.low, sign.high]
@@ -56,7 +59,7 @@ export function VitalsGrid({ latest, history, size = 'large', patientId }: {
             )}
             {size === 'large' && (
               <dd className={css.note}>
-                {`NEWS2 ${points}. ${normalText}.`}
+                {child ? `${normalText} for an adult.` : `NEWS2 ${points}. ${normalText}.`}
               </dd>
             )}
           </div>
@@ -64,11 +67,12 @@ export function VitalsGrid({ latest, history, size = 'large', patientId }: {
       })}
       <div className={css.cell}>
         <dt className={css.label}>Alertness</dt>
-        <dd className={`${css.value} ${css.word} ${alertnessAbnormal(latest) ? css.p3 : ''}`}>
+        <dd className={`${css.value} ${css.word} ${alertnessAbnormal(latest) && !child ? css.p3 : ''}`}>
           {latest.consciousness ? CONSCIOUSNESS[latest.consciousness] : '–'}
         </dd>
-        {size === 'large' && <dd className={css.note}>{alertnessAbnormal(latest) ? 'Not fully alert. 3 NEWS2 points' : 'Fully alert'}</dd>}
+        {size === 'large' && <dd className={css.note}>{alertnessAbnormal(latest) ? (child ? 'Not fully alert' : 'Not fully alert. 3 NEWS2 points') : 'Fully alert'}</dd>}
       </div>
+      {child && size === 'large' && <p className={css.childNote}>{NOT_FOR_CHILDREN} Readings are shown without warning colours.</p>}
     </dl>
   )
 }

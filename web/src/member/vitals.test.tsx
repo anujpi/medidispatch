@@ -17,9 +17,10 @@ const READINGS = [
   { id: 'r-3', kind: 'BLOOD_SUGAR', value: 96, second: null, timing: 'FASTING', takenAt: ago(50), hasPhoto: false },
 ]
 
-function openVitals(readings: unknown[] = READINGS, sleep: unknown[] = [{ day: today, quality: 4, hours: 7 }]) {
+function openVitals(readings: unknown[] = READINGS, sleep: unknown[] = [{ day: today, quality: 4, hours: 7 }],
+                    band: unknown[] = []) {
   vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1/readings?days=30': [200, readings],
-    '/api/patients/m-1/sleep?days=14': [200, sleep] }))
+    '/api/patients/m-1/sleep?days=14': [200, sleep], '/api/patients/m-1/vitals?hours=6': [200, band] }))
   render(<MemoryRouter initialEntries={['/patient/m-1/vitals']}><AppRoutes /></MemoryRouter>)
 }
 
@@ -50,9 +51,21 @@ describe('the Vitals tab', () => {
     expect(screen.getByRole('heading', { name: 'Blood pressure, upper number' })).toBeInTheDocument()
   })
 
+  it("leads with the band's latest readings, apart from what was typed", async () => {
+    const reading = { patientId: 'm-1', timeStamp: ago(0.05), heartRate: 118, respRate: 16, spo2: 97, systolicBp: 124,
+      diastolicBp: 80, temperature: 36.8, consciousness: 'ALERT' }
+    openVitals(READINGS, [], [{ ...reading, timeStamp: ago(5), heartRate: 80 }, reading])
+    const band = within(await screen.findByRole('region', { name: 'From your band' }))
+    expect(band.getByText('118')).toBeInTheDocument()                     // the newest, not the older 80
+    expect(band.getByText('Outside normal')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Blood pressure' }))
+    expect(screen.queryByRole('region', { name: 'From your band' })).toBeNull()   // a picked kind shows only that kind
+  })
+
   it('invites a first reading when there are none', async () => {
     openVitals([], [])
-    expect(await screen.findByText('No readings you typed yet')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing you added yet')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'From your band' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute('href', '/patient/m-1/vitals/add')
   })
 })

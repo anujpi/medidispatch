@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Ambulance, Navigation } from 'lucide-react'
 import { useParams } from 'react-router'
 import { getJson, postJson, problemText } from '../api/client'
@@ -115,7 +115,7 @@ function CallScreen({ call }: { call: Call }) {
             {trip.role === 'SUPPORT' && <span className={css.instructionLabel}>You are the first responder; an ambulance is also coming.</span>}
           </section>
 
-          {trip.status === 'ARRIVED' && <NextStep trip={trip} />}
+          {trip.status === 'ARRIVED' && <NextStep trip={trip} child={isChild(patientCase)} />}
 
           {trip.status !== 'ARRIVED' && (
             <div className={css.crewMap}>
@@ -163,8 +163,15 @@ function onScene(trip: TripInfo): string {
 // the one next step for this trip; a refusal shows the service's words
 // one control (accept, arrived, handed over) rides along the bottom of the phone, in reach of a thumb at a glance;
 // on scene the choice of needs is longer, so it sits right under the card that asks for it
-function NextStep({ trip, bar }: { trip: TripInfo; bar?: boolean }) {
-  const [needs, setNeeds] = useState<Capability[]>([])
+/** How long "Accept the call" can be taken back. */
+export const UNDO_MS = 3000
+
+/** Under 16: a child, as the service counts it (paediatric care, no NEWS2). */
+const isChild = (c: CaseInfo | null) => c?.age != null && c.age < 16
+
+function NextStep({ trip, bar, child }: { trip: TripInfo; bar?: boolean; child?: boolean }) {
+  // a child needs paediatric care, ticked already (the service adds it anyway)
+  const [needs, setNeeds] = useState<Capability[]>(child ? ['PAEDIATRIC'] : [])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const id = encodeURIComponent(trip.id)
@@ -180,6 +187,15 @@ function NextStep({ trip, bar }: { trip: TripInfo; bar?: boolean }) {
       },
     )
   }
+  // there is no un-accept in the service, so Undo is a short wait before the accept is sent
+  // (leaving the page in that wait still sends it: the tap meant yes)
+  const [accepting, setAccepting] = useState(false)
+  const acceptTimer = useRef(0)
+  const accept = () => {
+    setAccepting(true)
+    acceptTimer.current = window.setTimeout(() => { setAccepting(false); run(`/api/trips/${id}/accept`) }, UNDO_MS)
+  }
+  const undo = () => { window.clearTimeout(acceptTimer.current); setAccepting(false) }
   const toggle = (n: Capability) => {
     setNeeds(needs.includes(n) ? needs.filter((x) => x !== n) : [...needs, n])
   }
@@ -187,15 +203,21 @@ function NextStep({ trip, bar }: { trip: TripInfo; bar?: boolean }) {
   return (
     <div className={`${css.nextStep} ${bar ? css.stepBar : ''}`}>
       {problem && <p role="alert" className={css.stepProblem}>{problem}</p>}
-      {trip.status === 'ASSIGNED' && (
-        <button type="button" className={css.bigButton} disabled={busy} onClick={() => run(`/api/trips/${id}/accept`)}>
-          {busy ? 'Sending…' : 'Accept the call'}
-        </button>
-      )}
+      {trip.status === 'ASSIGNED' && (accepting
+        ? (
+          <div className={css.undoRow} role="status">
+            <span>Accepting the call</span>
+            <button type="button" onClick={undo}>Undo</button>
+          </div>
+        ) : (
+          <button type="button" className={css.bigButton} disabled={busy} onClick={accept}>
+            {busy ? 'Sending…' : 'Accept the call'}
+          </button>
+        ))}
       {trip.status === 'EN_ROUTE' && (
-        <button type="button" className={css.bigButton} disabled={busy} onClick={() => run(`/api/trips/${id}/arrive`)}>
-          {busy ? 'Sending…' : 'Arrived at the patient'}
-        </button>
+        // a slide, like finishing: a pocket tap must not tell the family the crew is there
+        <SwipeToFinish key={problem ?? ''} label="Arrived at the patient" busy={busy}
+                       onDone={() => run(`/api/trips/${id}/arrive`)} />
       )}
       {trip.status === 'ARRIVED' && trip.role === 'PRIMARY' && (
         <>

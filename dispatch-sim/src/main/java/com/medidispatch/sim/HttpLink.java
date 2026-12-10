@@ -592,6 +592,7 @@ final class HttpLink implements CityLink {
         body.put("capabilities", capabilities);
         body.put("accepting", f.accepting());
         body.put("phone", f.phone());
+        body.put("childrenOnly", f.childrenOnly());
         return body;
     }
 

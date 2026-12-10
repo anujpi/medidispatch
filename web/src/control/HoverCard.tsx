@@ -185,7 +185,7 @@ function CaseBody({ openCase: c, snapshot }: { openCase: CaseInfo; snapshot: Liv
         <TriageTag band={c.band} waiting={c.status === 'ALERTED'} />
       </div>
       <p className={css.small}>
-        {news2.data && <>NEWS2 <strong>{news2.data.score}</strong>, </>}
+        {news2.data && (news2.data.scored === false ? <>under 16, no NEWS2, </> : <>NEWS2 <strong>{news2.data.score}</strong>, </>)}
         {c.status === 'ALERTED' ? 'waiting' : 'open'} {waited} min, {coming ?? 'no unit yet'}
       </p>
       {allergies.length > 0 && <p className={css.allergy}>Allergic to {allergies.join(', ')}</p>}

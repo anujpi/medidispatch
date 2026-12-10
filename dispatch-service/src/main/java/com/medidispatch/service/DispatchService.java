@@ -47,6 +47,7 @@ import org.slf4j.LoggerFactory;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -580,7 +581,8 @@ public class DispatchService {
      * stands, and the {@code needs} of the repeat are ignored).
      *
      * @param tripId the main trip of the case; must be ARRIVED
-     * @param needs  the specialist services the patient needs; empty means nothing special
+     * @param needs  the specialist services the patient needs; empty means nothing special. A patient under
+     *               {@value Patient#CHILD_UNDER} always needs paediatric care, ticked or not
      * @return the updated trip, with its hospital
      * @throws NotFoundException     if there is no such trip
      * @throws IllegalStateException if the trip cannot transport (not the main trip, not arrived, not an ambulance)
@@ -592,8 +594,22 @@ public class DispatchService {
             if (trip.status() == AssignmentStatus.TRANSPORTING) {
                 return TripInfo.from(trip);
             }
-            return TripInfo.from(transport.start(tripId, needs));
+            return TripInfo.from(transport.start(tripId, withChildCare(trip, needs)));
         });
+    }
+
+    /** @return {@code needs}, plus PAEDIATRIC when the trip's patient is a child (by the age on file) */
+    private Set<Capability> withChildCare(Assignment trip, Set<Capability> needs) {
+        boolean child = cases.findById(trip.caseId())
+                .flatMap(c -> patients.findById(c.patientId()))
+                .map(Patient::isChild)
+                .orElse(false);
+        if (!child || needs == null || needs.contains(Capability.PAEDIATRIC)) {
+            return needs;
+        }
+        Set<Capability> more = EnumSet.of(Capability.PAEDIATRIC);
+        more.addAll(needs);
+        return more;
     }
 
     /**
@@ -657,7 +673,7 @@ public class DispatchService {
                     .orElseThrow(() -> new NotFoundException("Patient " + patientId + " has no readings yet"));
             RiskAssessment a = scorer.assess(latest, patient);
             return new News2Info(a.score(), a.band(), a.factors(), patient.spo2TargetLowered() ? 2 : 1,
-                    latest.timeStamp());
+                    latest.timeStamp(), !patient.isChild());
         });
     }
 

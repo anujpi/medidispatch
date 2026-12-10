@@ -48,7 +48,7 @@ final class BangaloreCity {
             hospital("blr-h-hebbal", "Hebbal Medical Centre", 13.0358, 77.5970,
                     Set.of(Capability.STROKE, Capability.PAEDIATRIC), "+91 80 4100 1004"),
             hospital("blr-h-malleshwaram", "Malleshwaram Children's Hospital", 13.0031, 77.5643,
-                    Set.of(Capability.PAEDIATRIC), "+91 80 4100 1005"),
+                    Set.of(Capability.PAEDIATRIC), "+91 80 4100 1005").asChildrenOnly(),
             hospital("blr-h-ecity", "Electronic City Hospital", 12.8452, 77.6602,
                     Set.of(), "+91 80 4100 1006"),
             clinic("blr-c-indiranagar", "Indiranagar Clinic", 12.9784, 77.6408, "+91 80 4200 2001"),

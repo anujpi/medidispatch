@@ -218,16 +218,22 @@
   gap: var(--s4);
   padding: var(--s4);
   border-radius: 20px;
-  background: var(--grad);
-  color: #fff;
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--accent-2) 30%, transparent);
+  /* a calm tint for the state, never the red family of the help button: green when well, amber when something is or
+     was off, plain before any readings */
+  --state: var(--muted);
+  --state-ink: var(--text-2);
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--state) 22%, transparent);
 }
+.how[data-state="well"] { --state: var(--ok); --state-ink: var(--ok-ink); background: var(--ok-soft); }
+.how[data-state="off"] { --state: var(--high); --state-ink: var(--high-ink); background: var(--high-soft); }
 
 .how svg { flex: none; }
 
 .ringBack {
   fill: none;
-  stroke: rgba(255, 255, 255, .3);
+  stroke: color-mix(in srgb, var(--state) 20%, transparent);
   stroke-width: 8;
 }
 
@@ -240,20 +246,20 @@
 }
 
 /* on the gradient card: white when all is well, warm yellow when some readings are off (the words say which) */
-.ringOk { stroke: #fff; }
-.ringOff { stroke: #ffd166; }
+.ringOk { stroke: var(--ok); }
+.ringOff { stroke: var(--high); }
 
 .ringIcon {
   width: 40px;
   height: 40px;
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--state-ink);
 }
 
 .howText h2 {
   margin: 0 0 4px;
-  color: inherit;                /* white on the gradient, like the words under it (base.css would make it dark) */
+  color: var(--state-ink);
   font-size: 18px;
 }
 
@@ -630,3 +636,14 @@ a.tile:active { transform: scale(.97); }
 /* off: the line and the oxygen bar turn amber too, so the bar never reads as fine next to "Outside normal" */
 .tile[data-vital].tileOff .spark polyline { stroke: var(--high); }
 .tile[data-vital].tileOff .meter span { background: var(--high); }
+
+.howLink {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--state-ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.howLink:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

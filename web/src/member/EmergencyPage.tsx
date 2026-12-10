@@ -10,6 +10,7 @@ import { EMERGENCY_NUMBER } from './emergency'
 import { helperWords } from './helperWords'
 import { plate } from '../labels'
 import { HelpMap } from './HelpMap'
+import { HoldButton } from './HoldButton'
 import css from './help.module.css'
 
 /** how often the page asks where help is; the map glides the unit over the same time, so it never stands still */
@@ -51,8 +52,13 @@ export function EmergencyPage() {
   if (!help) {
     return (
       <main className={css.page}>
-        <h1>No help is on its way</h1>
-        <p className={css.muted}>You have no open request for help.</p>
+        {/* someone may land here thinking they asked, or just after a case closed: never a dead end */}
+        <h1>You haven't asked for help</h1>
+        <p className={css.lead}>If you need it now, hold the button. We send the nearest ambulance and tell your people.</p>
+        <div className={css.noneHold}>
+          <HoldButton onHeld={() => navigate(`${home}/sos`, { viewTransition: true })} />
+        </div>
+        <a className={css.call108} href={`tel:${EMERGENCY_NUMBER}`}><Phone size={18} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
         <Link viewTransition className={css.back} to={home}>Back home</Link>
       </main>
     )

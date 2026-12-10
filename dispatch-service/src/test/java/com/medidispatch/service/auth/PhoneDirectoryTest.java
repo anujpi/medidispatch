@@ -28,9 +28,9 @@ class PhoneDirectoryTest {
     @BeforeEach
     void aSmallCity() {
         FacilityInfo hospital = new FacilityInfo("blr-h-jayanagar", "Jayanagar Hospital", FacilityKind.HOSPITAL,
-                12.92, 77.59, Set.of(), true, "+91 80 4100 1002");
+                12.92, 77.59, Set.of(), true, "+91 80 4100 1002", false);
         FacilityInfo clinic = new FacilityInfo("blr-c-hsr", "HSR Clinic", FacilityKind.CLINIC, 12.91, 77.64,
-                Set.of(), true, "+91 80 4200 2001");
+                Set.of(), true, "+91 80 4200 2001", false);
         when(service.facilities()).thenReturn(List.of(hospital, clinic));
         // the service looks drivers up itself: their phones are not in the live snapshot any more
         when(service.findUnitByDriverPhone("9845077777")).thenReturn(Optional.of("als-1"));

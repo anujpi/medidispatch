@@ -16,7 +16,7 @@ import { PeopleMap } from '../member/PeopleMap'
 import { initials } from '../member/initials'
 import { MemberShell } from '../member/MemberShell'
 import member from '../member/member.module.css'
-import { outOfRange, trendPoints, VITAL_SIGNS } from '../vitals'
+import { outOfRange, signPoints, trendPoints, VITAL_SIGNS, type VitalSign } from '../vitals'
 import styles from './pages.module.css'
 import css from './screens.module.css'
 import { clockTime } from '../labels'
@@ -41,6 +41,8 @@ export function PatientPage() {
     ]),
     5_000,
   )
+  // six hours of the band, once a minute, only to name a rough patch that is over (Home's tiles use the last hour)
+  const { data: six } = usePolling(`${patientId}:six`, () => getJson<VitalsReading[]>(`/api/patients/${id}/vitals?hours=6`), 60_000)
   const { data: circle } = usePolling(`${patientId}:circle`, people, 10_000)
   // the laptop's extra cards (board D1); a failure here only leaves them empty
   const { data: week } = usePolling(`${patientId}:week`, () => Promise.all([
@@ -68,8 +70,9 @@ export function PatientPage() {
           <div className={member.home}>
             <div className={member.homeMain}>
               <CircleAlerts patientId={patientId} circle={circle ?? []} />
-              {help ? <HelpStatus help={help} patientId={patientId} /> : <HowYouAre latest={latest} />}
-              {!help && (
+              {help ? <HelpStatus help={help} patientId={patientId} /> : <HowYouAre latest={latest} earlier={six ?? []} patientId={patientId} />}
+              {/* while a case is only watched, no unit coming, the member can still ask for one */}
+              {(!help || help.unitId === null) && (
                 <div className={member.holdSlot}>
                   <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true })} />
                 </div>
@@ -115,7 +118,20 @@ function listWords(words: string[]): string {
 }
 
 /** The dark card: a ring filled by the share of readings in their normal range, and what that means in words. */
-function HowYouAre({ latest }: { latest: VitalsReading | null }) {
+/** The worst out-of-range moment in these readings (most NEWS2 points, the newest of equals), or null. */
+function roughest(readings: VitalsReading[]): { reading: VitalsReading; sign: VitalSign } | null {
+  let worst: { reading: VitalsReading; sign: VitalSign; points: number } | null = null
+  for (const reading of readings) {
+    for (const sign of VITAL_SIGNS) {
+      if (sign.number(reading) == null || !outOfRange(sign, reading)) continue
+      const points = signPoints(sign, reading)
+      if (!worst || points >= worst.points) worst = { reading, sign, points }
+    }
+  }
+  return worst
+}
+
+function HowYouAre({ latest, earlier, patientId }: { latest: VitalsReading | null; earlier: VitalsReading[]; patientId: string }) {
   const measured = latest ? VITAL_SIGNS.filter((s) => s.number(latest) != null) : []
   const normal = latest ? measured.filter((s) => !outOfRange(s, latest)).length : 0
   const share = measured.length > 0 ? normal / measured.length : 0
@@ -123,17 +139,21 @@ function HowYouAre({ latest }: { latest: VitalsReading | null }) {
   const title = !latest ? 'Welcome to MediDispatch' : allWell ? "You're doing well" : 'Some readings are off'
   // the signs by name, not "1 of 5": Home shows four tiles, and breathing (not a tile) can be the one that is off
   const off = latest ? measured.filter((s) => outOfRange(s, latest)).map((s) => SIGN_WORD[s.key] ?? s.label.toLowerCase()) : []
+  // fine now, but not all afternoon: say so, rather than "all normal" after an oxygen of 84
+  const past = allWell ? roughest(earlier) : null
   const note = !latest
     ? 'No band readings yet. You can type readings in, and help is one press away.'
     : allWell
-      ? `All your readings are normal. Your band last checked in at ${clockTime(latest.timeStamp)}.`
+      ? past
+        ? `Earlier, at ${clockTime(past.reading.timeStamp)}, your ${SIGN_WORD[past.sign.key] ?? past.sign.label.toLowerCase()} was ${past.sign.text(past.reading)} ${past.sign.unit}. It's back to normal now.`
+        : `All your readings are normal. Your band last checked in at ${clockTime(latest.timeStamp)}.`
       : `Your ${listWords(off)} ${off.length === 1 ? 'is' : 'are'} outside normal. We are watching; help is sent automatically if needed.`
   return (
-    <section className={member.how} aria-labelledby="how-title">
+    <section className={member.how} data-state={!latest ? 'none' : allWell && !past ? 'well' : 'off'} aria-labelledby="how-title">
       <svg width="84" height="84" viewBox="0 0 84 84" role="img"
            aria-label={latest ? `${normal} of ${measured.length} readings normal` : 'No readings yet'}>
         <circle cx="42" cy="42" r="34" className={member.ringBack} />
-        <circle cx="42" cy="42" r="34" className={allWell ? member.ringOk : member.ringOff}
+        <circle cx="42" cy="42" r="34" className={allWell && !past ? member.ringOk : member.ringOff}
                 strokeDasharray={`${share * RING} ${RING}`} transform="rotate(-90 42 42)" />
         <foreignObject x="22" y="22" width="40" height="40">
           <span className={member.ringIcon}><HeartPulse size={24} aria-hidden="true" /></span>
@@ -142,6 +162,7 @@ function HowYouAre({ latest }: { latest: VitalsReading | null }) {
       <div className={member.howText}>
         <h2 id="how-title">{title}</h2>
         <p>{note}</p>
+        {past && <Link viewTransition className={member.howLink} to={`/patient/${encodeURIComponent(patientId)}/vitals`}>See your readings</Link>}
       </div>
     </section>
   )
@@ -153,8 +174,8 @@ const OXYGEN_FLOOR = 80
 
 const TILE_LABEL: Record<string, string> = { hr: 'Heart', spo2: 'Oxygen', bp: 'Blood pressure', temp: 'Temperature' }
 
-/** The four tiles, each with the hour's trend; oxygen has a bar instead. */
-function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsReading[] }) {
+/** The four tiles, each with its trend over `history`; oxygen has a bar instead. Also at the top of Vitals. */
+export function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsReading[] }) {
   const signs = VITAL_SIGNS.filter((s) => TILE_LABEL[s.key] !== undefined)
   return (
     <dl className={member.tiles}>

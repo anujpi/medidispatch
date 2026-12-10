@@ -14,6 +14,8 @@ import java.util.List;
  * @param factors   every measurement that added points, and any that was not measured
  * @param spo2Scale 1, or 2 for a patient whose oxygen target was lowered
  * @param readingAt when the scored reading was taken
+ * @param scored    {@code false} for a child (under 16): NEWS2 is an adult score, so score and band mean nothing
  */
-public record News2Info(int score, RiskBand band, List<String> factors, int spo2Scale, Instant readingAt) {
+public record News2Info(int score, RiskBand band, List<String> factors, int spo2Scale, Instant readingAt,
+                        boolean scored) {
 }

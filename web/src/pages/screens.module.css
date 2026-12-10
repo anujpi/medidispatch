@@ -713,3 +713,46 @@
 .needsHint { flex-basis: 100%; margin: 0 0 var(--s1); color: var(--text-2); font-size: var(--fs-sm); }
 
 .arrivalNoNeeds { margin: 0; padding: 0 var(--s5) var(--s3); color: var(--muted); font-size: var(--fs-sm); }
+
+/* "Accept the call" waits a moment so a wrong tap can be taken back; the line under it runs out with the wait */
+.undoRow {
+  position: relative;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 0 var(--s2) 0 var(--s4);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+.undoRow::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  animation: undoRunOut 3s linear forwards;
+}
+@keyframes undoRunOut { to { transform: scaleX(0); } }
+.undoRow button {
+  height: 40px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.undoRow button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .undoRow::after { animation: none; }
+}

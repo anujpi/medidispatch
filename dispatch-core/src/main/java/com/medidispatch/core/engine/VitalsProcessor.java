@@ -135,7 +135,9 @@ public class VitalsProcessor {
         vitals.save(reading);
         RiskAssessment assessment = scorer.assess(reading, patient.get());
         Optional<RiskBand> bandBefore = bandOfOpenCase(reading.patientId());
-        Optional<Case> currentCase = caseManager.handle(assessment);
+        // a child's readings are kept but never open, alert or re-band a case (NEWS2 is an adult score); a child's
+        // case opens when someone asks for help
+        Optional<Case> currentCase = patient.get().isChild() ? Optional.empty() : caseManager.handle(assessment);
 
         // 5. if the patient got worse while help is on the way, make sure the right unit is coming
         if (currentCase.isPresent() && bandBefore.isPresent()) {

@@ -131,3 +131,6 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+
+/* a child's vitals: why there are no NEWS2 points or warning colours */
+.childNote { grid-column: 1 / -1; margin: 0; padding: var(--s2) var(--s3); color: var(--text-2); font-size: var(--fs-sm); }

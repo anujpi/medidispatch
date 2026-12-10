@@ -6,6 +6,8 @@ import com.medidispatch.core.domain.CaseStatus;
 import com.medidispatch.core.domain.Consciousness;
 import com.medidispatch.core.domain.Location;
 import com.medidispatch.core.domain.Patient;
+import com.medidispatch.core.domain.PersonDetails;
+import com.medidispatch.core.domain.Sex;
 import com.medidispatch.core.domain.Resource;
 import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.core.domain.RiskBand;
@@ -100,6 +102,17 @@ public class VitalsProcessorTest {
         assertTrue(scale1.currentCase().isPresent());
         assertEquals(RiskBand.LOW, scale2.assessment().get().band());
         assertTrue(scale2.currentCase().isEmpty());
+    }
+
+    @Test
+    void aChildsReadingIsKeptButNeverOpensACase() {
+        patients.save(new Patient("kid", new Location(0, 0), new PersonDetails("Anika", 4, Sex.FEMALE), null));
+
+        ProcessingResult result = processor.process(critical("kid", START));
+
+        assertTrue(result.currentCase().isEmpty());
+        assertTrue(cases.findOpen().isEmpty());
+        assertTrue(vitals.latestFor("kid").isPresent());
     }
 
     @Test

@@ -147,6 +147,45 @@ public class DestinationChooserTest {
 
     // ---- helpers ----
 
+    // ---- children's hospitals ----
+
+    /** An adult with nothing special ticked is never taken to the children's hospital, however near it is. */
+    @Test
+    void anAdultIsNeverTakenToAChildrensHospitalEvenOnFallbacks() {
+        registry.save(Facility.hospital("near-children", "Children's", kmNorth(1), Set.of(Capability.PAEDIATRIC), true)
+                .asChildrenOnly());
+        add("far-general", 9, NOTHING_SPECIAL, true);
+
+        assertEquals("far-general", chosen(NOTHING_SPECIAL));
+        assertEquals("far-general", chosen(STROKE));                         // rule 3, nobody has a stroke unit
+        registry.save(registry.findById("far-general").orElseThrow().withAccepting(false));
+        assertEquals("far-general", chosen(NOTHING_SPECIAL));                // rule 4, everything on diversion
+    }
+
+    @Test
+    void aChildWhoNeedsPaediatricsGoesToTheNearestHospitalWithIt() {
+        registry.save(Facility.hospital("near-children", "Children's", kmNorth(2), Set.of(Capability.PAEDIATRIC), true)
+                .asChildrenOnly());
+        add("nearer-general", 1, NOTHING_SPECIAL, true);
+
+        assertEquals("near-children", chosen(Set.of(Capability.PAEDIATRIC)));
+    }
+
+    @Test
+    void ifOnlyAChildrensHospitalExistsAnAdultStillGoesThere() {
+        registry.save(Facility.hospital("only", "Children's", kmNorth(3), Set.of(Capability.PAEDIATRIC), true)
+                .asChildrenOnly());
+
+        assertEquals("only", chosen(NOTHING_SPECIAL));                         // any hospital beats none
+    }
+
+    @Test
+    void onlyAPaediatricHospitalCanBeChildrenOnly() {
+        assertThrows(IllegalArgumentException.class,
+                () -> Facility.hospital("h", "General", kmNorth(1), Set.of(), true).asChildrenOnly());
+        assertThrows(IllegalArgumentException.class, () -> Facility.clinic("c", "Clinic", kmNorth(1)).asChildrenOnly());
+    }
+
     private void add(String id, double kmNorth, Set<Capability> capabilities, boolean accepting) {
         registry.save(Facility.hospital(id, "Hospital " + id, kmNorth(kmNorth), capabilities, accepting));
     }

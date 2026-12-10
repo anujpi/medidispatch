@@ -7,6 +7,7 @@ import { FakeEventSource, fakeFetch, sampleSnapshot } from '../test/fakes'
 import type { FacilityInfo, HelpInfo, InboundPatient, PatientInfo, VitalsReading } from '../api/types'
 import { routeQuery } from '../map/routes'
 import { STORY_STEP_MS } from './LandingPage'
+import { UNDO_MS } from './CrewPage'
 
 // renders the whole app at one address, the way the browser would open it
 function openAt(path: string) {
@@ -149,7 +150,7 @@ describe('the hospital page', () => {
 describe('the control room', () => {
   beforeEach(() => FakeEventSource.install())
 
-  it('lists the most urgent case first, with how long it has waited and its unit', () => {
+  it('lists cases needing a unit first, then the most urgent, with how long each waited and its unit', () => {
     openAt('/control')
     expect(screen.getByText('Connecting to the live feed')).toBeInTheDocument()
 
@@ -157,11 +158,11 @@ describe('the control room', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Live')
     const rows = bodyRows('Open cases')
-    expect(rows[0]).toHaveTextContent('Asha Rao')            // Critical, opened later
-    expect(rows[0]).toHaveTextContent('ALS-1')
-    expect(rows[0]).toHaveTextContent('5min')                // opened 12:55, picture taken 13:00
-    expect(rows[1]).toHaveTextContent('Meena Iyer')          // Medium, opened earlier
-    expect(rows[1]).toHaveTextContent('Awaiting a unit')
+    expect(rows[0]).toHaveTextContent('Meena Iyer')          // Medium, but no unit yet: the dispatcher's to act on
+    expect(rows[0]).toHaveTextContent('Needs a unit')
+    expect(rows[1]).toHaveTextContent('Asha Rao')            // Critical, already served
+    expect(rows[1]).toHaveTextContent('ALS-1')
+    expect(rows[1]).toHaveTextContent('5min')                // opened 12:55, picture taken 13:00
   })
 
   it('within a band puts a case awaiting a unit first, and leads with the case\'s own unit', () => {
@@ -190,16 +191,49 @@ describe('the control room', () => {
     expect(screen.getByText('1 on a trip, 1 free, 0 offline')).toBeInTheDocument()
   })
 
+  it('keeps the rows still under the pointer; a new case waits behind a line', () => {
+    openAt('/control')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
+    const table = section('Open cases').getByRole('table')
+    fireEvent.pointerEnter(table.parentElement!)
+
+    const s = sampleSnapshot()
+    s.openCases.push({ ...s.openCases[0], id: 'c-new', patientId: 'p009', patientName: 'Ravi Kumar', band: 'CRITICAL' })
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(s)))
+    expect(bodyRows('Open cases').some((r) => r.textContent?.includes('Ravi Kumar'))).toBe(false)
+    expect(bodyRows('Open cases')[0]).toHaveTextContent('Meena Iyer')
+    fireEvent.click(screen.getByRole('button', { name: '1 new case, show it' }))
+    expect(bodyRows('Open cases')[0]).toHaveTextContent('Ravi Kumar')      // waiting and critical: first
+  })
+
+  it('shows no NEWS2 number for a child', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/p001/news2': [200, { score: 0, band: 'LOW',
+      factors: ['NEWS2 is not used under 16'], spo2Scale: 1, readingAt: '2026-11-24T12:59:30Z', scored: false }] }))
+    openAt('/control')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
+
+    expect(await screen.findByText('No NEWS2')).toHaveAttribute('title', 'NEWS2 is not used under 16: it is an adult score.')
+  })
+
+  it('marks only a case the system is sending to as needing a unit, not one it is watching', () => {
+    const s = sampleSnapshot()
+    s.openCases[0] = { ...s.openCases[0], status: 'MONITORING' }
+    openAt('/control')
+    act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(s)))
+    expect(screen.queryByText('Needs a unit')).toBeNull()
+    expect(within(bodyRows('Open cases')[1]).getAllByText('Monitoring').length).toBeGreaterThan(0)
+  })
+
   it('steps through the cases with j and k, filters by urgency, and / goes to the search', () => {
     openAt('/control')
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))
 
     fireEvent.keyDown(window, { key: 'j' })
-    expect(screen.getByRole('complementary', { name: 'Asha Rao' })).toBeInTheDocument()         // most urgent first
+    expect(screen.getByRole('complementary', { name: 'Meena Iyer' })).toBeInTheDocument()       // needs a unit, first
     fireEvent.keyDown(window, { key: 'j' })
-    expect(screen.getByRole('complementary', { name: 'Meena Iyer' })).toBeInTheDocument()
-    fireEvent.keyDown(window, { key: 'k' })
     expect(screen.getByRole('complementary', { name: 'Asha Rao' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'k' })
+    expect(screen.getByRole('complementary', { name: 'Meena Iyer' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Medium 1' }))
     expect(bodyRows('Open cases')).toHaveLength(1)
@@ -325,7 +359,10 @@ describe('the crew page', () => {
     expect(known.getByText('Penicillin')).toBeInTheDocument()                 // allergies first, before anything else
     expect(known.getAllByRole('term').map((t) => t.textContent)).toEqual(['Allergies', 'Oxygen', 'Conditions', 'Medicines', 'Blood group'])
     expect(known.getByText('Tiotropium, 18 mcg, once a day')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Arrived at the patient' }))
+    const arrived = screen.getByRole('button', { name: 'Arrived at the patient' })
+    fireEvent.click(arrived)                                                  // a tap is not enough: it is a slide
+    expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some((c) => c[1]?.method === 'POST')).toBe(false)
+    fireEvent.keyDown(arrived, { key: 'Enter' })
 
     await waitFor(() => {
       const posts = (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter((c) => c[1]?.method === 'POST')
@@ -351,6 +388,21 @@ describe('the crew page', () => {
     expect(screen.getByRole('button', { name: 'Treated here, finish the call' })).toBeInTheDocument()
   })
 
+  it('ticks Paediatric already for a child', async () => {
+    const fetchMock = fakeFetch({
+      '/api/units/als-1': [200, snapshot.units[0]],
+      '/api/units/als-1/trip': [200, { ...snapshot.activeTrips[0], status: 'ARRIVED' }],
+      '/api/cases/c-critical': [200, { ...snapshot.openCases[1], age: 6 }],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+      '/api/patients/p001/record': [200, COPD_RECORD],
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    openAt('/crew/als-1')
+
+    expect(await screen.findByRole('checkbox', { name: 'Paediatric' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Stroke' })).not.toBeChecked()
+  })
+
   it('hands the road to the maps app and shows it on a small map', async () => {
     const fetchMock = callFor(snapshot.activeTrips[0])               // EN_ROUTE to Asha Rao (12.94, 77.61)
     vi.stubGlobal('fetch', fetchMock)
@@ -373,6 +425,22 @@ describe('the crew page', () => {
     fireEvent.keyDown(finish, { key: 'Enter' })
     await waitFor(() => expect(posts().map((c) => c[0])).toEqual(['/api/trips/t-1/complete']))
   })
+
+  it('accepts a new call after a short wait that Undo takes back', async () => {
+    const fetchMock = callFor({ ...snapshot.activeTrips[0], status: 'ASSIGNED' })
+    vi.stubGlobal('fetch', fetchMock)
+    openAt('/crew/als-1')
+    const posts = () => (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter((c) => c[1]?.method === 'POST')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept the call' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await new Promise((r) => setTimeout(r, UNDO_MS + 100))
+    expect(posts()).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Accept the call' }))
+    expect(screen.getByText('Accepting the call')).toBeInTheDocument()
+    await waitFor(() => expect(posts().map((c) => c[0])).toEqual(['/api/trips/t-1/accept']), { timeout: UNDO_MS + 1000 })
+  }, 10_000)
 
   it('says when there is no call', async () => {
     vi.stubGlobal('fetch', callFor(undefined))
@@ -455,6 +523,32 @@ describe('the patient page', () => {
     fireEvent.pointerUp(bar, { pointerType: 'touch', pointerId: 1, clientX: 290 })
 
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('names a rough patch that is over, instead of "all normal"', async () => {
+    const well = { ...READING, heartRate: 72, spo2: 98, systolicBp: 120, diastolicBp: 80, respRate: 14, temperature: 36.8,
+      consciousness: 'ALERT' as const }
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/patients/p001': [200, ASHA_RECORD],
+      '/api/patients/p001/vitals?hours=1': [200, [well]],
+      '/api/patients/p001/vitals?hours=6': [200, [{ ...well, timeStamp: '2026-11-24T08:40:00Z', spo2: 84 },
+        { ...well, timeStamp: '2026-11-24T09:00:00Z', spo2: 93 }, well]],
+    }))
+    openAt('/patient/p001')
+
+    const how = await screen.findByRole('region', { name: "You're doing well" })
+    expect(await within(how).findByText(/your oxygen was 84 %. It's back to normal now./)).toBeInTheDocument()
+    expect(within(how).getByRole('link', { name: 'See your readings' })).toHaveAttribute('href', '/patient/p001/vitals')
+    expect(how).toHaveAttribute('data-state', 'off')                   // a calm amber, not the all-clear green
+  })
+
+  it('keeps the hold-for-help button while a case is only watched', async () => {
+    answering({ caseId: 'c-1', status: 'MONITORING', band: 'LOW', askedForHelp: false, unitType: null, unitId: null,
+      tripStatus: null, etaMinutes: null, hospitalName: null, hospitalPhone: null, hospitalLatitude: null,
+      hospitalLongitude: null, patientLatitude: 12.94, patientLongitude: 77.61, unitLatitude: null, unitLongitude: null,
+      driverName: null, connectLine: null } as HelpInfo)
+    const main = await screen.findByRole('main')
+    expect(await within(main).findByRole('button', { name: 'Hold for help' })).toBeInTheDocument()
   })
 
   it('asks how they slept when there is no band reading', async () => {
