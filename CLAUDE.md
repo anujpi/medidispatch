@@ -42,8 +42,8 @@ Vitals-driven emergency dispatch (simulation only, synthetic data). Full plan: P
   the real fix later is the outbox pattern.
 - Constructor injection everywhere; engine classes import ports and domain only, never InMemory adapters.
 
-## Built so far (1,193 Java tests on Dec 6: 707 in dispatch-core, 108 in dispatch-sim, 22 in dispatch-sim-fx, 278 in
-dispatch-service, 78 in dispatch-routing; plus 137 web tests)
+## Built so far (Dec 12: 1,257 Java tests: 747 in dispatch-core, 112 in dispatch-sim, 22 in dispatch-sim-fx, 298 in
+dispatch-service, 78 in dispatch-routing; plus 184 web tests; see "Since Dec 6" at the end for the latest work)
 Domain: VitalsReading, RiskBand, RiskAssessment, Case/CaseStatus, Resource/ResourceStatus/ResourceType
 (AMBULANCE_ALS, AMBULANCE_BLS, NURSE, COURIER, DOCTOR; optional baseId = the facility it belongs to, optional
 driver), Facility/FacilityKind/Capability (hospitals and clinics, see "Hospitals" below), Location (haversine),
@@ -653,7 +653,7 @@ LiveSimulation and the JavaFX window are unchanged.
   event is not sent. The service names its events "snapshot".
 - TripWatcher.update(snapshot JsonNode) -> List<Change(kind NEW|ROLE|GONE, tripId, unitId, caseId, patientId, role,
   target)>: NEW first (in feed order, target = the open case's lat/lon), then ROLE, then GONE sorted by id.
-- HttpLink implements CityLink: setUp(plan) refuses if GET /api/facilities is non-empty (message names docker
+- HttpLink implements CityLink: setUp(plan) (since Dec 10 it carries on with the same city, see "Since Dec 6"; it first refused a non-empty database, message naming docker
   compose down -v), then POSTs facilities, units, patients (bodies as LinkedHashMaps). ONE sender thread
   ("http-sender") sends everything in order and owns the trip bookkeeping (trips, onSceneSince); a timer thread
   flushes positions every 1 s (ConcurrentHashMap keeps only each unit's latest; a broken-down unit still resends its
@@ -669,7 +669,7 @@ LiveSimulation and the JavaFX window are unchanged.
 - Tests: TripWatcherTest (6), LiveFeedReaderTest (4), BangaloreCityTest (4), HttpLinkTest (1, re-timing);
   dispatch-service SimulatorOverHttpTest (RANDOM_PORT + TestDatabaseConfig + resetApp): a small city (seed 42, 8
   patients, 400 illnesses/h, no failures, speed 300) closes a case within 90 s with 0 errors (about 10 s in the full
-  build; ~45 s alone because the container starts too); set-up refuses a non-empty database.
+  build; ~45 s alone because the container starts too); a second run carries on, a different city is refused.
   dispatch-service has dispatch-sim as a TEST-scope dependency (never the other way: the service is packaged as a
   Spring Boot jar, which other modules cannot load classes from).
 - S2 (transport and return to base), HTTP mode only (the in-memory LiveEngine still treats on arrival):
@@ -694,10 +694,14 @@ LiveSimulation and the JavaFX window are unchanged.
 - To run it: docker compose down -v; docker compose up -d (from C:\Projects\medidispatch); in IntelliJ reload Maven
   once (Jackson), start DispatchServiceApplication, then run HttpSimulatorMain (Program arguments e.g.
   "http://localhost:8080 30" for speed 30). At speed 10 the first transport comes after about 4-5 minutes. Watch with
-  curl.exe localhost:8080/api/facilities/blr-h-jayanagar/inbound. Run again only after wiping (setup refuses).
+  curl.exe localhost:8080/api/facilities/blr-h-jayanagar/inbound. Running again carries on with the same city (see "Since Dec 6").
   Tried by the user on Nov 22: the city registered (10 facilities).
 
 ## Next steps
+**Now (Dec 12, submission ~Dec 13):** everything below up to Step 4 is done, 2c children included (H2b) and the
+handover with "patient received" (see "Since Dec 6"). Left before handing in: the docs, a clean demo run. Designed,
+not built (README "Designed, next"): beds and teams, the crew PWA, "no contact", full-stack Compose, outbox + broker.
+The history of how we got here follows.
 Order agreed Nov 22 (the user does not want pacing by PLAN's week dates): B1 people (done) -> S1/S2 the simulator
 over HTTP, building a BANGALORE city (real coordinates, made-up hospital names at neighbourhoods, units owned by
 hospitals/clinics with drivers, transport, return to base: a simulator-only behaviour, the unit is AVAILABLE while
@@ -1433,3 +1437,49 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   times wrapped. A jump from 14 to 23 min was real (bls-2 FAILED, bls-6 sent). The 404s in the console are /help
   before any call (helpOrNone). Not seen yet: the crew page and the control room (operator sign-in).
 - Totals Dec 6: 1,193 Java tests (core 707, sim 108, fx 22, routing 78, service 278) and 137 web tests, all passing.
+
+## Since Dec 6: unit cards, design fixes, children, the city kept, the handover (DONE, Dec 7-12)
+- Unit profiles (V13__unit_profiles.sql: units.profile jsonb = vehicle number, staff, equipment; units.connect_line,
+  the switchboard number instead of a personal phone); the simulator gives every unit one. Hover cards on the control
+  room map and fleet (units: crew, vehicle, line; hospitals: desk and load; cases: NEWS2 and allergies). UnitCardsTest.
+- Design fixes from the impeccable critique (groups H and I; snapshots in .impeccable/critique/, score 28/40;
+  HANDOFF.md holds the open findings and the browser-check rules). H1: Vitals tab leads with "From your band", crew
+  "Arrived" is a slide, "Accept the call" has a 3 s Undo (held back, no un-accept API), queue pins cases needing a
+  unit. I: queue keeps its order under the pointer ("N new cases, show them"), /help with no case, calm Home tint.
+  H3: labels.NEWS2_BANDS ("NEWS2 5 or 6 is High, 7 or more is Critical.") everywhere; labels.isAmbulance, so the
+  summary counts ambulances apart from nurses and doctors and the Fleet line says how many free units are
+  ambulances; the drawer's "nearest free ALS ambulance / ambulance / nurse" follows the band (CaseDetail SENT_FOR);
+  control-room tables 14px, headers 13px; from 1280 px the case drawer lies over the map (inside the map column), so
+  the queue stays visible; below that it lies along the window's right edge. Checked in the browser Dec 12 at 1440
+  and 1100.
+- H2b, children: Facility.childrenOnly (V14__children_only.sql, set on blr-h-malleshwaram; it was first numbered V10
+  and clashed with V10__self_readings, so Flyway refused to start); DestinationChooser never sends an adult to a
+  children-only hospital; DispatchService.startTransport adds PAEDIATRIC for under-16s (the crew screen pre-ticks
+  it); Patient.isChild() (under 16): not scored with NEWS2, readings never open or re-band a case; /news2 answers
+  scored: false and the web shows "No NEWS2".
+- The simulator carries on with the city: LiveConfig.BANGALORE_SEED (fixed; bigCity stays random). HttpLink.setUp
+  returns true when it carried on: an empty database gets the city registered; one holding every plan facility is
+  kept (catchUp reads the first /api/live picture, puts OFFLINE units back in service and completes TRANSPORTING
+  trips left by the last run); a different city is refused (message names docker compose down -v). Devices are
+  paired again every run (old keys stay valid; ponytail). HttpSimulatorMain says which it did.
+  SimulatorOverHttpTest.aSecondRunCarriesOnWithTheSameCity / setUpRefusesADifferentCity.
+- Step 4 handover (L-sized, built fast before the deadline): V15__handover.sql handovers (trip_id PK -> assignments,
+  situation 1..500 required, background/assessment/recommendation/treatments <= 1000 NOT NULL '', written_at,
+  written_by phone); in TestDatabase.TRUNCATE_ALL. service.Handovers (JdbcClient + DispatchService + Clock): save
+  (404 unknown trip; 409 not PRIMARY or not ARRIVED/TRANSPORTING; 400 no situation or too long; upsert, so saving
+  again replaces), find. TripController: PUT /api/trips/{id}/handover (@access.trip(#id, true): crew or operator),
+  GET (@access.trip(#id, false): also the hospital it is heading to; 204 none yet), POST /api/trips/{id}/received
+  (Access.received: operator or the HOSPITAL whose facilityId = trip.hospitalId, else Refused NOT_YOUR_HOSPITAL;
+  409 unless TRANSPORTING or DONE; then completeTrip, so a repeat is harmless). HandoverTest 2 (MockMvc, real
+  tokens, own city at latitude 70+n).
+  Web: components/Handover.tsx: HandoverForm (crew page, PRIMARY while ARRIVED or TRANSPORTING; five textareas,
+  waits for the saved copy before showing so empty fields never overwrite it, "Saved at" / "Not saved yet") and
+  HandoverView (hospital arrival card, polls every 10 s, empty parts left out, "The crew hasn't written a handover
+  yet."); HospitalPage Received (asks first, "Received. The crew is free for the next call."). handover.module.css.
+  Simulator: HttpLink.handoverFor(person, band, needs, record) builds an SBAR from the plan's record and PUTs it
+  right after a transport is accepted (a refusal is counted, the ride goes on). HttpLinkTest.theHandoverIsMadeFromTheRecord.
+- Decided Dec 12: no message broker (Kafka): one app, events handled in the same transaction (ChatEvents); the
+  outbox + broker comes when something outside listens or the service runs as several copies (README "Designed,
+  next"). No demo video (user). Submission ~Dec 13: beds and teams, the PWA, "no contact" and full-stack Compose are
+  documented as designed-next, not built.
+- Totals Dec 12: 1,257 Java tests (core 747, sim 112, fx 22, routing 78, service 298) and 184 web tests, all passing.

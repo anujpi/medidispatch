@@ -71,7 +71,7 @@ public record SimulationConfig(long seed,
      */
     public static SimulationConfig defaults() {
         return new SimulationConfig(42, Duration.ofHours(2), Duration.ofSeconds(10), 50, 0.3,
-                4, 6, 6, 2, 0.05, 0.05, 0.05);
+                20, 30, 30, 30, 0.05, 0.05, 0.05);
     }
 
     /**

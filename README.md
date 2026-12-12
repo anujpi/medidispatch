@@ -17,6 +17,7 @@
 - [Design principles](#design-principles)
 - [Project status](#project-status)
 - [Roadmap](#roadmap)
+- [Designed, next](#designed-next)
 - [Getting started](#getting-started)
 - [Repository layout](#repository-layout)
 - [Testing](#testing)
@@ -173,7 +174,7 @@ flowchart TB
 
 ## Project status
 
-Early development. The pure-Java core is being built bottom-up, each piece with tests.
+Feature-complete for the December 2026 submission: the engine, the service on Postgres, the simulator over HTTP, road routing and the web app with all four faces (control room, crew, hospital, member) are built and tested. What is designed but not built yet is listed under "Designed, next" below.
 
 **Built and tested**
 
@@ -240,6 +241,8 @@ Web requests arrive on many threads at once, so every method holds one shared lo
 | `PUT /api/units/{id}/position` | the crew phone reports where it is (204) |
 | `POST /api/trips/{id}/accept`, `/arrive`, `/complete` | the crew's steps on a trip |
 | `POST /api/trips/{id}/transport` | the crew takes the patient to hospital, e.g. `{"needs": ["STROKE"]}`; the engine picks the hospital |
+| `PUT`/`GET /api/trips/{id}/handover` | the crew's SBAR handover; the receiving hospital reads it (204 until one is written) |
+| `POST /api/trips/{id}/received` | the receiving hospital has the patient: the trip ends, the case closes, the crew is free |
 | `POST /api/facilities`, `GET /api/facilities`, `GET /api/facilities/{id}` | the operator adds hospitals and clinics; list or look one up |
 | `PUT /api/facilities/{id}/accepting` | a hospital declares diversion (`{"accepting": false}`) or ends it |
 | `GET /api/facilities/{id}/units` | a hospital or clinic's own fleet |
@@ -312,6 +315,21 @@ Next: the control room's map, alerts and actions, then security (login, roles, a
 
 **First impressions.** Anyone who opens the site without signing in sees a landing page: a paper map of Bengaluru with ambulances driving its roads and the app on a phone. There are five colour themes, and every vital keeps its own colour everywhere it appears; red is only ever for help.
 
+**Handover to the hospital.** On scene or on the way in, the crew writes a handover in SBAR order (situation,
+background, assessment, recommendation) plus what was given in the ambulance; saving again adds to it during the
+ride. The hospital reads it on the patient's arrival card, next to the countdown, the vitals and the medical record,
+and only the hospital the patient is going to can see it. When the patient is in its hands, the hospital presses
+"Patient received": the trip ends, the case closes and the crew is free for the next call. The simulator's crews
+write one too, made from each patient's record.
+
+**Children.** A children's hospital is only ever sent children, a patient under 16 always gets paediatric care, and
+children are not scored with NEWS2 (an adult score would call a healthy child's fast heartbeat an emergency); their
+screens say "No NEWS2" instead of showing adult colours.
+
+**The control room at a glance.** The case card lies over the map on a wide screen, so the queue stays in view;
+ambulances are counted apart from nurses and doctors ("1 of 12 ambulances free"), and NEWS2 is explained in the same
+words everywhere ("NEWS2 5 or 6 is High, 7 or more is Critical").
+
 Each patient also has a **medical record**: blood group, allergies, long-term conditions, medicines and past reports, so the crew and the hospital know, for example, not to give penicillin. For patients whose doctor set a lower oxygen target (some people with chronic lung disease live at 88 to 92%), NEWS2 switches to its second oxygen scale, so their normal reading is not an alarm every 30 seconds. It is a faithful demonstration of the method, not a certified medical device.
 
 ## Roadmap
@@ -355,11 +373,15 @@ Each patient also has a **medical record**: blood group, allergies, long-term co
 - [x] The engine running on Postgres (one transaction per request); a trip survives a restart
 - [x] Hospitals and clinics: registry and destination choice (engine)
 - [x] Hospitals: transport to hospital, hospital endpoints, pre-alert
-- [ ] The simulator driving the running service over HTTP
+- [x] The simulator driving the running service over HTTP, carrying on with the same city on every run
 - [x] Web app skeleton (React + TypeScript): the four faces, read-only, live control room
 - [x] Control room: live map, alerts, case card, operator overrides
 - [x] Patient file, hospital arrivals, crew and patient phone screens
-- [ ] Medical record; handover and beds; installable crew app
+- [x] Medical record on the crew, hospital and patient-file screens
+- [x] Children's hospitals take only children; under-16s get paediatric care and are not scored with NEWS2
+- [x] Handover to the hospital (SBAR, written by the crew) and "patient received", which closes the case
+- [ ] Hospital beds and teams
+- [ ] Installable crew app (PWA): GPS from the phone, steps queued while offline
 - [x] Login with a phone code and a signed token (JWT) on the service and the simulator
 - [x] The web sign-in page: phone, then code
 - [x] Patients sign in with their own phone; wearables send readings with their own key
@@ -371,9 +393,35 @@ Each patient also has a **medical record**: blood group, allergies, long-term co
 - [x] A landing page, five colour themes and one colour per vital
 - [x] Roles and what each may see: each hospital and crew only their own, every look at a patient's file logged
 - [ ] Docker Compose for the whole stack
-- [ ] Weak-network testing; demo
+- [ ] Weak-network testing
 
 The full plan is in [PLAN.md](PLAN.md).
+
+## Designed, next
+
+These are worked out but not built yet. Each fits into the code as it stands, without a rewrite.
+
+- **Hospital beds and teams.** A hospital tells us, live, how many emergency beds, resus bays and ICU beds it has free
+  and whether its cath lab and stroke team are on. The destination choice then prefers a hospital that can take the
+  patient now, not only one that has the right department. It plugs into `DestinationChooser`, which already ranks
+  hospitals by drive time, specialty and diversion.
+- **The installable crew app (PWA).** A web manifest and a service worker so the crew screen installs on a phone and
+  opens offline. The phone reports its own GPS position (today the simulator does), and crew steps taken without a
+  signal are queued and sent when the signal comes back. Every crew step is already safe to repeat, which is what
+  makes such a queue safe.
+- **"No contact".** When a patient's band stops sending, or a member asks for help and then stops answering, the
+  control room sees it as its own state, with a call-back button, instead of a case that just stays quiet.
+- **One command for the whole stack.** A Docker Compose file that runs the database, the service and the web app
+  together, with the secrets coming from the environment instead of the development defaults.
+- **Events to other systems.** Today every engine event is handled inside the one application, in the same database
+  transaction as the change that caused it (for example, the lines the app writes into the case chat), so nothing is
+  lost and no queue is needed. Once something outside must hear about events (SMS and push messages, analytics,
+  another city's system) or the service runs as several copies, events go through an **outbox**: a table written in
+  the same transaction, and a small relay that forwards it to a message broker such as Kafka. The `EventPublisher`
+  port is where that plugs in; the engine does not change.
+- **Also later:** Google sign-in, real SMS for login codes and invites, pairing real bands once each model has been
+  tested against medical machines, a children's score (PEWS) instead of "no NEWS2 under 16", trend and personal
+  baseline scoring, faster routing with landmarks (ALT), and weak-network testing.
 
 ## Getting started
 
@@ -400,7 +448,7 @@ curl -N localhost:8080/api/live
 
 A local database (Postgres with PostGIS and TimescaleDB) starts with `docker compose up -d` (port 5433 on your machine, so it does not clash with a locally installed Postgres on 5432; database, user and password are all `medidispatch`; `docker compose down -v` wipes it). Start it before the service: the service connects at startup and Flyway brings the schema up to date (on a server, set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` instead). Everything is stored there, so the service can be restarted without losing anything. The quickest way to see it work is the live simulator window: run `SimulatorLauncher` in `dispatch-sim-fx` (in IntelliJ, press the run button next to `main`, or `mvn javafx:run` inside `dispatch-sim-fx` after `mvn install` at the root). Run `SimulatorLauncher`, not `SimulatorApp`: starting JavaFX through a plain `main` avoids the "JavaFX runtime components are missing" check.
 
-To run the Bangalore city against the real service: wipe the database (`docker compose down -v`, then `docker compose up -d`), set the same login environment variables on both the service and the simulator (in IntelliJ, Run, Edit Configurations, Environment variables: `MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345`; any 6 digits will do, as long as both match), start the service (`DispatchServiceApplication`), then run `HttpSimulatorMain` in `dispatch-sim` (optional arguments: the service address, default `http://localhost:8080`, and the speed, default 10). In IntelliJ, reload the Maven projects once first (the simulator uses Jackson), and use the run configuration's Program arguments for the speed (for example `http://localhost:8080 30`). It prints a status line every 10 seconds; at speed 10 the first patient reaches a hospital after about four or five minutes. While it runs, type a command in its console (in IntelliJ, the Run window) and press Enter: a number from 1 to 300 sets the speed, `p` pauses (the service keeps real time, so crews on a trip time out after about 30 seconds), `r` resumes, `s` prints the status and `q` quits. Every API call now needs a login token (see "Logging in" below), so `curl` needs `-H "Authorization: Bearer <token>"`: `curl.exe -N localhost:8080/api/live` shows the live picture, `curl.exe localhost:8080/api/facilities/blr-h-jayanagar/units` a hospital's fleet, and `curl.exe localhost:8080/api/facilities/blr-h-jayanagar/inbound` its pre-alert, with the ETA counting down. To run the city again, wipe the database first: set-up refuses one that already holds a city. To watch it, open the control room in the web app. To close a road while it runs: `curl.exe -X POST localhost:8080/api/incidents -H "Content-Type: application/json" -d '{\"id\":\"silk-board\",\"position\":{\"latitude\":12.917,\"longitude\":77.623},\"radiusMetres\":300,\"speedFactor\":0}'` (a speed factor between 0 and 1 makes a jam instead; `curl.exe -X DELETE localhost:8080/api/incidents/silk-board` reopens it).
+To run the Bangalore city against the real service: start the database (`docker compose up -d`), set the same login environment variables on both the service and the simulator (in IntelliJ, Run, Edit Configurations, Environment variables: `MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345`; any 6 digits will do, as long as both match), start the service (`DispatchServiceApplication`), then run `HttpSimulatorMain` in `dispatch-sim` (optional arguments: the service address, default `http://localhost:8080`, and the speed, default 10). In IntelliJ, reload the Maven projects once first (the simulator uses Jackson), and use the run configuration's Program arguments for the speed (for example `http://localhost:8080 30`). It prints a status line every 10 seconds; at speed 10 the first patient reaches a hospital after about four or five minutes. While it runs, type a command in its console (in IntelliJ, the Run window) and press Enter: a number from 1 to 300 sets the speed, `p` pauses (the service keeps real time, so crews on a trip time out after about 30 seconds), `r` resumes, `s` prints the status and `q` quits. Every API call now needs a login token (see "Logging in" below), so `curl` needs `-H "Authorization: Bearer <token>"`: `curl.exe -N localhost:8080/api/live` shows the live picture, `curl.exe localhost:8080/api/facilities/blr-h-jayanagar/units` a hospital's fleet, and `curl.exe localhost:8080/api/facilities/blr-h-jayanagar/inbound` its pre-alert, with the ETA counting down. Running it again carries on with the same city (fixed seed): nothing is registered twice, cases and readings are kept, units left offline are put back in service and patients left on the way to hospital are handed over. A database holding a different city is refused; to start afresh, `docker compose down -v`, then `docker compose up -d`, then restart the service. To watch it, open the control room in the web app. To close a road while it runs: `curl.exe -X POST localhost:8080/api/incidents -H "Content-Type: application/json" -d '{\"id\":\"silk-board\",\"position\":{\"latitude\":12.917,\"longitude\":77.623},\"radiusMetres\":300,\"speedFactor\":0}'` (a speed factor between 0 and 1 makes a jam instead; `curl.exe -X DELETE localhost:8080/api/incidents/silk-board` reopens it).
 
 The road graph is not in git (it is large and can be rebuilt). To build it: download Bangalore's drivable roads from the Overpass API into `data/bangalore-roads.json` (the query is in `CLAUDE.md`, under Routing), then run `ImportBangalore` in `dispatch-routing` with the project root as the working directory; it writes `data/bangalore.graph` and reports how much of the network it kept. Map data © OpenStreetMap contributors (ODbL).
 
@@ -528,6 +576,10 @@ Every component is covered by tests, including:
 - JPA tests for trips (a Spring "slice" that starts only the database layer, each test rolled back): every lookup the engine uses, and a second active trip for one ambulance refused by the database at the moment it is saved,
 - queue, case and vitals adapter tests: the same ordering as the in-memory queue, a case that was never saved cannot be queued, saving a case never takes it out of the queue, two workers taking cases at the same moment get different ones without waiting, a second open case for one patient is refused, and missing measurements come back as missing,
 - the whole service test suite running on Postgres, including 50 threads hitting the service while the dispatch loop runs (each unit sent exactly once), and a restart test that stops the application in the middle of a trip, starts a new one and finishes the trip.
+
+- role and handover tests with real tokens: each hospital and crew sees only its own, only the crew writes a handover, only the receiving hospital reads it or marks the patient received, and a repeated "received" is harmless; the simulator test drives a small city through the real service with zero errors, and a second run carries on with the same city.
+
+At the time of writing: 747 core, 112 simulator, 22 window, 78 routing and 298 service tests in Java, and 184 web tests, all passing.
 
 Planned: simulator-driven load tests.
 

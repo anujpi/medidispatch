@@ -72,17 +72,18 @@ work, and the rules for touching the live system. Delete it once everything here
   - `DispatchService.startTransport` adds PAEDIATRIC for under-16s; the crew screen pre-ticks it.
   - `Patient.isChild()`: under-16s aren't scored with NEWS2, and their readings never open or re-band a case. The
     NEWS2 endpoint returns `scored: false`; the web shows "No NEWS2" and no adult colours.
-  - **Still to do:** the user runs the `dispatch-service` tests (Docker) and restarts the service.
-- **H3 (staff), not yet seen in a browser:** one NEWS2 sentence (`labels.NEWS2_BANDS`: "NEWS2 5 or 6 is High, 7 or
+  - Service tests run (all pass) and the service restarted (Dec 10).
+- **H3 (staff), checked in the browser Dec 12 at 1440 and 1100:** one NEWS2 sentence (`labels.NEWS2_BANDS`: "NEWS2 5 or 6 is High, 7 or
   more is Critical.") on the queue, the hospital board and the chip's hover text; the summary counts free ambulances
   apart from nurses and doctors; the Fleet line says how many free units are ambulances; the drawer's "nearest free
   ALS ambulance / ambulance / nurse" follows the band; control-room tables at 14px (headers 13px); from 1280px the
   drawer lies over the map's right edge (inside the sticky map column), with the queue still visible.
-- Web tests: 182 passing.
+- **Simulator keeps its city** (fixed seed, carries on instead of needing a wipe) and **Step 4 handover** (SBAR by the
+  crew, read by the receiving hospital, "Patient received" closes the case; simulated crews write one), Dec 10-12.
+- Tests (Dec 12): 1,257 Java and 184 web, all passing. Docs updated Dec 12.
 
 ## Next
-1. **H3 browser check** (operator session, 1440 and 1100 wide): the drawer over the map, the queue not scrolling
-   sideways at 14px.
+1. Submission first (about Dec 13): commit, a clean demo run, hand in. The items below are for after it.
 2. **H4, crew and member:**
    - the crew map shouldn't trap scrolling (turn off scroll-wheel zoom, static or tap-to-expand);
    - the help link's words follow the trip ("See your crew" when arrived, "See the way to hospital" when
@@ -97,7 +98,7 @@ work, and the rules for touching the live system. Delete it once everything here
    - "Acknowledge all" clears critical alerts (F14);
    - the crew quick reply "They are stable" on critical patients (F17);
    - the countdown retry copy (F19).
-4. **For BACKLOG, at the next "update docs":**
+4. **Moved to BACKLOG on Dec 12** (crew card address, a week of band data, PEWS, and the critique leftovers above):
    - the crew card needs the street address, flat, landmark and a call-patient button (backend);
    - a week-long band trend needs hourly summaries from the service (the API caps history at 72 hours);
    - a children's score (PEWS) in place of "no NEWS2 under 16".

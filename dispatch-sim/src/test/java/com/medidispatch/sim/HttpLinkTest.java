@@ -3,6 +3,9 @@ package com.medidispatch.sim;
 import com.medidispatch.core.domain.Capability;
 import com.medidispatch.core.domain.Consciousness;
 import com.medidispatch.core.domain.Location;
+import com.medidispatch.core.domain.PersonDetails;
+import com.medidispatch.core.domain.RiskBand;
+import com.medidispatch.core.domain.Sex;
 import com.medidispatch.core.domain.VitalsReading;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -11,6 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -79,6 +83,30 @@ public class HttpLinkTest {
         for (int i = 0; i < 50; i++) {
             assertEquals(HttpLink.needsFor(40 + i, a), HttpLink.needsFor(40 + i, b));
         }
+    }
+
+    /** The crew's handover is made from the patient's record, band and needs; the situation is never empty. */
+    @Test
+    void theHandoverIsMadeFromTheRecord() {
+        MedicalProfiles.Assigned copd = new MedicalProfiles.Assigned(MedicalProfiles.Profile.COPD, Map.of(
+                "conditions", List.of(Map.of("name", "COPD (chronic lung disease)", "sinceYear", 2015)),
+                "medicines", List.of(Map.of("name", "Tiotropium", "dose", "18 mcg", "howOften", "Once a day")),
+                "allergies", List.of(Map.of("substance", "Penicillin", "reaction", "Rash"))));
+        Map<String, Object> h = HttpLink.handoverFor(new PersonDetails("Asha Rao", 68, Sex.FEMALE),
+                RiskBand.CRITICAL, Set.of(Capability.CARDIAC), copd);
+        assertEquals("68 F, critical on NEWS2, needs cardiac care", h.get("situation"));
+        assertEquals("COPD (chronic lung disease). On Tiotropium. Allergic to Penicillin", h.get("background"));
+        assertEquals("Please have the cardiac team and a 12-lead ECG ready", h.get("recommendation"));
+        assertEquals("Oxygen to keep SpO2 88 to 92% (COPD target)", h.get("treatments"));
+
+        MedicalProfiles.Assigned healthy = new MedicalProfiles.Assigned(MedicalProfiles.Profile.HEALTHY, Map.of(
+                "conditions", List.of(), "medicines", List.of(), "allergies", List.of()));
+        Map<String, Object> plain = HttpLink.handoverFor(new PersonDetails("Ravi", 40, Sex.OTHER),
+                RiskBand.HIGH, Set.of(), healthy);
+        assertEquals("40, high risk on NEWS2", plain.get("situation"));
+        assertEquals("No long-term illness. No known allergies", plain.get("background"));
+        assertEquals("Emergency department bed", plain.get("recommendation"));
+        assertEquals("Oxygen 2 L", plain.get("treatments"));
     }
 
     /** The answer of GET /api/route becomes the points to drive and the time. */

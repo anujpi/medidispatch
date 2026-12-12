@@ -91,6 +91,8 @@ final class HttpLink implements CityLink {
     private Map<String, LiveUnit> units = Map.of();
     private Map<String, ResourceType> unitTypes = Map.of();
     private Map<String, Integer> ages = Map.of();
+    private Map<String, PersonDetails> people = Map.of();
+    private Map<String, MedicalProfiles.Assigned> records = Map.of();
     private Map<String, Location> facilityLocations = Map.of();
     private Random dice = new Random();
 
@@ -138,9 +140,13 @@ final class HttpLink implements CityLink {
             types.put(u.id(), u.type());
         }
         Map<String, Integer> years = new HashMap<>();
+        Map<String, PersonDetails> who = new HashMap<>();
         for (Patient p : plan.patients()) {
             years.put(p.id(), p.details().orElseThrow().age());
+            who.put(p.id(), p.details().orElseThrow());
         }
+        this.people = Map.copyOf(who);
+        this.records = Map.copyOf(plan.medical());
         Map<String, Location> places = new HashMap<>();
         for (Facility f : plan.facilities()) {
             places.put(f.id(), f.location());
@@ -467,7 +473,8 @@ final class HttpLink implements CityLink {
             if (trip == null || trip.role() != AssignmentRole.PRIMARY) {
                 continue;                                     // demoted meanwhile: the new main unit takes over
             }
-            if (!(needsHospital(trip) && startTransport(trip))) {
+            RiskBand band = bandNeedingHospital(trip);
+            if (!(band != null && startTransport(trip, band))) {
                 treat(trip);
                 if (call(service.post("/api/trips/" + tripId + "/complete", null), "complete")) {
                     tripsFinished.incrementAndGet();
@@ -476,19 +483,19 @@ final class HttpLink implements CityLink {
         }
     }
 
-    // an ambulance with a HIGH or CRITICAL patient takes them in
-    private boolean needsHospital(Change trip) {
+    // an ambulance with a HIGH or CRITICAL patient takes them in: that band, else null
+    private RiskBand bandNeedingHospital(Change trip) {
         ResourceType type = unitTypes.get(trip.unitId());
         if (type == null || !type.canCarryPatient()) {
-            return false;
+            return null;
         }
         ServiceClient.Response c = service.get("/api/cases/" + trip.caseId());
         if (!c.ok() || c.body() == null) {
             error("GET /api/cases/" + trip.caseId() + " answered " + c.status());
-            return false;
+            return null;
         }
         RiskBand band = RiskBand.valueOf(ServiceClient.text(c.body(), "band"));
-        return band == RiskBand.HIGH || band == RiskBand.CRITICAL;
+        return band == RiskBand.HIGH || band == RiskBand.CRITICAL ? band : null;
     }
 
     /**
@@ -496,11 +503,12 @@ final class HttpLink implements CityLink {
      *
      * @return {@code false} if the service refused (for example, no hospital): the crew finishes on scene instead
      */
-    private boolean startTransport(Change trip) {
+    private boolean startTransport(Change trip, RiskBand band) {
         Integer age = ages.get(trip.patientId());
         Map<String, Object> body = new LinkedHashMap<>();
         List<String> needs = new ArrayList<>();
-        for (Capability c : needsFor(age == null ? 40 : age, dice)) {
+        Set<Capability> needed = needsFor(age == null ? 40 : age, dice);
+        for (Capability c : needed) {
             needs.add(c.name());
         }
         body.put("needs", needs);
@@ -515,7 +523,85 @@ final class HttpLink implements CityLink {
         }
         transporting.add(trip.tripId());
         units.get(trip.unitId()).order(new TripOrder(TripOrder.Kind.LEG, trip.tripId(), hospital, trip.role(), null));
+        PersonDetails person = people.get(trip.patientId());
+        MedicalProfiles.Assigned record = records.get(trip.patientId());
+        if (person != null && record != null) {
+            // a refused handover does not stop the ride: it is counted like any other failed call
+            call(service.put("/api/trips/" + trip.tripId() + "/handover",
+                    handoverFor(person, band, needed, record)), "handover");
+        }
         return true;
+    }
+
+    /**
+     * The SBAR handover a simulated crew writes on setting off for hospital, made from what the city knows: who the
+     * patient is, how urgent, what they need, and their record (conditions, medicines, allergies). The wording is
+     * made up but follows how crews hand over.
+     *
+     * @param person who the patient is
+     * @param band   HIGH or CRITICAL
+     * @param needs  what the patient needs at hospital
+     * @param record the patient's profile and record body
+     * @return the body for {@code PUT /api/trips/{id}/handover}
+     */
+    static Map<String, Object> handoverFor(PersonDetails person, RiskBand band, Set<Capability> needs,
+                                           MedicalProfiles.Assigned record) {
+        boolean critical = band == RiskBand.CRITICAL;
+        String sex = switch (person.sex()) {
+            case FEMALE -> " F";
+            case MALE -> " M";
+            default -> "";
+        };
+        List<String> needWords = new ArrayList<>();
+        List<String> ready = new ArrayList<>();
+        for (Capability c : needs) {
+            switch (c) {
+                case CARDIAC -> { needWords.add("cardiac"); ready.add("cardiac team and a 12-lead ECG"); }
+                case STROKE -> { needWords.add("stroke"); ready.add("stroke team and CT on arrival"); }
+                case TRAUMA -> { needWords.add("trauma"); ready.add("trauma bay"); }
+                case PAEDIATRIC -> { needWords.add("paediatric"); ready.add("paediatric team"); }
+            }
+        }
+        String situation = person.age() + sex + ", " + (critical ? "critical" : "high risk") + " on NEWS2"
+                + (needWords.isEmpty() ? "" : ", needs " + String.join(" and ", needWords) + " care");
+
+        List<String> history = names(record.body().get("conditions"), "name");
+        List<String> medicines = names(record.body().get("medicines"), "name");
+        List<String> allergies = names(record.body().get("allergies"), "substance");
+        String background = (history.isEmpty() ? "No long-term illness" : String.join(", ", history))
+                + (medicines.isEmpty() ? "" : ". On " + String.join(", ", medicines))
+                + (allergies.isEmpty() ? ". No known allergies" : ". Allergic to " + String.join(", ", allergies));
+
+        String assessment = critical
+                ? "Breathing fast, oxygen low, drowsy. Getting worse over the last hour."
+                : "Breathing fast, oxygen a little low, alert and talking.";
+        String recommendation = ready.isEmpty()
+                ? (critical ? "Resus bed on arrival" : "Emergency department bed")
+                : "Please have the " + String.join(" and ", ready) + " ready";
+        String treatments = record.profile().spo2TargetLowered()
+                ? "Oxygen to keep SpO2 88 to 92% (COPD target)"
+                : critical ? "Oxygen 4 L, IV line, fluids 500 ml" : "Oxygen 2 L";
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("situation", situation);
+        body.put("background", background);
+        body.put("assessment", assessment);
+        body.put("recommendation", recommendation);
+        body.put("treatments", treatments);
+        return body;
+    }
+
+    // one field from each item of a record list (a List of Maps), in order
+    private static List<String> names(Object list, String field) {
+        List<String> out = new ArrayList<>();
+        if (list instanceof List<?> items) {
+            for (Object item : items) {
+                if (item instanceof Map<?, ?> m && m.get(field) != null) {
+                    out.add(String.valueOf(m.get(field)));
+                }
+            }
+        }
+        return out;
     }
 
     // at the hospital: the patient is handed over (and treated there), the trip is done

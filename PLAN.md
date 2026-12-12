@@ -16,6 +16,9 @@ and warns it before the patient arrives.
 
 ## 1. Where we are (Nov 20)
 
+**Update Dec 12:** almost everything in section 10 is built; what is left is listed there as "designed, not built"
+and in README.md under "Designed, next". The table below is the starting point on Nov 20.
+
 | Done | What it is |
 |---|---|
 | `dispatch-core` | pure-Java engine: scoring placeholder, cases, response ladder, ring search, claim, preemption, first responders, response upgrade, timeouts, trip monitoring, recovery, back in service |
@@ -224,18 +227,22 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] SEC2b: patient sign-in, device keys for wearables (L; Dec 5)
 - [x] screens Step 1 (F): patient file with vitals trends, hospital arrivals with countdown and diversion switch,
       crew phone with working steps, patient phone; design canvas for the rest
-- [ ] crew PWA: manifest, service worker, GPS, offline, quick messages (F) — TLS on the LAN lesson (L)
-- [ ] hospital panel: SBAR handover, beds and teams, patient received (F)
+- [ ] crew PWA: manifest, service worker, GPS, offline (F) — TLS on the LAN lesson (L); quick messages are done
+      (the case chat). Designed, not built (README "Designed, next")
+- [x] hospital panel: SBAR handover written by the crew, "patient received" closes the case (Dec 10-12; the
+      simulator writes handovers too)
+- [ ] beds and teams: designed, not built (README "Designed, next")
+- [x] children: children-only hospitals, paediatric care and no NEWS2 under 16 (H2b, Dec 10)
 - [x] NEWS2 in the engine (2a)
 - [x] medical record in the engine and the service, SpO2 scale 2, record and NEWS2 endpoints (2b-1, L)
 - [x] simulator patients get records from five profiles (2b-2, F)
-- [ ] the record and NEWS2 on the screens (2b-3, F, 21st.dev)
+- [x] the record and NEWS2 on the screens (crew, hospital card, patient file, NEWS2 chip)
 
 ### Week 3, Dec 3–8: the smart parts and the finish
 - [x] NEWS2 scorer (L), with the oxygen flag on readings
 - [ ] trend analysis + early-warning ladder (L)
-- [ ] "no contact" state instead of an instant fail (L)
-- [ ] patient PWA: SOS, status, ETA (F) — now the member app below
+- [ ] "no contact" state instead of an instant fail (L): designed, not built
+- [x] patient PWA: SOS, status, ETA (F) — done as the member app below (installing it as a PWA is not)
 
 ### The member app (approved Dec 5; design first in Claude design)
 - [x] A1: sign-up for anyone with a phone: newcomer token, rate-limited codes, About you with GPS home, tested
@@ -250,15 +257,18 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] circle notified on help, in the app (with A2; Dec 6); by SMS later
 - [x] one chat per case (patient, crew, family, control room) (L; Dec 6)
 - [x] landing page, five themes, one colour per vital (F; Dec 6)
-- [x] browser check of the member side (Dec 6); crew page and control room still to see
+- [x] browser check of the member side (Dec 6); crew page, hospital and control room (Dec 12)
 - [ ] Google sign-in (L, OAuth learning session); real SMS; real band pairing
-- [ ] docker-compose for the whole stack (F) — Docker networking lesson (L)
-- [ ] design pass, README, demo video (F)
+- [ ] docker-compose for the whole stack (F) — Docker networking lesson (L): designed, not built
+- [x] design pass (impeccable critique, groups H and I) and README with "Designed, next" (Dec 12); no demo video
+      (user, Dec 12)
 - [ ] weak-network test (DevTools Slow 3G) and a Wireshark session (L)
 
 ### Dec 9 to submission
-Buffer, fixes, rehearsal. **The demo:** laptop shows the control room, a phone runs the crew PWA, a patient turns
-critical, the phone shows the trip, Accept, the unit moves on the big screen, the hospital panel shows the pre-alert.
+Buffer, fixes, rehearsal. Dec 10-12: design fixes, children, the simulator keeping its city, the handover, docs.
+**The demo:** laptop shows the control room, a phone runs the crew screen, a patient turns
+critical, the phone shows the trip, Accept, the unit moves on the big screen, the hospital panel shows the pre-alert
+and the crew's handover, and "Patient received" closes the case.
 
 ---
 

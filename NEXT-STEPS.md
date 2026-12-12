@@ -156,9 +156,20 @@ IntelliJ Run console ("Login code for the phone ending ..."), then About you, ba
   on the way and the control room, with the app's own lines ("ALS-3 has arrived"), quick replies and "I feel worse"
   in red for the control room. A landing page at / for anyone not signed in (a live paper map of Bengaluru and the
   app on a phone), five colour themes (Sunrise, Mint, Lilac, Navy, Charcoal) and one colour per vital. Migration V12.
-- Tests: 1,193 Java and 137 web, all passing at the time of writing.
+- **Dec 7-12:** hover cards with each unit's crew, vehicle and connecting line (V13); design fixes from a critique
+  (groups H and I); children's hospitals take only children and under-16s are not scored with NEWS2 (V14); the
+  simulator carries on with the city already in the database (fixed seed, no more wiping); the hospital handover:
+  the crew writes an SBAR handover, the receiving hospital reads it on the arrival card and presses "Patient
+  received" to close the case and free the crew (V15), and the simulator's crews write one too.
+- Tests: 1,257 Java and 184 web, all passing (Dec 12).
 
 ## 4. What comes next, in order
+
+**Dec 12, submission about Dec 13:** feature work is finished. Left: commit, a clean demo run (`docker compose down
+-v`, `docker compose up -d`, start the service, then the simulator, which registers the city on the fixed seed),
+and hand in. No demo video (decided Dec 12). Designed but not built, in README "Designed, next": beds and teams,
+the crew PWA, "no contact", Docker Compose for the whole stack, events through an outbox. After the submission, the
+open items in BACKLOG.md, starting with the critique leftovers. The steps below are the history of how we got here.
 
 ### 4a. The first sessions on the new laptop, step by step
 
@@ -225,17 +236,18 @@ One account type for everyone; family sign up the same way.
   given in the ambulance.
 - Hospital beds and teams (emergency beds, resus bays, ICU, cath lab, stroke team).
 - A "patient received" step that closes the case and frees the crew.
+- Done Dec 12: the handover and "patient received". Beds and teams: designed, not built.
 
 ### After that
 
 - The installable crew app (PWA): GPS, offline use, quick messages.
-- Docker Compose for the whole stack; the weak-network test; the demo video.
+- Docker Compose for the whole stack; the weak-network test. (No demo video.)
 
 ## 5. Open issues to know about
 
 - **An override was undone once** (BACKLOG, "Control room and overrides"): a dispatcher's "send another unit" was
   cancelled 3 seconds later and the engine re-sent its own choice. Seen once, not reproduced since.
-- **A children's hospital was given an adult patient** (BACKLOG, "Screens"): hospital choice has no adults/children
+- **A children's hospital was given an adult patient:** fixed Dec 10 (children-only hospitals). Before that, hospital choice had no adults/children
   rule yet. Fix before showing it to a real hospital.
 
 ## 6. The design canvas

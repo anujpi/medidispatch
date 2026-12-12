@@ -99,15 +99,31 @@ Ordered roughly by priority inside each group.
 
 ## Screens (after Step 1)
 
-- [ ] **Children's hospitals take adults.** The engine sent a 77-year-old to Malleshwaram Children's Hospital:
+- [x] **Children's hospitals take adults.** (Fixed Dec 10, H2b: Facility.childrenOnly, never chosen for an adult.) The engine sent a 77-year-old to Malleshwaram Children's Hospital:
       destination choice only checks the needed specialty. Give facilities an age range (or "children only") and
       skip it for adults, and vice versa.
 - [ ] **The rest of the design canvas** ("MediDispatch screens"): medical record and reports, NEWS2 and usual
-      readings, SBAR handover and treatments, beds and teams, "patient received", sign-in, crew quick entry.
+      readings, beds and teams, crew quick entry. (SBAR handover, treatments and "patient received" are built, Dec 12.)
 - [ ] **Crew buttons vs the simulator.** Pressing a step on the crew phone for a simulated unit races the
       simulator driving that unit; harmless (steps are repeat-safe) but confusing in a demo. A per-unit "manual"
       switch in the simulator would hand a unit to a person.
 - [ ] **Patient phone reads the whole live feed** to find its ambulance; after SEC it needs its own endpoint.
+
+- [ ] **The crew card needs the address.** Street address, flat, landmark and a call-the-patient button on the
+      crew screen (needs the address on the case, backend).
+- [ ] **A week of band data.** A week-long band trend needs hourly summaries from the service (the API caps vitals
+      history at 72 hours).
+- [ ] **A children's score (PEWS)** in place of "no NEWS2 under 16".
+- [ ] **Handover extras.** A handover has no history (saving replaces it); the hospital cannot answer it; it is not
+      exported (HL7 FHIR later). The hospital is only told by polling every 10 s.
+- [ ] **Design critique leftovers** (latest snapshot in .impeccable/critique/): waiting shown by pulse only (F7),
+      the drawer chat takes too much room (F9), sparklines without a normal band (F10), Heart vs Pulse naming (F11),
+      aria-live for status changes (F12), the hospital board shows no reading time and has small type (F13, F16),
+      "Acknowledge all" clears critical alerts (F14), the crew quick reply "They are stable" on critical patients
+      (F17), the countdown retry copy (F19); H4: the crew map traps scrolling, the help link's words should follow
+      the trip.
+- [ ] **Simulator device keys pile up.** Every run pairs every patient again and old keys stay valid; revoke the
+      old ones on set-up.
 
 ## Control room and overrides
 
