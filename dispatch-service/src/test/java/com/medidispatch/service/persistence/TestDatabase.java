@@ -42,7 +42,7 @@ public final class TestDatabase {
 
     /** TRUNCATE takes every table at once, which satisfies the foreign keys; the schema stays. */
     private static final String TRUNCATE_ALL =
-            "TRUNCATE chat_messages, self_readings, sleep_checkins, devices, access_log, vitals, assignments, units, cases, invites, shares, patients, facilities";
+            "TRUNCATE handovers, chat_messages, self_readings, sleep_checkins, devices, access_log, vitals, assignments, units, cases, invites, shares, patients, facilities";
 
     private static DataSource dataSource;
     private static DataSource appDataSource;

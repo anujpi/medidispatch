@@ -217,6 +217,11 @@
 .confirmNo { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); }
 .confirmYes:focus-visible, .confirmNo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @keyframes confirmIn { from { opacity: 0; transform: translateY(-4px); } }
+
+/* "Patient received" at the foot of an arrival card; its question opens in place, not as a floating card */
+.receivedRow { display: grid; justify-items: start; gap: var(--s2); padding: 0 var(--s5) var(--s4); }
+.receivedRow .confirm { position: static; width: auto; max-width: 420px; }
+.receivedDone { padding: 0 var(--s5) var(--s4); color: var(--ok-ink); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .confirm { animation: none; } }
 
 /* the switch: a 46×26 track, the knob slides right when on */

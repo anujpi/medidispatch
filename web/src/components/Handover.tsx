@@ -1,0 +1,112 @@
+import { useState, type FormEvent } from 'react'
+import { getJson, putJson, problemText } from '../api/client'
+import { usePolling } from '../api/usePolling'
+import { clockTime } from '../labels'
+import css from './handover.module.css'
+
+/** The crew's handover to the hospital, in SBAR order, as the service keeps it (PUT/GET /api/trips/{id}/handover). */
+export interface Handover {
+  tripId: string
+  situation: string
+  background: string
+  assessment: string
+  recommendation: string
+  treatments: string
+  writtenAt: string
+}
+
+type Fields = Pick<Handover, 'situation' | 'background' | 'assessment' | 'recommendation' | 'treatments'>
+
+/** The five parts, in the order a hospital reads them, with a hint of what goes in each. */
+const PARTS: { key: keyof Fields; label: string; hint: string; max: number }[] = [
+  { key: 'situation', label: 'Situation', hint: 'What is happening now, e.g. 68 F, possible sepsis, NEWS2 13', max: 500 },
+  { key: 'background', label: 'Background', hint: 'History that matters: conditions, medicines, allergies', max: 1000 },
+  { key: 'assessment', label: 'Assessment', hint: 'What you found: airway, breathing, circulation, vitals', max: 1000 },
+  { key: 'recommendation', label: 'Recommendation', hint: 'What the hospital should get ready', max: 1000 },
+  { key: 'treatments', label: 'Given in the ambulance', hint: 'Drugs, fluids, oxygen, with doses and times', max: 1000 },
+]
+
+const EMPTY: Fields = { situation: '', background: '', assessment: '', recommendation: '', treatments: '' }
+
+const load = (tripId: string) =>
+  getJson<Handover | undefined>(`/api/trips/${encodeURIComponent(tripId)}/handover`).then((h) => h ?? null)
+
+/**
+ * The crew writes the handover on scene or on the way in; saving again replaces it, so it can be added to as the
+ * ride goes on. Only the situation is required. The hospital sees it on its arrivals board.
+ */
+export function HandoverForm({ tripId }: { tripId: string }) {
+  const saved = usePolling(`handover|${tripId}`, () => load(tripId), 60_000)
+  const [draft, setDraft] = useState<Fields | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  // what this phone saved last (the poll may not have caught up with it yet)
+  const [mine, setMine] = useState<Handover | null>(null)
+  const kept = mine ?? saved.data
+  // what is on screen: the crew's own edits, else what was saved before
+  const fields: Fields = draft ?? (kept ? { ...kept } : EMPTY)
+
+  // not shown until the saved one is in: typing into empty fields first would overwrite it on save
+  if (saved.loading && !kept) return null
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setProblem(null)
+    putJson<Handover>(`/api/trips/${encodeURIComponent(tripId)}/handover`, fields).then(
+      (h) => {
+        setBusy(false)
+        setMine(h)
+        setDraft(null)
+      },
+      (err: unknown) => {
+        setBusy(false)
+        setProblem(problemText(err))
+      },
+    )
+  }
+
+  return (
+    <form className={css.form} onSubmit={submit} aria-labelledby="handover-title">
+      <h2 id="handover-title">Handover for the hospital</h2>
+      <p className={css.note}>The hospital reads this before you arrive. Save as often as you like.</p>
+      {PARTS.map((p) => (
+        <label key={p.key} className={css.part}>
+          <span>{p.label}{p.key === 'situation' && <em> (needed)</em>}</span>
+          <textarea rows={p.key === 'situation' ? 2 : 3} maxLength={p.max} required={p.key === 'situation'}
+                    placeholder={p.hint} value={fields[p.key]}
+                    onChange={(e) => setDraft({ ...fields, [p.key]: e.target.value })} />
+        </label>
+      ))}
+      {problem && <p role="alert" className={css.problem}>{problem}</p>}
+      <div className={css.row}>
+        <button type="submit" className={css.save} disabled={busy}>{busy ? 'Saving…' : 'Save handover'}</button>
+        {kept && !draft && <span className={css.savedAt} role="status">Saved at {clockTime(kept.writtenAt)}</span>}
+        {draft && <span className={css.savedAt}>Not saved yet</span>}
+      </div>
+    </form>
+  )
+}
+
+/** The handover as the hospital reads it, asked for again every 10 seconds while the patient is on the way. */
+export function HandoverView({ tripId }: { tripId: string }) {
+  const handover = usePolling(`handover|${tripId}`, () => load(tripId), 10_000)
+  const h = handover.data
+  if (!h && handover.loading) return null
+  if (!h) {
+    return <p className={css.none}>The crew hasn't written a handover yet.</p>
+  }
+  return (
+    <section className={css.view} aria-label="Handover from the crew">
+      <h4>Handover from the crew <span>written {clockTime(h.writtenAt)}</span></h4>
+      <dl>
+        {PARTS.filter((p) => h[p.key] !== '').map((p) => (
+          <div key={p.key}>
+            <dt>{p.label}</dt>
+            <dd>{h[p.key]}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}

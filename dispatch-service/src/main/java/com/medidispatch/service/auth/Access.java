@@ -114,6 +114,29 @@ public class Access {
     }
 
     /**
+     * May this person mark the trip's patient as received? The control room, or the hospital the patient is being
+     * brought to (only a trip on its way to hospital has one).
+     *
+     * @param tripId the trip in the address
+     * @return true when allowed
+     * @throws Refused NOT_YOUR_HOSPITAL otherwise
+     */
+    public boolean received(String tripId) {
+        Caller c = Caller.current();
+        if (c.isOperator()) {
+            return true;
+        }
+        Optional<TripInfo> found = service.findTrip(tripId);
+        if (found.isEmpty()) {
+            return true;
+        }
+        if (c.role() == Role.HOSPITAL && c.facilityId() != null && c.facilityId().equals(found.get().hospitalId())) {
+            return true;
+        }
+        throw new Refused("NOT_YOUR_HOSPITAL", "Only the hospital this patient is brought to can receive them.");
+    }
+
+    /**
      * May this person read this patient's data? Hospital and crew answers are written to the {@link AccessLog}.
      *
      * @param patientId the patient in the address

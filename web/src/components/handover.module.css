@@ -1,0 +1,77 @@
+/* The crew's SBAR handover: a form on the crew phone, a read-only block on the hospital's arrival card. */
+
+.form {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.form h2 { font-size: var(--fs-lg); }
+
+.note { margin: calc(-1 * var(--s2)) 0 0; color: var(--text-2); font-size: var(--fs-sm); }
+
+.part { display: grid; gap: 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.part em { font-style: normal; font-weight: 400; color: var(--muted); }
+
+.part textarea {
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 400;
+  resize: vertical;
+}
+.part textarea:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
+}
+
+.row { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+
+.save {
+  min-height: 44px;
+  padding: 0 var(--s5);
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .15s ease-out;
+}
+.save:hover { background: var(--accent-hover); }
+.save:active { transform: scale(.97); }
+.save:disabled { opacity: .6; cursor: progress; }
+.save:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.savedAt { color: var(--muted); font-size: var(--fs-sm); }
+.problem { color: var(--critical-ink); font-size: var(--fs-sm); font-weight: 500; }
+
+/* the hospital's copy */
+.view { padding: 0 var(--s5) var(--s4); }
+.view h4 { margin-bottom: var(--s2); font-size: var(--fs-md); }
+.view h4 span { margin-left: var(--s2); color: var(--muted); font-weight: 400; font-size: var(--fs-sm); }
+.view dl { display: grid; gap: var(--s2); margin: 0; }
+.view dl div { display: grid; grid-template-columns: 150px 1fr; gap: var(--s3); font-size: var(--fs-md); }
+.view dt { color: var(--muted); }
+.view dd { margin: 0; color: var(--text); white-space: pre-wrap; }
+
+.none { padding: 0 var(--s5) var(--s4); color: var(--muted); font-size: var(--fs-sm); }
+
+@media (max-width: 640px) {
+  .view dl div { grid-template-columns: 1fr; gap: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save { transition: none; }
+}

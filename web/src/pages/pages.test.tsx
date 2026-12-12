@@ -93,6 +93,31 @@ describe('the hospital page', () => {
     expect(await card.findByText('NEWS2')).toBeInTheDocument()
   })
 
+  it("shows the crew's handover and marks the patient received after asking", async () => {
+    const fetchMock = fakeFetch({
+      '/api/facilities/blr-h-jayanagar': [200, JAYANAGAR],
+      '/api/facilities/blr-h-jayanagar/inbound': [200, [ASHA]],
+      '/api/trips/t-1/handover': [200, { tripId: 't-1', situation: '68 F, possible sepsis', background: 'COPD',
+        assessment: '', recommendation: 'Sepsis bundle', treatments: 'Oxygen 2 L', writtenAt: '2026-11-24T13:02:00Z' }],
+      '/api/trips/t-1/received': [200, { ...ASHA, status: 'DONE' }],
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    openAt('/hospital/blr-h-jayanagar')
+
+    const handover = within(await screen.findByRole('region', { name: 'Handover from the crew' }))
+    expect(handover.getByText('68 F, possible sepsis')).toBeInTheDocument()
+    expect(handover.getByText('Oxygen 2 L')).toBeInTheDocument()
+    expect(handover.queryByText('Assessment')).not.toBeInTheDocument()     // empty parts are left out
+
+    fireEvent.click(screen.getByRole('button', { name: 'Patient received' }))
+    expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some((c) => c[1]?.method === 'POST')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, received' }))
+
+    expect(await screen.findByText('Received. The crew is free for the next call.')).toBeInTheDocument()
+    const posts = (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter((c) => c[1]?.method === 'POST')
+    expect(posts.map((c) => c[0])).toEqual(['/api/trips/t-1/received'])
+  })
+
   it('asks before going on diversion; Cancel changes nothing', async () => {
     const fetchMock = fakeFetch({
       '/api/facilities/blr-h-jayanagar': [200, JAYANAGAR],
@@ -373,6 +398,33 @@ describe('the crew page', () => {
     await waitFor(() => {
       const posts = (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter((c) => c[1]?.method === 'POST')
       expect(posts.map((c) => c[0])).toEqual(['/api/trips/t-1/arrive'])
+    })
+  })
+
+  it('writes the handover for the hospital on the way in', async () => {
+    const trip = { ...snapshot.activeTrips[0], status: 'TRANSPORTING', hospitalId: 'blr-h-jayanagar' }
+    const fetchMock = fakeFetch({
+      '/api/units/als-1': [200, snapshot.units[0]],
+      '/api/units/als-1/trip': [200, trip],
+      '/api/cases/c-critical': [200, snapshot.openCases[1]],
+      '/api/facilities/blr-h-jayanagar': [200, JAYANAGAR],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+      '/api/patients/p001/record': [200, COPD_RECORD],
+      '/api/trips/t-1/handover': [200, { tripId: 't-1', situation: 'Possible sepsis', background: '', assessment: '',
+        recommendation: '', treatments: '', writtenAt: '2026-11-24T13:02:00Z' }],
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    openAt('/crew/als-1')
+
+    const form = within(await screen.findByRole('form', { name: 'Handover for the hospital' }))
+    fireEvent.change(form.getByRole('textbox', { name: /Given in the ambulance/ }), { target: { value: 'Oxygen 2 L' } })
+    expect(form.getByText('Not saved yet')).toBeInTheDocument()
+    fireEvent.click(form.getByRole("button", { name: "Save handover" }))
+
+    await waitFor(() => {
+      const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find((c) => c[1]?.method === 'PUT')
+      expect(put?.[0]).toBe('/api/trips/t-1/handover')
+      expect(JSON.parse(String(put?.[1].body))).toMatchObject({ situation: 'Possible sepsis', treatments: 'Oxygen 2 L' })
     })
   })
 

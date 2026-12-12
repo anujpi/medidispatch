@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { CircleCheck, Phone } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { getJson, problemText, putJson } from '../api/client'
+import { getJson, postJson, problemText, putJson } from '../api/client'
+import { HandoverView } from '../components/Handover'
 import type { FacilityInfo, InboundPatient } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { ConnectionBadge } from '../components/ConnectionBadge'
@@ -109,8 +110,50 @@ function Arrival({ patient: p, fetchedAt }: { patient: InboundPatient; fetchedAt
           : <p className={css.arrivalNoNeeds}>No special care asked for</p>}
         <div className={css.arrivalRecord}><PatientRecord patientId={p.patientId} /></div>
         <VitalsGrid latest={p.latestVitals} size="small" patientId={p.patientId} />
+        <HandoverView tripId={p.tripId} />
+        <Received tripId={p.tripId} name={p.patientName ?? p.patientId} />
       </div>
     </article>
+  )
+}
+
+// the hospital has the patient: the trip ends, the case closes and the crew is free. It cannot be taken back, so it
+// asks first; the card leaves the board on the next refresh
+function Received({ tripId, name }: { tripId: string; name: string }) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const receive = () => {
+    setBusy(true)
+    setProblem(null)
+    postJson(`/api/trips/${encodeURIComponent(tripId)}/received`).then(
+      () => { setBusy(false); setDone(true); setAsking(false) },
+      (e: unknown) => { setBusy(false); setProblem(problemText(e)) },
+    )
+  }
+  if (done) {
+    return <p className={css.receivedDone} role="status">Received. The crew is free for the next call.</p>
+  }
+  return (
+    <div className={css.receivedRow}>
+      {!asking && (
+        <button type="button" className={css.confirmYes} onClick={() => setAsking(true)}>Patient received</button>
+      )}
+      {asking && (
+        <div className={css.confirm} role="alertdialog" aria-label={`Received ${name}?`}>
+          <strong>Received {name}?</strong>
+          <span>This ends the ambulance's trip, closes the case and frees the crew.</span>
+          <div className={css.confirmButtons}>
+            <button type="button" className={css.confirmYes} disabled={busy} onClick={receive} autoFocus>
+              {busy ? 'Saving…' : 'Yes, received'}
+            </button>
+            <button type="button" className={css.confirmNo} onClick={() => setAsking(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {problem && <p role="alert" className={css.switchProblem}>{problem}</p>}
+    </div>
   )
 }
 

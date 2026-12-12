@@ -13,6 +13,7 @@ import { VitalsGrid } from '../components/VitalsGrid'
 import { NEED, UNIT_TYPE, ageSex, directions, plate, whyHospital } from '../labels'
 import styles from './pages.module.css'
 import { ChatPanel } from '../components/ChatPanel'
+import { HandoverForm } from '../components/Handover'
 import { HelpMap } from '../member/HelpMap'
 import { SwipeToFinish } from './SwipeToFinish'
 import { crewQuick } from '../api/chat'
@@ -136,6 +137,10 @@ function CallScreen({ call }: { call: Call }) {
             <VitalsGrid latest={call.vitals.length > 0 ? call.vitals[call.vitals.length - 1] : null} size="small"
                         patientId={patientCase.patientId} />
           </section>
+
+          {trip.role === 'PRIMARY' && (trip.status === 'ARRIVED' || trip.status === 'TRANSPORTING') && (
+            <HandoverForm key={trip.id} tripId={trip.id} />
+          )}
 
           {trip.status !== 'ARRIVED' && <NextStep trip={trip} bar />}
           <div className={chat.box}>
