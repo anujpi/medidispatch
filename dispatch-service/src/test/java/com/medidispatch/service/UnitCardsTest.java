@@ -55,7 +55,7 @@ class UnitCardsTest {
 
     /**
      * Empties the tables again afterwards. The breakdown test leaves a CRITICAL case queued with no unit able to
-     * serve it, and the dispatcher only ever looks at the most urgent case (head-of-line blocking, BACKLOG.md): left
+     * serve it, and the dispatcher only ever looks at the most urgent case (head-of-line blocking, docs/BACKLOG.md): left
      * behind, it would stop every other test class's dispatch on the shared database.
      */
     @AfterEach

@@ -44,3 +44,7 @@ data/
 
 ### Local settings for docker compose (copy .env.example) ###
 .env
+
+# working notes and Claude Code instructions: kept locally, not published
+notes/
+CLAUDE.md

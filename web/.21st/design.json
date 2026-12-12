@@ -30,8 +30,8 @@
       "src/components/Doodles.tsx"
     ],
     "instructions": [
-      "../CLAUDE.md",
-      "../NEXT-STEPS.md",
+      "../CLAUDE.md (local only)",
+      "../notes/NEXT-STEPS.md (local only)",
       "../design/canvas"
     ]
   },

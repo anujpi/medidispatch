@@ -66,7 +66,7 @@ public class SimulationTest {
         SimulationReport first = new Simulation(SimulationConfig.defaults()).run();
         SimulationReport second = new Simulation(SimulationConfig.defaults()).run();
 
-        // ids inside the engine are random, so only the shape of the run is compared (see BACKLOG.md)
+        // ids inside the engine are random, so only the shape of the run is compared (see docs/BACKLOG.md)
         assertEquals(first.readings(), second.readings());
         assertEquals(first.totalCases(), second.totalCases());
     }

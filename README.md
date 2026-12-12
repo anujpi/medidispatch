@@ -7,6 +7,8 @@ most, first.
 > **A student project and a simulation.** Every patient, reading and ambulance here is made up. MediDispatch is not a
 > medical device and must never be used for real emergencies. In India, call **108**.
 
+![The MediDispatch landing page: "Help, one press away", with a phone showing an ambulance on its way](docs/screenshots/landing.png)
+
 ---
 
 ## Contents
@@ -65,6 +67,21 @@ If anything goes wrong, the system fixes it on its own:
 | **Control room** | A live map of the city. Every open case is ranked by urgency, and alerts stay until someone acknowledges them. Each patient has a file with their vitals trends and medical record. The operator can override the system: send a different unit, cancel a false alarm, or take a broken ambulance off duty. |
 | **Ambulance crew** | Where to go and how long it takes by road, the patient's vitals and allergies, one clear next step at a time, and the handover form for the hospital. |
 | **Hospital** | Patients on their way in, each with a countdown, vitals, needs (for example "stroke team") and the crew's handover. A diversion switch for when the emergency department is full, and its own fleet of ambulances. |
+
+**The control room:** the live city map, open cases ranked by urgency, alerts, and the fleet of 110 units.
+
+![The control room: a map of Bangalore with ambulances on their routes, the open cases most urgent first, and the fleet](docs/screenshots/control-room.png)
+
+**The hospital:** a patient on the way in, with the arrival countdown, live vitals, medical record and the crew's
+handover.
+
+![A hospital screen: a patient arriving in 11 minutes who needs stroke care, with vitals, record and the crew's handover](docs/screenshots/hospital.png)
+
+<img src="docs/screenshots/patient-home.png" alt="A member's home screen on a phone: You're doing well, the band's latest heart rate, oxygen, blood pressure and temperature, and the Hold for help button" width="300" align="right">
+
+**A member's phone:** how they are right now, the band's latest readings, and the hold-for-help button.
+
+<br clear="right">
 
 Everyone signs in with their phone number and a one-time code. There are no passwords. Each person sees only what
 they need: a hospital sees only patients coming to it, and every look at a patient's file is recorded.
@@ -147,7 +164,7 @@ tests. It is in **[docs/TECHNICAL.md](docs/TECHNICAL.md)**.
 - **Google sign-in and real SMS** for codes.
 - **A children's early-warning score (PEWS).**
 
-Known gaps are listed in [BACKLOG.md](BACKLOG.md), and the full plan is in [PLAN.md](PLAN.md).
+Known gaps are listed in [docs/BACKLOG.md](docs/BACKLOG.md), and the full plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Credits
 

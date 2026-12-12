@@ -301,7 +301,7 @@ The crews take serious patients to hospital: after their time on scene, an ambul
 
 **Every role now has its own screen.** The dispatcher opens a **patient file** with the vital signs now, a six-hour trend line for each, and what has happened in the case; a value outside the normal range is marked in words as well as colour. The **hospital** sees each patient on the way with a large arrival countdown and their latest vitals, and can switch itself to diversion. The **crew's phone** says where to go and how many minutes it is by road, shows the patient's vitals, and has one large button for the next step (accept, arrived, take to hospital with what the patient needs, handed over). The **patient's phone** says whether an ambulance is coming and when, and what to do while waiting. A clickable design of the screens still to come (medical record, handover, beds and teams, sign-in) shows where this is going.
 
-Next: the control room's map, alerts and actions, then security (login, roles, and each hospital seeing only its own patients and units). Other known gaps are listed in [BACKLOG.md](../BACKLOG.md).
+Next: the control room's map, alerts and actions, then security (login, roles, and each hospital seeing only its own patients and units). Other known gaps are listed in [BACKLOG.md](BACKLOG.md).
 
 **Scoring is NEWS2**, the National Early Warning Score 2 of the Royal College of Physicians (2017), the standard UK hospitals use to spot a patient getting worse. Seven measurements (breathing rate, oxygen saturation, being on oxygen, blood pressure, pulse, consciousness, temperature) each get 0 to 3 points by how far they are from normal. A total of 7 or more sends an advanced ambulance, 5 or 6 any ambulance, a single measurement scoring 3 a nurse, and anything lower is watched. A measurement the device did not send scores 0 and is listed as not measured, so a low score is never mistaken for a complete one. **Logging in.** Every call to the service needs a token. A person types their phone number, receives a 6-digit code (written to the service's log in this demo instead of an SMS), and trades it for a signed token that lasts one 12-hour shift. Operators are listed in the configuration; a hospital logs in with its own phone and a crew with its driver's phone. A code works once, for five minutes, and five wrong guesses throw it away; asking for a code looks the same for every number, so nobody can find out which numbers are registered. **Who sees what.** The control room sees the whole city. A hospital sees its own arrivals and can read a patient's file while they are on their way and for 30 days after; MediDispatch keeps the file, and every time a hospital or crew looks at it, that look is written down, so it is always known who has seen a patient's data. A crew sees only its own call. Anything else is refused in plain words ("This patient isn't coming to Jayanagar Heart & Stroke Centre…"), and a screen that belongs to someone else says so with a way back. In the web app, every screen needs a sign-in: the sign-in page asks for the number, then the code, and a little hand-drawn street (a patient waving, an ambulance on its way, a crew at the hospital door) keeps it friendly. The token stays for the browser tab only and goes with every request, the live feed included; when it ends, the app goes back to the sign-in page. Each simulated patient also gets a believable medical record from one of five profiles (generally healthy, high blood pressure and diabetes, heart failure, COPD, asthma). **Patients sign in too.** A patient signs in with their own phone and sees only themselves: whether help is coming, how far away it is and to which hospital, their vitals and their record. A patient's wearable sends readings with its own key, made when it is paired and stored only as a hash, so a lost watch can be switched off at once.
 
@@ -355,7 +355,7 @@ Each patient also has a **medical record**: blood group, allergies, long-term co
 - [x] Single entry point for readings (`VitalsProcessor`)
 - [x] Patient and unit simulator (console, with injected failures and a report)
 - [x] Upgrade the response when a case gets worse (found by the simulator)
-- [ ] The other known gaps in [BACKLOG.md](../BACKLOG.md)
+- [ ] The other known gaps in [BACKLOG.md](BACKLOG.md)
 - [x] Simulator window (JavaFX): the city, patients and units moving live
 - [x] Live, endless simulator: random illnesses and failures, repaired units back in service, one engine thread plus agent threads
 - [x] The simulator driving the running service over HTTP, as a Bangalore city
@@ -397,7 +397,7 @@ Each patient also has a **medical record**: blood group, allergies, long-term co
 - [x] Docker Compose for the whole stack: one command runs the database, service, web app and the simulated city
 - [ ] Weak-network testing
 
-The full plan is in [PLAN.md](../PLAN.md).
+The full plan is in [PLAN.md](PLAN.md).
 
 ## Designed, next
 
@@ -476,7 +476,17 @@ A local database (Postgres with PostGIS and TimescaleDB) starts with `docker com
 
 To run the Bangalore city against the real service: start the database (`docker compose up -d db`), set the same login environment variables on both the service and the simulator (in IntelliJ, Run, Edit Configurations, Environment variables: `MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345`; any 6 digits will do, as long as both match), start the service (`DispatchServiceApplication`), then run `HttpSimulatorMain` in `dispatch-sim` (optional arguments: the service address, default `http://localhost:8080`, and the speed, default 10). In IntelliJ, reload the Maven projects once first (the simulator uses Jackson), and use the run configuration's Program arguments for the speed (for example `http://localhost:8080 30`). It prints a status line every 10 seconds; at speed 10 the first patient reaches a hospital after about four or five minutes. While it runs, type a command in its console (in IntelliJ, the Run window) and press Enter: a number from 1 to 300 sets the speed, `p` pauses (the service keeps real time, so crews on a trip time out after about 30 seconds), `r` resumes, `s` prints the status and `q` quits. Every API call now needs a login token (see "Logging in" below), so `curl` needs `-H "Authorization: Bearer <token>"`: `curl.exe -N localhost:8080/api/live` shows the live picture, `curl.exe localhost:8080/api/facilities/blr-h-jayanagar/units` a hospital's fleet, and `curl.exe localhost:8080/api/facilities/blr-h-jayanagar/inbound` its pre-alert, with the ETA counting down. Running it again carries on with the same city (fixed seed): nothing is registered twice, cases and readings are kept, units left offline are put back in service and patients left on the way to hospital are handed over. A database holding a different city is refused; to start afresh, `docker compose down -v`, then `docker compose up -d db`, then restart the service. To watch it, open the control room in the web app. To close a road while it runs: `curl.exe -X POST localhost:8080/api/incidents -H "Content-Type: application/json" -d '{\"id\":\"silk-board\",\"position\":{\"latitude\":12.917,\"longitude\":77.623},\"radiusMetres\":300,\"speedFactor\":0}'` (a speed factor between 0 and 1 makes a jam instead; `curl.exe -X DELETE localhost:8080/api/incidents/silk-board` reopens it).
 
-The road graph is not in git (it is large and can be rebuilt). To build it: download Bangalore's drivable roads from the Overpass API into `data/bangalore-roads.json` (the query is in `CLAUDE.md`, under Routing), then run `ImportBangalore` in `dispatch-routing` with the project root as the working directory; it writes `data/bangalore.graph` and reports how much of the network it kept. Map data © OpenStreetMap contributors (ODbL).
+The road graph is not in git (it is large and can be rebuilt). To build it: download Bangalore's drivable roads from the Overpass API into `data/bangalore-roads.json` (the query is below), then run `ImportBangalore` in `dispatch-routing` with the project root as the working directory; it writes `data/bangalore.graph` and reports how much of the network it kept.
+
+```
+[out:json][timeout:300];
+way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"]
+   (12.83,77.48,13.10,77.78);
+(._;>;);
+out body;
+```
+
+Send it to `https://overpass-api.de/api/interpreter` (about 64 MB of JSON). Map data © OpenStreetMap contributors (ODbL).
 
 For the numbers only, run `SimulatorMain` in `dispatch-sim` (pass a number as the program argument to use another seed). It prints a report like this:
 
@@ -532,7 +542,7 @@ The dev server forwards `/api` to the service, so the browser talks to a single 
 medidispatch/
   pom.xml                     parent build
   docker-compose.yml          local database: Postgres + PostGIS + TimescaleDB
-  PLAN.md                     detailed project plan
+  docs/                       TECHNICAL.md (this guide), PLAN.md (detailed plan), BACKLOG.md (known gaps), screenshots/
   dispatch-core/              pure-Java engine
     src/main/java/com/medidispatch/core/
       domain/                 Case, Resource, Assignment, Patient, Location, VitalsReading, RiskAssessment, ...
@@ -575,7 +585,6 @@ medidispatch/
                               JdbcVitalsRepository (plain SQL)
     src/main/resources/db/migration/
                               V1__init.sql (the database schema, applied by Flyway)
-  BACKLOG.md                  known gaps to tackle later
   web/                        React + TypeScript app (control room, crew, patient, hospital)
 ```
 
