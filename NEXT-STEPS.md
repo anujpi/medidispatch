@@ -80,8 +80,8 @@ into the first message on the new machine, or keep it in CLAUDE.md.
    git-ignored, so it does not come with the clone. Without it the service still runs, but uses straight lines
    instead of roads (it logs a warning). To rebuild it instead: download the roads again (the Overpass query is in
    CLAUDE.md, "Routing") and run `ImportBangalore` in `dispatch-routing`.
-3. Database: `docker compose up -d` in the project folder (Postgres with PostGIS and TimescaleDB on port **5433**).
-   To start a fresh city: `docker compose down -v`, then `docker compose up -d`. The database restarts by itself
+3. Database: `docker compose up -d db` in the project folder (Postgres with PostGIS and TimescaleDB on port **5433**).
+   To start a fresh city: `docker compose down -v`, then `docker compose up -d db`. The database restarts by itself
    whenever Docker Desktop starts (turn on "Start Docker Desktop when you sign in").
 4. Build and test: `mvn install` (the first run downloads the dependencies; after that `mvn -o install` works
    offline). The database tests need Docker running.
@@ -166,9 +166,10 @@ IntelliJ Run console ("Login code for the phone ending ..."), then About you, ba
 ## 4. What comes next, in order
 
 **Dec 12, submission about Dec 13:** feature work is finished. Left: commit, a clean demo run (`docker compose down
--v`, `docker compose up -d`, start the service, then the simulator, which registers the city on the fixed seed),
+-v`, then `docker compose up -d --build`, which registers the city on the fixed seed),
 and hand in. No demo video (decided Dec 12). Designed but not built, in README "Designed, next": beds and teams,
-the crew PWA, "no contact", Docker Compose for the whole stack, events through an outbox. After the submission, the
+the crew PWA, "no contact", events through an outbox. Docker Compose for the whole stack is built (Dec 12):
+`docker compose up -d --build`, then http://localhost:8000. After the submission, the
 open items in BACKLOG.md, starting with the critique leftovers. The steps below are the history of how we got here.
 
 ### 4a. The first sessions on the new laptop, step by step

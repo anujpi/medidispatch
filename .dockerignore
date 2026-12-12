@@ -1,0 +1,13 @@
+# What "COPY . ." in the Dockerfile leaves out: build output, the web app (it has its own image), the map data
+# (mounted at run time instead), and local tool folders.
+**/target
+web
+data
+.git
+.idea
+.impeccable
+.claude
+design
+graphify-out
+*.iml
+.env

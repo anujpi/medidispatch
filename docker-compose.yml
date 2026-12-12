@@ -1,7 +1,17 @@
-# Local database for development: one Postgres server with PostGIS (maps) and TimescaleDB (time series).
-#   start:          docker compose up -d
-#   stop:           docker compose down      (keeps the data)
-#   stop and wipe:  docker compose down -v   (deletes the dbdata volume too)
+# MediDispatch with Docker. Run from this folder.
+#
+#   everything (database, service, web, simulated city):  docker compose up -d --build
+#   then open http://localhost:8000
+#
+#   without the simulated city:                          docker compose up -d --build db service web
+#   database only (for running the service in IntelliJ):  docker compose up -d db
+#
+#   logs (login codes are printed here):  docker compose logs -f service
+#   stop (keeps the data):                docker compose down
+#   stop and wipe the data:               docker compose down -v
+#
+# Settings come from a .env file next to this one (copy .env.example). The service from IntelliJ and the one in
+# Docker both use port 8080: run one at a time.
 services:
   db:
     # The "ha" image ships Postgres + PostGIS + TimescaleDB together.
@@ -11,7 +21,7 @@ services:
     environment:
       POSTGRES_DB: medidispatch
       POSTGRES_USER: medidispatch
-      # ponytail: plain-text password, fine for a laptop-only dev database; use secrets in any real deployment.
+      # ponytail: plain-text password, fine for a laptop-only database; use secrets in any real deployment.
       POSTGRES_PASSWORD: medidispatch
     ports:
       # laptop port : container port. 5433 on the laptop, because a Windows Postgres service may already own 5432.
@@ -20,6 +30,58 @@ services:
       # A named volume survives "docker compose down". This image keeps its data here, NOT in
       # /var/lib/postgresql/data like the plain postgres image; the wrong path silently loses data.
       - dbdata:/home/postgres/pgdata/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "medidispatch", "-d", "medidispatch"]
+      interval: 5s
+      retries: 20
+
+  service:
+    build: { context: ., target: service }
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      # inside the compose network the database is reached by its service name, on its own port
+      DB_URL: jdbc:postgresql://db:5432/medidispatch
+      DB_USERNAME: medidispatch
+      DB_PASSWORD: medidispatch
+      MEDIDISPATCH_JWT_SECRET: ${MEDIDISPATCH_JWT_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}
+      MEDIDISPATCH_OPERATORS: ${MEDIDISPATCH_OPERATORS:-+91 98450 12345}
+      # empty = off: codes only in the log. Dev and demo only, never on a real server.
+      MEDIDISPATCH_DEMO_CODE: ${MEDIDISPATCH_DEMO_CODE:-}
+      # every browser now reaches the service through nginx, so they all share nginx's address: allow more codes
+      # per address than the default 10 an hour. ponytail: read X-Forwarded-For instead before this faces the internet.
+      MEDIDISPATCH_SECURITY_CODESPERADDRESSHOUR: "200"
+    ports:
+      - "8080:8080"
+    volumes:
+      # the road graph from ImportBangalore; if the file is missing the service routes in straight lines
+      - ./data:/app/data:ro
+    healthcheck:
+      # the port opens only once Spring has started (after Flyway): good enough for "ready"
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8080"]
+      interval: 5s
+      retries: 40
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on: [service]
+    ports:
+      - "8000:80"
+
+  sim:
+    build: { context: ., target: sim }
+    # set-up fails while the service is still starting: try again
+    restart: on-failure
+    depends_on:
+      service: { condition: service_healthy }
+    # the service address and the speed (1 to 300)
+    command: ["http://service:8080", "10"]
+    environment:
+      # the simulator logs in as an operator with the demo code: both must match the service's
+      MEDIDISPATCH_DEMO_CODE: ${MEDIDISPATCH_DEMO_CODE:-}
+      MEDIDISPATCH_OPERATOR: ${MEDIDISPATCH_OPERATOR:-+91 98450 12345}
 
 volumes:
   dbdata:

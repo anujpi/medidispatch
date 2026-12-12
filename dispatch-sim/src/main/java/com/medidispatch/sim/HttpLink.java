@@ -186,7 +186,7 @@ final class HttpLink implements CityLink {
                             + " service.");
                 }
             }
-            catchUp();
+            catchUp(plan);
         } else {
             register(plan);
         }
@@ -209,9 +209,24 @@ final class HttpLink implements CityLink {
      * a unit taken off for repair is back in service, and a patient on the way to hospital has been handed over.
      * Every other open trip is picked up from the live feed once the city starts, like a new one; its crew's
      * repeated steps (accept, arrive) are harmless, since the service answers a repeat with the trip unchanged.
+     * Units and patients the plan has but the service does not (the config's counts were raised) are registered now.
      */
-    private void catchUp() {
+    private void catchUp(BangaloreCity.Plan plan) {
         JsonNode picture = service.parse(firstPicture());
+        Set<String> knownUnits = new HashSet<>();
+        for (JsonNode u : picture.path("units")) {
+            knownUnits.add(ServiceClient.text(u, "id"));
+        }
+        for (Resource u : plan.units()) {
+            if (!knownUnits.contains(u.id())) {
+                registerUnit(plan, u);
+            }
+        }
+        for (Patient p : plan.patients()) {
+            if (service.get("/api/patients/" + p.id()).status() == 404) {
+                registerPatient(plan, p);
+            }
+        }
         for (JsonNode u : picture.path("units")) {
             if ("OFFLINE".equals(ServiceClient.text(u, "status"))) {
                 call(service.post("/api/units/" + ServiceClient.text(u, "id") + "/back-in-service", null),
@@ -248,27 +263,31 @@ final class HttpLink implements CityLink {
             created("/api/facilities", facilityBody(f));
         }
         for (Resource u : plan.units()) {
-            created("/api/units", unitBody(u));
-        }
-        // each unit's vehicle, staff, equipment and connecting line, for the control room's hover card
-        for (Resource u : plan.units()) {
-            String path = "/api/units/" + u.id() + "/profile";
-            ServiceClient.Response r = service.put(path, plan.profiles().get(u.id()));
-            if (!r.ok()) {
-                throw new IllegalStateException("PUT " + path + " answered " + r.status()
-                        + (r.body() == null ? "" : ": " + ServiceClient.text(r.body(), "detail")));
-            }
+            registerUnit(plan, u);
         }
         for (Patient p : plan.patients()) {
-            created("/api/patients", patientBody(p));
+            registerPatient(plan, p);
         }
-        for (Patient p : plan.patients()) {
-            String path = "/api/patients/" + p.id() + "/record";
-            ServiceClient.Response r = service.put(path, plan.medical().get(p.id()).body());
-            if (!r.ok()) {
-                throw new IllegalStateException("PUT " + path + " answered " + r.status()
-                        + (r.body() == null ? "" : ": " + ServiceClient.text(r.body(), "detail")));
-            }
+    }
+
+    // a unit, then its vehicle, staff, equipment and connecting line (the control room's hover card)
+    private void registerUnit(BangaloreCity.Plan plan, Resource u) {
+        created("/api/units", unitBody(u));
+        put("/api/units/" + u.id() + "/profile", plan.profiles().get(u.id()));
+    }
+
+    // a patient, then their medical record
+    private void registerPatient(BangaloreCity.Plan plan, Patient p) {
+        created("/api/patients", patientBody(p));
+        put("/api/patients/" + p.id() + "/record", plan.medical().get(p.id()).body());
+    }
+
+    // a set-up PUT: a refusal stops the set-up with the service's reason
+    private void put(String path, Object body) {
+        ServiceClient.Response r = service.put(path, body);
+        if (!r.ok()) {
+            throw new IllegalStateException("PUT " + path + " answered " + r.status()
+                    + (r.body() == null ? "" : ": " + ServiceClient.text(r.body(), "detail")));
         }
     }
 

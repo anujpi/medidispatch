@@ -95,11 +95,13 @@ final class BangaloreCity {
                 clinics.add(f);
             }
         }
+        // each unit type has its own randomness, and the patients have theirs: raising a count only ADDS units at
+        // the end, every unit and patient already there stays exactly the same (so a running city can grow)
         List<Resource> units = new ArrayList<>();
-        addUnits(units, "als", ResourceType.AMBULANCE_ALS, config.alsCount(), hospitals, dice);
-        addUnits(units, "bls", ResourceType.AMBULANCE_BLS, config.blsCount(), hospitals, dice);
-        addUnits(units, "nurse", ResourceType.NURSE, config.nurseCount(), clinics, dice);
-        addUnits(units, "doctor", ResourceType.DOCTOR, config.doctorCount(), clinics, dice);
+        addUnits(units, "als", ResourceType.AMBULANCE_ALS, config.alsCount(), hospitals, new Random(config.seed() + 1));
+        addUnits(units, "bls", ResourceType.AMBULANCE_BLS, config.blsCount(), hospitals, new Random(config.seed() + 2));
+        addUnits(units, "nurse", ResourceType.NURSE, config.nurseCount(), clinics, new Random(config.seed() + 3));
+        addUnits(units, "doctor", ResourceType.DOCTOR, config.doctorCount(), clinics, new Random(config.seed() + 4));
 
         List<Patient> patients = new ArrayList<>();
         for (int i = 1; i <= config.patientCount(); i++) {

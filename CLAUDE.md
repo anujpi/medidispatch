@@ -423,7 +423,7 @@ CaseManager, AssignmentManager, UnitAssigner, UnitTracker), which is what makes 
 - application.properties: spring.datasource.url/username/password = ${DB_URL:...}/${DB_USERNAME:medidispatch}/
   ${DB_PASSWORD:medidispatch} (env vars, local compose defaults; ponytail: drop the defaults with the full-stack
   compose, flagged by a security review), spring.jpa.hibernate.ddl-auto=validate, spring.jpa.open-in-view=false.
-  Running the app now needs `docker compose up -d` first (connection refused otherwise).
+  Running the app now needs `docker compose up -d db` first (connection refused otherwise).
 - DbTime: Instant <-> OffsetDateTime at UTC (the driver's type for timestamptz), null stays null; Postgres keeps
   microseconds.
 - JdbcPatientRepository: upsert (INSERT ... ON CONFLICT (id) DO UPDATE SET home = excluded.home); reads ST_Y = lat,
@@ -691,7 +691,7 @@ LiveSimulation and the JavaFX window are unchanged.
   - HttpSimulation: each SimulatedUnit gets home = its base location; transported() accessor.
   - Tests: SimulatedUnitTest +6, HttpLinkTest +4 (needs rule), SimulatorOverHttpTest +1 (a trip DONE with a
     blr-h-* hospital and its case CLOSED, 0 errors).
-- To run it: docker compose down -v; docker compose up -d (from C:\Projects\medidispatch); in IntelliJ reload Maven
+- To run it: docker compose down -v; docker compose up -d db (from C:\Projects\medidispatch); in IntelliJ reload Maven
   once (Jackson), start DispatchServiceApplication, then run HttpSimulatorMain (Program arguments e.g.
   "http://localhost:8080 30" for speed 30). At speed 10 the first transport comes after about 4-5 minutes. Watch with
   curl.exe localhost:8080/api/facilities/blr-h-jayanagar/inbound. Running again carries on with the same city (see "Since Dec 6").
@@ -1483,3 +1483,25 @@ BACKLOG.md cleanups were deferred by the user. NEWS2 is done (see "NEWS2"); tren
   next"). No demo video (user). Submission ~Dec 13: beds and teams, the PWA, "no contact" and full-stack Compose are
   documented as designed-next, not built.
 - Totals Dec 12: 1,257 Java tests (core 747, sim 112, fx 22, routing 78, service 298) and 184 web tests, all passing.
+- Docker for the whole stack (Dec 12): root Dockerfile (stage build = maven:3.9-eclipse-temurin-21, `mvn install
+  -pl dispatch-service,dispatch-sim -am -Dmaven.test.skip=true` with a BuildKit cache mount for ~/.m2, plus
+  dependency:copy-dependencies for the sim; final stages `service` (eclipse-temurin:21-jre + the Boot jar) and `sim`
+  (java -cp lib/* HttpSimulatorMain)); .dockerignore (target, web, data, .git...); web/Dockerfile (node:22-alpine
+  npm ci + build, then nginx:1.27-alpine) + web/nginx.conf (/api -> service:8080 with proxy_buffering off and 1 h
+  read timeout for SSE, 3 MB bodies; /map.html -> service; SPA fallback try_files). docker-compose.yml: db (now with
+  a pg_isready healthcheck) and every other service have no profile now: `docker compose up -d --build` starts everything (db, service, web and the simulated city);
+  `docker compose up -d db` is database only. Service: DB_URL=db:5432, secrets/operators/demo code from .env
+  (.env.example committed, .env ignored), MEDIDISPATCH_SECURITY_CODESPERADDRESSHOUR=200 (everyone shares nginx's
+  address; ponytail: read X-Forwarded-For), ./data mounted read-only at /app/data (graph optional), port 8080,
+  healthcheck bash </dev/tcp/localhost/8080. Web on http://localhost:8000. Sim: restart on-failure, waits for a
+  healthy service, command "http://service:8080 10". Images: service 571 MB, sim 462 MB, web 75 MB. First run
+  Dec 12: all healthy, routing on, the sim carried on with the city, 0 errors.
+- README rewritten Dec 12 (user: "about what we did, not fully technical", after looking at how other products'
+  READMEs read): product story first (why, one emergency start to finish, four apps, what's different, try it in
+  one command, a short "how it's built", status, credits). The old technical README moved whole to
+  docs/TECHNICAL.md (links fixed to ../); keep API/architecture/test details there, not in the README.
+- Bigger fleet (Dec 12, user): LiveConfig.bangalore() is now 60 patients, 20 ALS, 30 BLS, 30 nurses, 30 doctors
+  (the user had first raised SimulationConfig.defaults(), which only the console SimulatorMain uses). BangaloreCity
+  gives each unit type its own Random (seed+1..+4) and the patients the main one, so raising a count only ADDS units;
+  HttpLink.catchUp registers plan units/patients the service lacks (registerUnit/registerPatient helpers). The
+  patient draws changed once with this, so a city registered before it needs docker compose down -v.

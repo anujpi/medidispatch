@@ -41,3 +41,6 @@ build/
 .idea/
 ### MediDispatch: downloaded map data and the road graph built from it (large; rebuilt with ImportBangalore) ###
 data/
+
+### Local settings for docker compose (copy .env.example) ###
+.env

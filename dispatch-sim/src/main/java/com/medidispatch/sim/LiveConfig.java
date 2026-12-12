@@ -80,7 +80,7 @@ public record LiveConfig(long seed,
     public static final long BANGALORE_SEED = 2026_12_10L;
 
     /**
-     * The Bangalore city driven over HTTP ({@link HttpSimulation}): 60 patients, 6 ALS, 6 BLS, 5 nurses and 3 doctors
+     * The Bangalore city driven over HTTP ({@link HttpSimulation}): 60 patients, 20 ALS, 30 BLS, 30 nurses and 30 doctors
      * (units are based at {@link BangaloreCity}'s hospitals and clinics), about 8 illnesses an hour, a 5% chance of
      * each kind of unit failure, 20-minute repairs, speed 10. The city size is not used: the city's edges come from
      * {@link BangaloreCity}. The seed is fixed ({@link #BANGALORE_SEED}), so every run builds the SAME city: a run can
@@ -89,7 +89,7 @@ public record LiveConfig(long seed,
      * @return the default config for the simulator over HTTP
      */
     public static LiveConfig bangalore() {
-        return new LiveConfig(BANGALORE_SEED, 30, 60, 6, 6, 5, 3, 8, 0.05, 0.05, 0.05,
+        return new LiveConfig(BANGALORE_SEED, 30, 60, 20, 30, 30, 30, 8, 0.05, 0.05, 0.05,
                 Duration.ofMinutes(20), 10);
     }
 

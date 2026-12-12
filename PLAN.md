@@ -259,7 +259,7 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] landing page, five themes, one colour per vital (F; Dec 6)
 - [x] browser check of the member side (Dec 6); crew page, hospital and control room (Dec 12)
 - [ ] Google sign-in (L, OAuth learning session); real SMS; real band pairing
-- [ ] docker-compose for the whole stack (F) — Docker networking lesson (L): designed, not built
+- [x] docker-compose for the whole stack (Dec 12): `docker compose up -d --build`, web on :8000
 - [x] design pass (impeccable critique, groups H and I) and README with "Designed, next" (Dec 12); no demo video
       (user, Dec 12)
 - [ ] weak-network test (DevTools Slow 3G) and a Wireshark session (L)
