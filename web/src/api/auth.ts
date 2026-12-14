@@ -17,6 +17,33 @@ export interface Session {
 }
 
 const KEY = 'medidispatch.session'
+const EXPIRED = 'medidispatch.expired'
+
+/** @returns true if a member's sign-in ran out (not a chosen sign-out), so the sign-in page can say so first */
+export function sessionExpired(): boolean {
+  try {
+    return sessionStorage.getItem(EXPIRED) !== null
+  } catch {
+    return false
+  }
+}
+
+/** The member has read "You're signed out". */
+export function forgetExpired() {
+  try {
+    sessionStorage.removeItem(EXPIRED)
+  } catch {
+    // nothing kept
+  }
+}
+
+function markExpired(role: Role | undefined) {
+  try {
+    if (role === 'PATIENT') sessionStorage.setItem(EXPIRED, '1')
+  } catch {
+    // only the wording of the sign-in page depends on it
+  }
+}
 
 /** Fired on window when the service ends the sign-in (a 401): the app goes back to the sign-in page. */
 export const SIGNED_OUT_EVENT = 'medidispatch:signed-out'
@@ -29,6 +56,7 @@ export function currentSession(): Session | null {
     const session = JSON.parse(raw) as Session
     if (!session.token || Date.parse(session.expiresAt) <= Date.now()) {
       sessionStorage.removeItem(KEY)
+      markExpired(session.role)
       return null
     }
     return session
@@ -41,6 +69,7 @@ export function currentSession(): Session | null {
 export function saveSession(session: Session) {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(session))
+    sessionStorage.removeItem(EXPIRED)
   } catch {
     // not kept: the person signs in again after a reload, that is all
   }
@@ -57,7 +86,9 @@ export function clearSession() {
 
 /** The service said the token is no longer good: forget it and tell the app to show the sign-in page. */
 export function signedOut() {
+  const role = currentSession()?.role
   clearSession()
+  markExpired(role)
   window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
 }
 

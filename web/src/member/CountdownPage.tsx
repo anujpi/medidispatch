@@ -1,30 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, MapPin, Phone } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronLeft, CircleCheck, Info, MapPin, Phone, WifiOff } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { askForHelp } from '../api/me'
+import { Bindu } from '../components/bindu/Bindu'
 import type { PatientInfo } from '../api/types'
 import { EMERGENCY_NUMBER } from './emergency'
+import { Emergency108 } from './Emergency108'
 import css from './help.module.css'
 
 /** Seconds to change one's mind before help is sent. */
 export const COUNTDOWN_SECONDS = 10
-const RING = 2 * Math.PI * 96
+const RING = 2 * Math.PI * 100
 /** the seconds read out loud */
 const SPOKEN = [10, 5, 3, 2, 1]
 
-type Phase = 'counting' | 'sending' | 'sent' | 'cancelled' | 'failed'
+type Phase = 'counting' | 'sending' | 'cancelled' | 'failed'
 type Spot = { latitude: number; longitude: number }
 /** where help will go: still asking the phone, where the phone is, or home (location off, refused or too slow) */
 type Where = 'finding' | 'here' | 'home'
 
-/** How long "Help has been sent" stays before the screen moves on to who is coming. */
-const SENT_PAUSE_MS = 2500
-
 /**
  * Sending help (design screen 11): ten seconds to cancel, then help is asked for. Nothing reaches the service until
  * the count ends, so Cancel works with no network. While it counts, the phone is asked where it is, so help goes
- * there (home if location is off or slow), and the screen says which, so nobody waits at the wrong door.
+ * there (home if location is off or slow), and the screen says which, so nobody waits at the wrong door. Once sent
+ * it goes straight to who is coming.
  * Sending now is the big button; cancelling is the smaller one under it, since the count sends by itself anyway.
  */
 export function CountdownPage() {
@@ -33,30 +33,34 @@ export function CountdownPage() {
   const home = `/patient/${encodeURIComponent(patientId)}`
   const [left, setLeft] = useState(COUNTDOWN_SECONDS)
   const [phase, setPhase] = useState<Phase>('counting')
-  const [contact, setContact] = useState<string | null>(null)
+  const [contact, setContact] = useState<PatientInfo['emergencyContact']>(null)
   const spot = useRef<Spot | null>(null)
   const [where, setWhere] = useState<Where>(navigator.geolocation ? 'finding' : 'home')
 
+  // asks the phone where it is; until it answers, help goes home
+  const locate = useCallback(() => {
+    if (!navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        spot.current = { latitude: p.coords.latitude, longitude: p.coords.longitude }
+        setWhere('here')
+      },
+      () => setWhere('home'),
+      { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 },
+    )
+  }, [])
+
   useEffect(() => {
     getJson<PatientInfo>(`/api/patients/${encodeURIComponent(patientId)}`)
-      .then((p) => setContact(p.emergencyContact?.name.split(' ')[0] ?? null), () => {})
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (p) => {
-          spot.current = { latitude: p.coords.latitude, longitude: p.coords.longitude }
-          setWhere('here')
-        },
-        () => setWhere('home'),
-        { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 },
-      )
-    }
-  }, [patientId])
+      .then((p) => setContact(p.emergencyContact), () => {})
+    locate()
+  }, [patientId, locate])
 
   const send = async () => {
     setPhase('sending')
     try {
       await askForHelp(spot.current)
-      setPhase('sent')
+      navigate(`${home}/help`, { replace: true, viewTransition: true, state: { sent: true } })
     } catch {
       setPhase('failed')
     }
@@ -75,72 +79,91 @@ export function CountdownPage() {
     return () => window.clearTimeout(timer)
   }, [left, phase])
 
-  // a moment to read "Help has been sent", then on to who is coming (the button skips the wait)
-  useEffect(() => {
-    if (phase !== 'sent') return
-    const timer = window.setTimeout(() => navigate(`${home}/help`, { replace: true, viewTransition: true }), SENT_PAUSE_MS)
-    return () => window.clearTimeout(timer)
-  }, [phase, home, navigate])
-
   // a screen reader hears the count at the moments that matter, not every second over the buttons
   const said = phase === 'sending' ? 'Sending help' : SPOKEN.includes(left) ? `${left}` : ''
 
-  const goingTo = where === 'here' ? 'Sending to where you are now'
-    : where === 'home' ? 'Sending to your home address. Your location is off'
-      : 'Finding where you are. Your home address if we can\'t'
+  const [whereTitle, whereText] = where === 'here' ? ['We found where you are', 'Sending to where you are now.']
+    : where === 'home' ? ["We can't find you.", 'Sending to your home address. Somewhere else? Tell the crew.']
+      : ['Finding where you are', "Your home address if we can't."]
+  const first = contact?.name.split(' ')[0]
 
   const again = () => {
     setLeft(COUNTDOWN_SECONDS)
     setPhase('counting')
   }
+  const goHome = () => navigate(home, { replace: true, viewTransition: true })
+  const call108 = `tel:${EMERGENCY_NUMBER}`
 
   return (
-    <main className={css.red}>
+    <main className={css.screen}>
       {(phase === 'counting' || phase === 'sending') && (
         <>
-          <h1>Sending help in</h1>
+          <Emergency108 />
+          <h1>Sending help in <span>{left}.</span></h1>
+          <p className={css.sub}>Do nothing and an ambulance is sent.</p>
           <p className={css.hidden} aria-live="assertive" aria-atomic="true">{said}</p>
           <div className={css.timer} role="timer" aria-label={`${left} seconds left`}>
             <svg width="220" height="220" viewBox="0 0 220 220" aria-hidden="true">
-              <circle cx="110" cy="110" r="96" className={css.timerBack} />
-              <circle cx="110" cy="110" r="96" className={css.timerLeft} strokeDasharray={RING}
+              <circle cx="110" cy="110" r="100" className={css.timerBack} />
+              <circle cx="110" cy="110" r="100" className={css.timerLeft} strokeDasharray={RING}
                       strokeDashoffset={RING * (1 - left / COUNTDOWN_SECONDS)} transform="rotate(-90 110 110)" />
+              <circle cx="110" cy="110" r="76" className={css.timerDisc} />
             </svg>
             <b>{left}</b>
           </div>
-          <p className={css.goingTo} aria-live="polite"><MapPin size={16} aria-hidden="true" />{goingTo}.</p>
-          <p>The nearest ambulance comes to you{contact ? `, and you can call ${contact} from the next screen` : ''}.</p>
-          <button type="button" className={css.white} disabled={phase === 'sending'} onClick={() => void send()}>
-            Send help now
-          </button>
-          <button type="button" className={css.outline} disabled={phase === 'sending'} onClick={() => setPhase('cancelled')}>
-            Cancel, I'm all right
-          </button>
-        </>
-      )}
-      {phase === 'sent' && (
-        <>
-          <span className={css.tick} aria-hidden="true"><Check size={52} /></span>
-          <h1>Help has been sent</h1>
-          <p>Stay where you are. Unlock the door if you can.</p>
-          <Link viewTransition className={css.white} to={`${home}/help`} replace>See who is coming</Link>
+          <div className={css.card}>
+            <div className={css.cardRow} aria-live="polite">
+              {where === 'here' ? <CircleCheck size={22} className={css.okIcon} aria-hidden="true" />
+                : where === 'home' ? <Info size={22} className={css.watchIcon} aria-hidden="true" />
+                  : <MapPin size={22} aria-hidden="true" />}
+              <div><b>{whereTitle}</b><span>{whereText}</span></div>
+            </div>
+            {where === 'home' && navigator.geolocation && (
+              <button type="button" className={css.quiet} onClick={() => { setWhere('finding'); locate() }}>Try again</button>
+            )}
+          </div>
+          {contact && (
+            <div className={css.contact}>
+              <p>{first} is not messaged by the app. Call them if you want them to know.</p>
+              <a className={css.quiet} href={`tel:${contact.phone}`}><Phone size={20} aria-hidden="true" />Call {first}</a>
+            </div>
+          )}
+          <div className={css.actions}>
+            <button type="button" className={css.redBtn} disabled={phase === 'sending'} onClick={() => void send()}>
+              Send help now
+            </button>
+            <button type="button" className={css.quiet} disabled={phase === 'sending'} onClick={() => setPhase('cancelled')}>
+              I'm all right, cancel
+            </button>
+            <a className={css.textLink} href={call108}>Or call {EMERGENCY_NUMBER} yourself</a>
+          </div>
         </>
       )}
       {phase === 'cancelled' && (
         <>
-          <h1 className={css.spaced}>Okay, nothing was sent</h1>
-          <p>Glad you're all right.</p>
-          <button type="button" className={css.white} onClick={() => navigate(home, { replace: true, viewTransition: true })}>Back home</button>
-          <button type="button" className={css.plain} onClick={again}>Start the countdown again</button>
+          <Bindu pose="idle" size={112} className={css.mascot} />
+          <h1>Okay, nothing was sent</h1>
+          <p className={css.sub}>Glad you're all right.</p>
+          <div className={css.actions}>
+            <button type="button" className={css.accentBtn} onClick={goHome}>Back to Home</button>
+            <button type="button" className={css.quiet} onClick={again}>Start the countdown again</button>
+            <a className={css.outlineBtn} href={call108}><Phone size={20} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
+          </div>
         </>
       )}
       {phase === 'failed' && (
-        <>
-          <h1 className={css.spaced}>We couldn't reach the service</h1>
-          <p>Call the ambulance directly. We will keep trying if you press Try again.</p>
-          <a className={css.white} href={`tel:${EMERGENCY_NUMBER}`}><Phone size={20} aria-hidden="true" /> Call {EMERGENCY_NUMBER}</a>
-          <button type="button" className={css.plain} onClick={() => void send()}>Try again</button>
-        </>
+        <div className={css.failed}>
+          <button type="button" className={css.roundBtn} aria-label="Back home" onClick={goHome}>
+            <ChevronLeft size={22} aria-hidden="true" />
+          </button>
+          <WifiOff size={52} className={css.watchIcon} aria-hidden="true" />
+          <h1>We couldn't reach the service</h1>
+          <p className={css.sub}>Your call for help may not have gone through. Call {EMERGENCY_NUMBER} for an ambulance.</p>
+          <div className={css.actions}>
+            <a className={css.redBtn} href={call108}><Phone size={20} aria-hidden="true" /> Call {EMERGENCY_NUMBER}</a>
+            <button type="button" className={css.quiet} onClick={() => void send()}>Try again</button>
+          </div>
+        </div>
       )}
     </main>
   )

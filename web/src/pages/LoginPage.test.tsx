@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearSession, currentSession, signedOut } from '../api/auth'
+import { clearSession, currentSession, saveSession, signedOut } from '../api/auth'
 import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch } from '../test/fakes'
 
@@ -14,8 +14,8 @@ const OPERATOR = { token: 'fresh', role: 'OPERATOR', facilityId: null, unitId: n
 
 async function enterPhone() {
   fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98450 12345' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
-  await screen.findByRole('heading', { name: 'Check your phone' })
+  fireEvent.click(screen.getByRole('button', { name: 'Send me a code' }))
+  await screen.findByRole('heading', { name: 'Enter the code' })
 }
 
 describe('signing in', () => {
@@ -38,24 +38,24 @@ describe('signing in', () => {
   it('asks for all ten digits', () => {
     openAt('/login')
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98450' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send me a code' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter your 10-digit mobile number.')
   })
 
-  it('texts a code, takes it, and lands on the page they were going to', async () => {
+  it('texts a code, sends it by itself at the sixth digit, and lands on the page they were going to', async () => {
     const fetch = fakeFetch({ '/api/auth/code': [202, undefined], '/api/auth/token': [200, OPERATOR] })
     vi.stubGlobal('fetch', fetch)
     openAt('/control')
     await enterPhone()
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '246810' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     await waitFor(() => expect(currentSession()?.token).toBe('fresh'))
     expect(JSON.parse(String((fetch.mock.calls[1][1] as RequestInit).body)))
       .toEqual({ phone: '+91 9845012345', code: '246810' })
-    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    // behind the round button on the rail; jsdom cannot open a popover, so it is reached as hidden
+    expect(await screen.findByRole('button', { name: 'Sign out', hidden: true })).toBeInTheDocument()
     expect(FakeEventSource.latest().url).toBe('/api/live')
   })
 
@@ -68,7 +68,6 @@ describe('signing in', () => {
     await enterPhone()
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '111111' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('That code is wrong or has expired.')
     expect(currentSession()).toBeNull()
@@ -82,12 +81,24 @@ describe('signing out', () => {
     vi.stubGlobal('fetch', fakeFetch({}))
     openAt('/control')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out', hidden: true }))
     expect(currentSession()).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tap again to sign out' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tap again to sign out', hidden: true }))
 
     expect(screen.getByRole('heading', { name: /^Help that comes/ })).toBeInTheDocument()
     expect(currentSession()).toBeNull()
+  })
+
+  it('a member whose sign-in ran out is told, with 108, before the form', () => {
+    vi.stubGlobal('fetch', fakeFetch({}))
+    saveSession({ token: 'p', role: 'PATIENT', facilityId: null, unitId: null, patientId: 'm-1',
+      expiresAt: '2999-01-01T00:00:00Z' })
+    signedOut()
+    openAt('/login')
+
+    expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to ask for help here' }))
+    expect(screen.getByLabelText('Mobile number')).toBeInTheDocument()
   })
 
   it('a refused token on a screen goes back to the sign-in page', () => {

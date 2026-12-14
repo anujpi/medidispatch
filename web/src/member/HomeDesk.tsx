@@ -88,9 +88,10 @@ export function TodayFeed({ readings, sleep, circle, latest, help }: { readings:
     lines.push({ at: at.getTime(), time: clockTime(at), text: help.askedForHelp ? 'You asked for help.' : 'Your band called for help.' })
   }
   for (const p of circle) {
-    if (!p.help?.askedForHelp) continue
+    if (!p.alarm || !p.help) continue
     const at = new Date(p.help.at)
-    lines.push({ at: at.getTime(), time: clockTime(at), text: `${first(p.name)} asked for help.` })
+    const text = p.help.askedForHelp ? `${first(p.name)} asked for help.` : `${first(p.name)}'s band raised an alarm.`
+    lines.push({ at: at.getTime(), time: clockTime(at), text })
   }
   if (latest) {
     const at = new Date(latest.timeStamp)

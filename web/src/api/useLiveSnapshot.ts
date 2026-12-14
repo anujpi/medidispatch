@@ -22,8 +22,9 @@ const RETRY_MS = 2_000
  * <p>Every screen that calls this opens its own stream. ponytail: fine for one screen per tab; share one stream
  * through a React context if a page ever shows several live widgets.
  */
-export function useLiveSnapshot(): LiveState {
+export function useLiveSnapshot(): LiveState & { retry: () => void } {
   const [state, setState] = useState<LiveState>({ snapshot: null, connected: false })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stopped = false
@@ -59,7 +60,8 @@ export function useLiveSnapshot(): LiveState {
       clearTimeout(retry)
       connection?.close()
     }
-  }, [])
+  }, [attempt])
 
-  return state
+  // "Try now": drops the stream and opens it again without waiting for the next retry
+  return { ...state, retry: () => setAttempt((n) => n + 1) }
 }

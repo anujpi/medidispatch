@@ -77,3 +77,34 @@
   .thread > li { animation: none; }
   .quick button { transition: none; }
 }
+
+/* the member's screens (design screens Chat*): light own bubbles with the time under, big quick replies. Staff
+   screens never carry data-side="patient", so they keep the look above. */
+.mascot { align-self: flex-end; flex: none; margin: -8px var(--s4) 0; }
+.at { display: block; font-size: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+:global(html[data-side='patient']) .thread { gap: 6px; }
+:global(html[data-side='patient']) .mine {
+  position: relative; max-width: 82%; margin-bottom: 26px; border-radius: 20px 20px 6px 20px; padding: 10px 14px;
+  background: var(--text-1); color: var(--ground); font-size: 17px;
+}
+/* the time sits under the bubble, outside its colour */
+:global(html[data-side='patient']) .mine .at { position: absolute; top: calc(100% + 4px); right: 4px; white-space: nowrap; }
+:global(html[data-side='patient']) .mine[data-urgent] { background: var(--watch); color: var(--ground); font-weight: 600; }
+:global(html[data-side='patient']) .mine[data-urgent] .at { color: var(--watch); }
+:global(html[data-side='patient']) .avatar { display: none; }
+:global(html[data-side='patient']) .who { font-size: 14px; font-weight: 600; padding-left: 12px; }
+:global(html[data-side='patient']) .theirs p {
+  padding: 10px 14px; border-radius: 20px 20px 20px 6px; border-color: transparent; background: var(--surface-2); font-size: 17px;
+}
+:global(html[data-side='patient']) .theirs[data-urgent] p { border-color: var(--watch); background: var(--watch-tint); }
+:global(html[data-side='patient']) .theirs[data-urgent] .who { color: var(--watch); }
+:global(html[data-side='patient']) .theirs .at { padding-left: 12px; }
+:global(html[data-side='patient']) .event { background: none; font-size: 14px; font-weight: 600; color: var(--text-2); padding: 0; }
+:global(html[data-side='patient']) .compose { background: var(--ground); gap: 12px; }
+:global(html[data-side='patient']) .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+:global(html[data-side='patient']) .quick button {
+  height: 44px; border-radius: 999px; border-color: var(--line); background: var(--surface-2); font-size: 15px; font-weight: 600;
+}
+:global(html[data-side='patient']) .row input { height: 50px; font-size: 17px; }
+:global(html[data-side='patient']) .row button { width: 50px; height: 50px; }

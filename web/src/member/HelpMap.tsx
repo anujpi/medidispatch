@@ -14,7 +14,7 @@ const UNIT = `<svg viewBox="0 0 40 22" width="40" height="22" aria-hidden="true"
   <path d="M14 6v10M9 11h10" stroke="#d13438" stroke-width="3"/></svg>`
 const HOSPITAL = '<span>H</span>'
 /** the bottom sheet (at its middle height) and the 108 chip over it cover this much of the map; the view is framed above */
-const UNDER_SHEET = 400 + 52
+const UNDER_SHEET = 500
 /** under this many degrees of latitude (about 2 m) a move is GPS noise: the ambulance keeps its heading */
 const NOISE = 0.00002
 

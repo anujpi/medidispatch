@@ -1,7 +1,10 @@
 import { useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { Activity, CircleAlert, House, Plus, Settings, Users } from 'lucide-react'
-import { NavLink, useLocation, useNavigate } from 'react-router'
+import { Activity, Ambulance, CircleAlert, House, Plus, Settings, Users } from 'lucide-react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { helpOrNone } from '../api/me'
+import { usePolling } from '../api/usePolling'
 import { Dock } from '../components/Dock'
+import { BinduTraveller } from './BinduSpot'
 import css from './member.module.css'
 import { HOLD_MS, useHold } from './useHold'
 
@@ -16,13 +19,17 @@ const DRAG_PX = 6
  * A plain tap, a mouse click and the keyboard work as normal links. Beside the bar, on every tab, a red Get help
  * button opens the countdown (so help is one press away wherever you are). On a laptop (900 px and wider, design board D1)
  * the page widens and a dock replaces the bar, with Add a reading and Get help beside the tabs.
- * Used for /patient/{id} and the pages under it.
+ * Used for /patient/{id} and the pages under it. A calm page passes `bindu` 'go' (or 'wait' until it knows it is calm)
+ * and Bindu hops along the bar to the tab you opened.
  */
-export function MemberShell({ patientId, children }: { patientId: string; children: ReactNode }) {
+export function MemberShell({ patientId, bindu = 'off', children }: {
+  patientId: string; bindu?: 'go' | 'wait' | 'off'; children: ReactNode
+}) {
   const base = `/patient/${encodeURIComponent(patientId)}`
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const bar = useRef<HTMLElement>(null)
+  const at = ['/vitals', '/people', '/settings'].findIndex((p) => pathname.startsWith(base + p)) + 1
   const press = useRef<{ x: number; dragging: boolean } | null>(null)
   const [drag, setDrag] = useState<{ x: number; over: number } | null>(null)
 
@@ -81,6 +88,7 @@ export function MemberShell({ patientId, children }: { patientId: string; childr
   return (
     <div className={css.shell}>
       <main className={css.main}>{children}</main>
+      {pathname !== base && <LiveBar patientId={patientId} />}
       <div className={css.barRow}>
       <nav aria-label="Main" ref={bar} className={drag ? `${css.bar} ${css.barDragging}` : css.bar}
            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
@@ -90,6 +98,7 @@ export function MemberShell({ patientId, children }: { patientId: string; childr
         <NavLink viewTransition to={`${base}/people`} className={tab(2)}><Users size={22} aria-hidden="true" /><span>My people</span></NavLink>
         <NavLink viewTransition to={`${base}/settings`} className={tab(3)}><Settings size={22} aria-hidden="true" /><span>Settings</span></NavLink>
       </nav>
+      <BinduTraveller tab={at} state={bindu} bar={bar} />
       {pathname !== base && <SosHold onHeld={() => navigate(`${base}/sos`, { viewTransition: true })} />}
       </div>
       <Dock label="Dock" items={[
@@ -102,6 +111,26 @@ export function MemberShell({ patientId, children }: { patientId: string; childr
           onHeld: () => navigate(`${base}/sos`, { viewTransition: true }) },
       ]} />
     </div>
+  )
+}
+
+/**
+ * While someone is coming, every tab but Home (which says it itself) keeps one line above the bar that opens the map.
+ * Red for an ambulance only; a nurse's visit is calm. Nothing for a case that is only watched.
+ */
+function LiveBar({ patientId }: { patientId: string }) {
+  const { data: help } = usePolling(`${patientId}:livebar`, () => helpOrNone(patientId), 5_000)
+  const trip = help?.tripStatus
+  if (!help || (!trip && !help.askedForHelp)) return null
+  const visit = help.unitType === 'NURSE' || help.unitType === 'DOCTOR'
+  const who = help.unitType === 'NURSE' ? 'Nurse' : help.unitType === 'DOCTOR' ? 'Doctor' : 'Ambulance'
+  const eta = help.etaMinutes
+  const words = !trip ? 'Help is being arranged' : trip === 'TRANSPORTING' ? (eta != null ? `${eta} min to hospital` : 'On the way to hospital')
+    : trip === 'ARRIVED' ? `Your ${who.toLowerCase()} is here` : eta != null ? `${who} in ${eta} min` : `${who} on the way`
+  return (
+    <Link viewTransition className={visit ? `${css.liveBar} ${css.liveCalm}` : css.liveBar} to={`/patient/${encodeURIComponent(patientId)}/help`}>
+      <Ambulance size={22} aria-hidden="true" /><span>{words}</span><b>Open map</b>
+    </Link>
   )
 }
 

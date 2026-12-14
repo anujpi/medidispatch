@@ -7,16 +7,6 @@ import { Logo } from './Logo'
 import { ThemePicker } from './ThemePicker'
 import styles from './components.module.css'
 
-/** One of the page's sections in the header: its name, a small icon, and a count of new things (alerts). */
-export interface Section {
-  label: string
-  icon: ReactNode
-  onClick: () => void
-  /** the section last jumped to */
-  on?: boolean
-  badge?: number
-}
-
 /**
  * The frame around every page: a quiet sticky header (the MediDispatch mark, where you are, Bangalore time, an
  * optional status item, a Colours button that opens the theme picker, who is signed in and Sign out) and the page.
@@ -26,11 +16,10 @@ export interface Section {
  * @param wide   use a wider column (the control room)
  * @param narrow use a phone-width column (the crew screen); colours, who and Sign out then sit behind one Menu
  *               button, so a phone in a moving ambulance has nothing to brush in its top corner
- * @param sections the page's sections, as quiet labelled links in the header that scroll to them (the control room)
  */
-export function AppShell({ app, up, headerEnd, wide, narrow, sections, children }: {
+export function AppShell({ app, up, headerEnd, wide, narrow, children }: {
   app?: string; up?: { to: string; label: string }; headerEnd?: ReactNode; wide?: boolean; narrow?: boolean
-  sections?: Section[]; children: ReactNode
+  children: ReactNode
 }) {
   const navigate = useNavigate()
   const session = currentSession()
@@ -74,17 +63,6 @@ export function AppShell({ app, up, headerEnd, wide, narrow, sections, children 
             <ChevronRight size={14} className={styles.crumbIcon} aria-hidden="true" />
             {app}
           </span>
-        )}
-        {sections && (
-          <nav aria-label="Sections" className={styles.sections}>
-            {sections.map((s) => (
-              <button key={s.label} type="button" className={styles.section} onClick={s.onClick}
-                      aria-current={s.on ? 'location' : undefined}>
-                {s.icon}{s.label}
-                {s.badge ? <span className={styles.sectionBadge} aria-label={`, ${s.badge} new`}>{s.badge}</span> : null}
-              </button>
-            ))}
-          </nav>
         )}
         <div className={styles.headerEnd}>
           <Clock />

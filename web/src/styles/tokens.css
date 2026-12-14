@@ -237,8 +237,8 @@
 /* the member screens (routes.tsx): notes and labels big enough for an older member to read without glasses */
 .member-type {
   display: contents;
-  font-size: 16px;
-  --fs-xs: 13px;
+  font-size: 17px;
+  --fs-xs: 14px;
   --fs-sm: 15px;
-  --fs-md: 16px;
+  --fs-md: 17px;
 }

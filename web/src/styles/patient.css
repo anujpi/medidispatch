@@ -1,0 +1,117 @@
+/*
+  The patient side (landing, sign-in, welcome, member pages): "warm dusk", from the design canvas (glow.css / day.js).
+  One marigold accent; red only for help. components/appearance.ts sets data-side="patient" and data-theme="dusk" (dark)
+  or "day" (light) on <html> for those pages only; staff screens keep their own themes and never match these rules.
+
+  Two sets of names: the design's (--ground, --surface-1..3, --text-1..3, --mark, --watch, --help, --v-oxy ...) for new
+  screens, and the app's older ones (--bg, --surface, --line, --muted, --critical ...) pointed at them, so screens
+  not yet redesigned already wear the new colours.
+*/
+:root[data-theme="dusk"] {
+  color-scheme: dark;
+  --ground: #1a1411;
+  --surface-1: #2b201a;
+  --surface-2: #35291f;
+  --surface-3: #42342a;
+  --text-1: #fbf3ea;
+  --text-2: #d6c6b6;
+  --text-3: #b2a08f;
+  --accent: #f4a950;
+  --mark: #f4a950;          /* the accent as ink: text, lines, focus, progress */
+  --accent-hover: #f9bd72;
+  --on-accent: #2a1a06;
+  --companion: #f6c7b0;
+  --calm-tint: #232a1f;
+  --ok: #8fd3a8;
+  --on-ok: #12241a;
+  --watch: #f5d547;
+  --watch-tint: #322c17;
+  --help: #e5483b;
+  --help-deep: #b8291f;
+  --critical-ink: #ff8a7f;
+  --v-heart: #f08f86;
+  --v-oxy: #9cc6d6;
+  --v-bp: #c3a8d4;
+  --v-temp: #e6aa72;
+  --v-sugar: #d6c784;
+  --v-sleep: #a6aedb;
+  --line: rgba(255, 255, 255, .07);
+  --shadow: 0 2px 6px rgba(0, 0, 0, .3);
+  --shadow-lift: 0 18px 40px -18px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .3);
+  --scrim: rgba(12, 9, 7, .62);
+}
+
+:root[data-theme="day"] {
+  color-scheme: light;
+  --ground: #fbf4ea;
+  --surface-1: #ffffff;
+  --surface-2: #f4e9dc;
+  --surface-3: #eadccb;
+  --text-1: #2a1f18;
+  --text-2: #5a4a3e;
+  --text-3: #705e4f;
+  --accent: #f4a950;        /* fills only: as ink on cream use --mark */
+  --mark: #8f5300;
+  --accent-hover: #ee9a33;
+  --on-accent: #2a1a06;
+  --companion: #f6c7b0;
+  --calm-tint: #e3f0e2;
+  --ok: #196b43;
+  --on-ok: #ffffff;
+  --watch: #775300;
+  --watch-tint: #fff1c2;
+  --help: #c62f24;
+  --help-deep: #a8231a;
+  --critical-ink: #b3261c;
+  --v-heart: #b8453c;
+  --v-oxy: #2f6c86;
+  --v-bp: #72508c;
+  --v-temp: #874f18;
+  --v-sugar: #7a6416;
+  --v-sleep: #4a55a0;
+  --line: rgba(80, 50, 20, .1);
+  --shadow: 0 1px 3px rgba(80, 50, 20, .1);
+  --shadow-lift: 0 10px 24px -16px rgba(80, 50, 20, .45);
+  --scrim: rgba(42, 31, 24, .45);
+}
+
+:root[data-side="patient"] {
+  --bg: var(--ground);
+  --surface: var(--surface-1);
+  --hover: var(--surface-2);
+  --line-strong: var(--surface-3);
+  --text: var(--text-1);
+  --muted: var(--text-3);
+  --accent-2: var(--accent);
+  --grad: linear-gradient(var(--accent), var(--accent));   /* the design has one flat accent */
+  --link: var(--mark);
+  --focus: var(--mark);
+  --critical: var(--help);
+  --high: var(--watch);
+  --medium: var(--watch);
+  --low: var(--text-3);
+  --busy: var(--v-oxy);
+  --high-ink: var(--watch);
+  --medium-ink: var(--watch);
+  --ok-ink: var(--ok);
+  --ok-soft: var(--calm-tint);
+  --high-soft: var(--watch-tint);
+  --medium-soft: var(--watch-tint);
+  --v-oxygen: var(--v-oxy);
+  --font-display: "Baloo 2 Variable", "Baloo 2", ui-rounded, "Inter Variable", system-ui, sans-serif;
+  --radius: 16px;
+  --radius-sm: 12px;
+  --radius-lg: 22px;
+  --radius-xl: 24px;
+  --control: 44px;
+}
+
+/* headings and large numbers only; everything else stays Inter. .display for large numbers. */
+:root[data-side="patient"] :is(h1, h2, h3, .display) {
+  font-family: var(--font-display);
+}
+
+:root[data-side="patient"] .display { font-variant-numeric: tabular-nums; }
+
+/* the dock's tiles: the dark theme's pastel tones need dark icons, the light theme's deep tones keep white ones */
+:root[data-theme="dusk"] nav[aria-label="Dock"] > * > span:first-child { color: var(--ground); }

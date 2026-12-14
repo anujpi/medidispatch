@@ -1,5 +1,7 @@
 package com.medidispatch.service;
 
+import com.medidispatch.core.domain.CaseStatus;
+import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.VitalsReading;
 import com.medidispatch.service.auth.AccessLog;
 import com.medidispatch.service.auth.Caller;
@@ -114,7 +116,9 @@ public class Circle {
      * @param phone     their phone, to call them
      * @param theyShare what they share with the viewer
      * @param youShare  what the viewer shares with them
-     * @param help      their open call for help (or case), or null
+     * @param help      their open call for help (or case), or null; without positions unless they asked for help
+     *                  or share their location
+     * @param alarm     tell the viewer loudly: they asked for help, or their readings need an ambulance
      * @param band      their latest band reading in the last hour, or null
      * @param typed     their latest typed reading in the last 7 days, or null
      * @param place     where they are, if they share it or have asked for help; else null
@@ -122,7 +126,7 @@ public class Circle {
      * @param insurance their insurance, if shared (only on the person screen)
      */
     public record Person(String patientId, String name, String phone, Sharing theyShare, Sharing youShare,
-                         HelpInfo help, VitalsReading band, SelfReadings.ReadingInfo typed, Place place,
+                         HelpInfo help, boolean alarm, VitalsReading band, SelfReadings.ReadingInfo typed, Place place,
                          MedicalRecord record, Insurance insurance) {}
 
     /**
@@ -297,16 +301,35 @@ public class Circle {
         HelpInfo help = service.helpFor(them).orElse(null);
         List<VitalsReading> band = service.vitalsOf(them, 1);
         List<SelfReadings.ReadingInfo> typed = readings.of(them, 7);
+        boolean asked = help != null && help.askedForHelp();
+        boolean alarm = help != null && needsFamily(help);
+        if (help != null && !asked && !theyShare.location()) {
+            // a band raised it and they never chose to share where they are: no positions leave the server
+            help = help.withoutPositions();
+        }
         Place place = null;
-        if (help != null && help.askedForHelp()) {
+        if (asked || alarm && theyShare.location()) {
             place = new Place(help.patientLatitude(), help.patientLongitude(), help.at(), true);
         } else if (theyShare.location()) {
             place = new Place(p.latitude(), p.longitude(), null, false);
         }
-        return new Person(them, p.name(), phoneOf(them), theyShare, youShare, help,
+        return new Person(them, p.name(), phoneOf(them), theyShare, youShare, help, alarm,
                 band.isEmpty() ? null : band.get(band.size() - 1), typed.isEmpty() ? null : typed.get(0), place,
                 full && theyShare.record() ? service.recordOf(them) : null,
                 full && theyShare.insurance() ? insurance(them) : null);
+    }
+
+    // A call for help, or an ambulance on the case (or one needed and still being found). A case that is only
+    // watched, one that needs no unit, and a nurse's visit stay quiet.
+    private static boolean needsFamily(HelpInfo help) {
+        if (help.askedForHelp()) {
+            return true;
+        }
+        if (help.unitType() != null) {
+            return help.unitType().canCarryPatient();
+        }
+        boolean open = help.status() != CaseStatus.MONITORING && help.status() != CaseStatus.STABILISED;
+        return open && (help.band() == RiskBand.HIGH || help.band() == RiskBand.CRITICAL);
     }
 
     private Insurance insurance(String id) {

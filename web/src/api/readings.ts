@@ -19,7 +19,7 @@ export interface ReadingInfo {
 /** One night's check-in, as GET /api/patients/{id}/sleep lists them: quality 1 (badly) to 5 (great). */
 export interface SleepInfo { day: string; quality: number; hours: number }
 
-export const addReading = (r: { kind: ReadingKind; value: number; second?: number; timing?: MealTiming }) =>
+export const addReading = (r: { kind: ReadingKind; value: number; second?: number; timing?: MealTiming; takenAt?: string }) =>
   postJson<ReadingInfo>('/api/me/readings', r)
 
 export const attachPhoto = (readingId: string, jpeg: Blob) =>

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, saveSession } from '../api/auth'
@@ -58,7 +58,7 @@ describe('asking for help', () => {
     openAt('/patient/m-1/sos')
 
     act(() => { vi.advanceTimersByTime(3000) })
-    fireEvent.click(screen.getByRole('button', { name: "Cancel, I'm all right" }))
+    fireEvent.click(screen.getByRole('button', { name: "I'm all right, cancel" }))
     act(() => { vi.advanceTimersByTime(COUNTDOWN_SECONDS * 1000) })
 
     expect(screen.getByRole('heading', { name: 'Okay, nothing was sent' })).toBeInTheDocument()
@@ -77,11 +77,10 @@ describe('asking for help', () => {
     }
     vi.useRealTimers()
 
-    expect(await screen.findByRole('heading', { name: 'Help has been sent' })).toBeInTheDocument()
+    // no screen in between: straight to who is coming
+    expect(await screen.findByRole('heading', { name: 'Ambulance in 6 min' })).toBeInTheDocument()
     const sent = fetch.mock.calls.find((c) => String(c[0]) === '/api/me/help')
     expect((sent?.[1] as RequestInit).method).toBe('POST')
-    fireEvent.click(screen.getByRole('link', { name: 'See who is coming' }))
-    expect(await screen.findByRole('heading', { name: 'Ambulance arriving in 6 min' })).toBeInTheDocument()
   })
 
   it('says where help is going: home when location is off; sending now is the first, big choice', async () => {
@@ -90,7 +89,7 @@ describe('asking for help', () => {
 
     expect(screen.getByText(/Sending to your home address/)).toBeInTheDocument()
     const choices = screen.getAllByRole('button').map((b) => b.textContent)
-    expect(choices.indexOf('Send help now')).toBeLessThan(choices.indexOf("Cancel, I'm all right"))
+    expect(choices.indexOf('Send help now')).toBeLessThan(choices.indexOf("I'm all right, cancel"))
   })
 
   it('says where help is going once the phone knows where it is', async () => {
@@ -102,14 +101,28 @@ describe('asking for help', () => {
     expect(await screen.findByText(/Sending to where you are now/)).toBeInTheDocument()
   })
 
-  it('after "Help has been sent" it moves on to who is coming by itself', async () => {
-    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/me/help': [201, COMING],
-      '/api/patients/m-1/help': [200, COMING] }))
+  it('says "Help has been sent" on the map while a unit is still being found', async () => {
+    const finding = { ...COMING, unitType: null, unitId: null, tripStatus: null, etaMinutes: null }
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/me/help': [201, finding],
+      '/api/patients/m-1/help': [200, finding] }))
     openAt('/patient/m-1/sos')
 
     fireEvent.click(screen.getByRole('button', { name: 'Send help now' }))
-    expect(await screen.findByRole('heading', { name: 'Help has been sent' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'Ambulance arriving in 6 min' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText('Help has been sent')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Finding the nearest ambulance' })).toBeInTheDocument()
+  })
+
+  it('shows the last message on the map, and other tabs keep a line back to it', async () => {
+    const said = { seq: 2, at: '2026-12-06T02:05:00Z', kind: 'TEXT', name: 'Suresh, driver', role: 'CREW', mine: false,
+      urgent: false, text: 'Unlock the door if you can.' }
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, COMING],
+      '/api/cases/c-1/chat?after=0': [200, { open: true, messages: [said] }] }))
+    openAt('/patient/m-1/help')
+    expect(await screen.findByRole('link', { name: /Unlock the door if you can\..*Reply/ })).toHaveAttribute('href', '/patient/m-1/help/chat')
+    cleanup()
+
+    openAt('/patient/m-1/settings')
+    expect(await screen.findByRole('link', { name: /Ambulance in 6 min.*Open map/ })).toHaveAttribute('href', '/patient/m-1/help')
   })
 
   it('the other member tabs have the round hold-for-help button too; Home has its own big one', async () => {
@@ -161,12 +174,12 @@ describe('help is coming', () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, COMING] }))
     openAt('/patient/m-1/help')
 
-    expect(await screen.findByRole('heading', { name: 'Ambulance arriving in 6 min' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ambulance in 6 min' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 80 4700 2031')
     expect(screen.getByRole('link', { name: /Call Priya Rao/ })).toHaveAttribute('href', 'tel:+91 98450 22222')
     expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
     expect(screen.getByLabelText('Unit bls-3')).toHaveTextContent('BLS-3')
-    expect(screen.getByRole('img', { name: 'Step 2 of 4: On the way' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Step 2 of 3: On its way' })).toBeInTheDocument()
   })
 
   it('with no driver yet, the hospital pill says just "Call hospital"; its label has the full name', async () => {
@@ -210,11 +223,23 @@ describe('help is coming', () => {
     openAt('/patient/m-1/help')
 
     fireEvent.click(await screen.findByRole('button', { name: "I'm all right, cancel help" }))
-    expect(screen.getByText(/The ambulance will turn back/)).toBeInTheDocument()
+    expect(screen.getByText(/Suresh is 6 minutes away. If you cancel, they turn back/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel help' }))
 
     await waitFor(() => expect(fetch.mock.calls.some((c) => String(c[0]) === '/api/me/help'
       && (c[1] as RequestInit).method === 'DELETE')).toBe(true))
+    expect(await screen.findByRole('heading', { name: 'Help is cancelled' })).toBeInTheDocument()
+  })
+
+  it('after two minutes with nobody sent, it says to call 108', async () => {
+    const searching = { ...COMING, status: 'ALERTED', tripStatus: null, unitType: null, unitId: null, etaMinutes: null,
+      driverName: null, connectLine: null, at: '2026-12-05T20:02:05Z' }
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, searching],
+      '/api/cases/c-1': [200, { id: 'c-1', openedAt: '2026-12-05T20:00:00Z' }] }))
+    openAt('/patient/m-1/help')
+
+    expect(await screen.findByRole('heading', { name: 'No ambulance free yet. Call 108 now' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call 108 now' })).toHaveAttribute('href', 'tel:108')
   })
 
   it('no cancel once the crew is there', async () => {

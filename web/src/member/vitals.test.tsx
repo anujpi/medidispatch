@@ -45,7 +45,7 @@ describe('the Vitals tab', () => {
   it('shows one kind when its chip is picked', async () => {
     openVitals()
     await screen.findByRole('region', { name: 'Today' })
-    fireEvent.click(screen.getByRole('button', { name: 'Blood pressure' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pressure' }))
     expect(screen.queryByText('Well')).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Today' })).getByText('128/82')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Blood pressure, upper number' })).toBeInTheDocument()
@@ -57,15 +57,18 @@ describe('the Vitals tab', () => {
     openVitals(READINGS, [], [{ ...reading, timeStamp: ago(5), heartRate: 80 }, reading])
     const band = within(await screen.findByRole('region', { name: 'From your band' }))
     expect(band.getByText('118')).toBeInTheDocument()                     // the newest, not the older 80
-    expect(band.getByText('Outside normal')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Blood pressure' }))
-    expect(screen.queryByRole('region', { name: 'From your band' })).toBeNull()   // a picked kind shows only that kind
+    expect(band.getByText('High')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Pressure' }))
+    // a picked kind shows only that kind, from the band too
+    expect(within(screen.getByRole('region', { name: 'From your band' })).getByText('124/80')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sugar' }))
+    expect(screen.queryByRole('region', { name: 'From your band' })).toBeNull()   // the band has no sugar
   })
 
   it('invites a first reading when there are none', async () => {
     openVitals([], [])
     expect(await screen.findByText('Nothing you added yet')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'From your band' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute('href', '/patient/m-1/vitals/add')
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Add a reading' })).toHaveAttribute('href', '/patient/m-1/vitals/add')
   })
 })

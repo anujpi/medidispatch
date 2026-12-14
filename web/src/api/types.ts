@@ -47,6 +47,14 @@ export interface CaseInfo {
   patientName: string | null
   age: number | null
   sex: Sex | null
+  /** the home address as written at sign-up; null when not on record (live feed only) */
+  address: string | null
+  /** the patient's own number; null when not on record (live feed only) */
+  phone: string | null
+  /** the patient pressed the help button */
+  askedForHelp: boolean
+  /** the chat holds a message marked urgent (live feed only) */
+  urgentMessage: boolean
 }
 
 /**

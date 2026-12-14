@@ -1,25 +1,36 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
-import { PhoneCall, Users } from 'lucide-react'
-import { ApiError } from '../../api/client'
+import { useLocation, useNavigate } from 'react-router'
+import { Ambulance, ChevronLeft } from 'lucide-react'
+import { ApiError, getJson } from '../../api/client'
+import type { PatientInfo } from '../../api/types'
+import { usePolling } from '../../api/usePolling'
 import { currentSession, homeFor } from '../../api/auth'
 import { setEmergencyContact } from '../../api/me'
 import { Steps } from './Steps'
 import css from './welcome.module.css'
 
 /**
- * Sign-up step 3 (design screen 5): the emergency contact, called the moment help is asked for. Inviting family
- * and friends comes with My people (A2).
+ * The emergency contact. As sign-up step 4 it also says what happens when readings turn dangerous, and ends on Home;
+ * opened from Settings it starts with the contact on record and goes back there.
  */
 export function PeoplePage() {
   const navigate = useNavigate()
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  const signingUp = useLocation().state?.signingUp === true
+  // null until typed: an edit starts from the contact on record
+  const [typedName, setName] = useState<string | null>(null)
+  const [typedPhone, setPhone] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   const session = currentSession()
   const home = session ? homeFor(session) : '/'
+  const id = session?.patientId ?? ''
+  const { data: me } = usePolling(`${id}:contact:${signingUp}`,
+    async () => (signingUp ? null : getJson<PatientInfo>(`/api/patients/${encodeURIComponent(id)}`)), 600_000)
+  const name = typedName ?? me?.emergencyContact?.name ?? ''
+  const phone = typedPhone ?? me?.emergencyContact?.phone ?? ''
+  const after = signingUp ? home : `${home}/settings`
+  const done = () => navigate(after, { replace: true, viewTransition: true, state: { welcome: signingUp } })
   const ready = name.trim() !== '' && phone.replace(/\D/g, '').length >= 10
 
   const save = async (event: FormEvent) => {
@@ -29,7 +40,7 @@ export function PeoplePage() {
     setProblem(null)
     try {
       await setEmergencyContact(name.trim(), phone)
-      navigate(home, { replace: true, viewTransition: true })
+      done()
     } catch (e) {
       setProblem(e instanceof ApiError && e.status === 400
         ? 'Check the name and the number, then try again.'
@@ -40,31 +51,38 @@ export function PeoplePage() {
 
   return (
     <main className={css.page}>
-      <Steps at={3} />
+      {signingUp ? <Steps at={4} /> : (
+        <div className={css.bar}>
+          <button type="button" className={css.back} onClick={done} aria-label="Back"><ChevronLeft size={20} aria-hidden="true" /></button>
+        </div>
+      )}
       <div className={css.head}>
-        <h1>Your people</h1>
-        <p>When you ask for help, we call your emergency contact straight away.</p>
+        <h1>Your emergency contact</h1>
+        <p>Someone to call if you need help. The crew and the hospital see this.</p>
       </div>
       <form className={css.form} onSubmit={save} noValidate>
-        <section className={css.card} aria-labelledby="contact-title">
-          <div className={css.cardTop}>
-            <span className={css.cardIcon}><PhoneCall size={20} aria-hidden="true" /></span>
-            <h2 id="contact-title">Emergency contact</h2>
-          </div>
-          <div className={css.field}>
-            <label htmlFor="contact-name">Name</label>
-            <input id="contact-name" value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className={css.field}>
-            <label htmlFor="contact-phone">Phone</label>
-            <input id="contact-phone" type="tel" inputMode="tel" placeholder="+91 98450 22222" value={phone}
-                   onChange={(e) => setPhone(e.target.value)} />
-          </div>
-        </section>
-        <p className={css.soon}><Users size={18} aria-hidden="true" /> After this, invite family and friends from My people.</p>
-        {problem && <p role="alert" className={css.problem}>{problem}</p>}
-        <button type="submit" className={css.primary} disabled={!ready || busy}>{busy ? 'Saving' : 'Finish'}</button>
-        <button type="button" className={css.link} onClick={() => navigate(home, { replace: true, viewTransition: true })}>Skip for now</button>
+        <div className={css.field}>
+          <label htmlFor="contact-name">Their name</label>
+          <input id="contact-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className={css.field}>
+          <label htmlFor="contact-phone">Their phone number</label>
+          <input id="contact-phone" type="tel" inputMode="tel" placeholder="+91 98450 22222" value={phone}
+                 onChange={(e) => setPhone(e.target.value)} />
+        </div>
+        <p className={css.small}>We don't send them a message. Tell them yourself.</p>
+        {signingUp && (
+          <section className={css.card}>
+            <span className={css.cardIcon}><Ambulance size={24} aria-hidden="true" /></span>
+            <b>If your band's readings turn dangerous, help is sent without asking.</b>
+            <span className={css.small}>You can cancel until the crew reaches you.</span>
+          </section>
+        )}
+        <div className={css.footer}>
+          {problem && <p role="alert" className={css.problem}>{problem}</p>}
+          <button type="submit" className={css.primary} disabled={!ready || busy}>{busy ? 'Saving' : signingUp ? 'Save and go to Home' : 'Save'}</button>
+          {signingUp && <button type="button" className={css.link} onClick={done}>Skip the contact</button>}
+        </div>
       </form>
     </main>
   )

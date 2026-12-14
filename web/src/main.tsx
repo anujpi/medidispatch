@@ -5,6 +5,7 @@ import { AppRoutes } from './routes'
 import { applyTheme, savedTheme } from './components/theme'
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/patient.css'
 
 // the remembered colour theme, set before the first paint so the page never flashes the default
 applyTheme(savedTheme())

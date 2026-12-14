@@ -1,0 +1,8 @@
+/* Bindu on the headset (control room), generated from the design canvas. */
+.mascot--hs-idle .f0{animation:hs-idle-f0 2.6s steps(1,end) infinite}@keyframes hs-idle-f0{0%{opacity:1}30.769%{opacity:0}100%{opacity:1}}
+.mascot--hs-idle .f1{animation:hs-idle-f1 2.6s steps(1,end) infinite}@keyframes hs-idle-f1{0%{opacity:0}30.769%{opacity:1}61.538%{opacity:0}69.231%{opacity:1}100%{opacity:0}}
+.mascot--hs-idle .f2{animation:hs-idle-f2 2.6s steps(1,end) infinite}@keyframes hs-idle-f2{0%{opacity:0}61.538%{opacity:1}69.231%{opacity:0}100%{opacity:0}}
+.mascot--hs-sleep .f0{animation:hs-sleep-f0 2.4s steps(1,end) infinite}@keyframes hs-sleep-f0{0%{opacity:1}50%{opacity:0}100%{opacity:1}}
+.mascot--hs-sleep .f1{animation:hs-sleep-f1 2.4s steps(1,end) infinite}@keyframes hs-sleep-f1{0%{opacity:0}50%{opacity:1}100%{opacity:0}}
+.mascot--hs-cheer .f0{animation:hs-cheer-f0 0.8s steps(1,end) infinite}@keyframes hs-cheer-f0{0%{opacity:1}50%{opacity:0}100%{opacity:1}}
+.mascot--hs-cheer .f1{animation:hs-cheer-f1 0.8s steps(1,end) infinite}@keyframes hs-cheer-f1{0%{opacity:0}50%{opacity:1}100%{opacity:0}}

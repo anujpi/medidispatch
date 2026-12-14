@@ -16,7 +16,7 @@
   max-width: 460px;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: var(--s7) var(--s5) calc(84px + var(--s5));
+  padding: var(--s7) var(--s4) calc(96px + var(--s5));
   display: flex;
   flex-direction: column;
   gap: var(--s3);
@@ -66,13 +66,15 @@
 
 .bar {
   position: relative;
-  display: flex;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
   padding: 5px;
-  border-radius: 22px;
-  background: var(--surface);
+  border-radius: 36px;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
   border: 1px solid var(--line);
-  box-shadow: 0 6px 20px rgba(60, 40, 20, .12);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-lift);
   view-transition-name: tab-bar;
 }
 
@@ -85,9 +87,9 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  height: 52px;
-  padding: 0 6px;
-  border-radius: 17px;
+  height: 60px;
+  padding: 0 4px;
+  border-radius: 30px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
@@ -131,8 +133,8 @@
 }
 
 .tabOn {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  color: color-mix(in srgb, var(--accent-hover) 65%, var(--text));
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* the smallest phones (320 px): tighter tabs and a smaller help button, so the row still fits */
@@ -193,6 +195,8 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+
+.greeter { margin-left: auto; }
 
 .title {
   margin: 2px 0 0;
@@ -304,7 +308,8 @@ a.tile:active { transform: scale(.97); }
 .tile dd { margin: 0; }
 
 .tileValue {
-  font-size: 24px;
+  font-family: var(--font-display, inherit);
+  font-size: 30px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -538,6 +543,8 @@ a.tile:active { transform: scale(.97); }
 
 .group h2 + .row { border-top: none; }
 
+.look { display: grid; gap: var(--s2); padding: var(--s3) 14px; border-top: 1px solid var(--line); }
+
 .row > span {
   display: inline-flex;
   align-items: center;
@@ -596,7 +603,7 @@ a.tile:active { transform: scale(.97); }
 .contact > div { flex: 1; display: grid; }
 .call {
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 18px;
-  background: var(--ok); color: #fff; font-size: var(--fs-sm); font-weight: 600; text-decoration: none;
+  background: var(--ok); color: var(--on-ok, #fff); font-size: var(--fs-sm); font-weight: 600; text-decoration: none;
   transition: transform .15s;
 }
 .call:active { transform: scale(.96); }
@@ -620,8 +627,6 @@ a.tile:active { transform: scale(.97); }
   .call { transition: none; }
 }
 
-/* your own avatar on Home wears the theme's gradient */
-.avatarMe { background: var(--grad); color: #fff; }
 
 /* one colour per vital (tokens --v-*): the tile's label, a soft tint and its trend line */
 .tile[data-vital="hr"] { --v: var(--v-heart); }
@@ -647,3 +652,15 @@ a.tile:active { transform: scale(.97); }
   text-underline-offset: 3px;
 }
 .howLink:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* someone is coming: one line above the tab bar, on every tab but Home */
+.liveBar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 10;
+  width: calc(100% - 2 * var(--s4)); max-width: 420px; box-sizing: border-box; min-height: 52px;
+  display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: 18px;
+  background: var(--critical); color: #fff; font-weight: 600; text-decoration: none; box-shadow: var(--shadow-lift);
+}
+.liveBar span { flex: 1; }
+.liveCalm { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+.main:has(~ .liveBar) { padding-bottom: calc(160px + var(--s5)); }
+@media (min-width: 900px) { .liveBar { bottom: 112px; } }

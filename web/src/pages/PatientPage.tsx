@@ -1,24 +1,32 @@
-import { Ambulance, ChevronRight, HeartPulse, Moon, Plus, ShieldAlert, Stethoscope } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Ambulance, ChevronRight, Droplet, Gauge, Heart, Phone, Plus, Thermometer, TriangleAlert, Users, Watch } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { helpOrNone } from '../api/me'
-import { people, type Person, type PersonRecord } from '../api/people'
+import { invites, people, type Invite, type Person, type PersonRecord } from '../api/people'
+import { InviteCard } from '../member/InviteCard'
 import type { ReadingInfo, SleepInfo } from '../api/readings'
-import { attention } from '../member/attention'
+import { alarmTitle, attention } from '../member/attention'
 import type { HelpInfo, PatientInfo, VitalsReading } from '../api/types'
 import { usePolling } from '../api/usePolling'
+import { Bindu } from '../components/bindu/Bindu'
 import { ErrorPanel } from '../components/ErrorPanel'
+import { EMERGENCY_NUMBER } from '../member/emergency'
+import { verdict, type Level } from '../member/readingVerdict'
+import { SleepWeek } from '../member/VitalsPage'
 import { helperWords } from '../member/helperWords'
 import { HoldButton } from '../member/HoldButton'
 import { ContactCard, CrewCard, TodayFeed } from '../member/HomeDesk'
 import { PeopleMap } from '../member/PeopleMap'
 import { initials } from '../member/initials'
+import { ProfileMenu } from '../member/ProfileMenu'
 import { MemberShell } from '../member/MemberShell'
+import { AliveBindu } from '../member/AliveBindu'
+import { BinduSpot } from '../member/BinduSpot'
 import member from '../member/member.module.css'
-import { outOfRange, signPoints, trendPoints, VITAL_SIGNS, type VitalSign } from '../vitals'
+import { outOfRange, signPoints, VITAL_SIGNS, type VitalSign } from '../vitals'
 import styles from './pages.module.css'
-import css from './screens.module.css'
+import css from '../member/home.module.css'
 import { clockTime } from '../labels'
 
 /**
@@ -31,6 +39,8 @@ import { clockTime } from '../labels'
 export function PatientPage() {
   const { patientId = '' } = useParams()
   const navigate = useNavigate()
+  // just signed up: she has her party hat on
+  const welcomed = useLocation().state?.welcome === true
   const id = encodeURIComponent(patientId)
   const { data, error, loading } = usePolling(
     patientId,
@@ -43,7 +53,10 @@ export function PatientPage() {
   )
   // six hours of the band, once a minute, only to name a rough patch that is over (Home's tiles use the last hour)
   const { data: six } = usePolling(`${patientId}:six`, () => getJson<VitalsReading[]>(`/api/patients/${id}/vitals?hours=6`), 60_000)
-  const { data: circle } = usePolling(`${patientId}:circle`, people, 10_000)
+  // answering an invite changes the key, so the list is read again at once
+  const [answered, setAnswered] = useState(0)
+  const { data: circle } = usePolling(`${patientId}:circle:${answered}`, people, 10_000)
+  const { data: waiting } = usePolling(`${patientId}:invites:${answered}`, invites, 10_000)
   // the laptop's extra cards (board D1); a failure here only leaves them empty
   const { data: week } = usePolling(`${patientId}:week`, () => Promise.all([
     getJson<ReadingInfo[]>(`/api/patients/${id}/readings?days=7`),
@@ -54,8 +67,17 @@ export function PatientPage() {
   const [patient, help, vitals] = data ?? [null, null, []]
   const latest = vitals.length > 0 ? vitals[vitals.length - 1] : null
 
+  const typed = readings.filter((r) => new Date(r.takenAt).toDateString() === new Date().toDateString())
+  const last = six?.at(-1) ?? null
+  const calm = !help && latest !== null
+  // Bindu keeps away from anything urgent: help, someone's call for help, a reading off or dangerous, a silent band
+  const alarm = help !== null || (circle?.some((p) => p.alarm) ?? false)
+    || (latest ? VITAL_SIGNS.some((s) => outOfRange(s, latest)) : last !== null)
+    || typed.some((r) => verdict(r.kind, r.value, r.second ?? undefined, r.timing ?? undefined).level === 'danger')
+  const bindu = !data || !circle ? 'wait' : alarm ? 'off' : 'go'
+
   return (
-    <MemberShell patientId={patientId}>
+    <MemberShell patientId={patientId} bindu={bindu}>
       {error && <ErrorPanel error={error} home="/" />}
       {loading && !data && !error && <p className={styles.muted}>Loading</p>}
       {patient && (
@@ -65,33 +87,49 @@ export function PatientPage() {
               <span className={member.date}>{today()}</span>
               <h1 className={member.title}>{greeting()}, {(patient.name ?? patient.id).split(' ')[0]}</h1>
             </div>
-            <span className={`${member.avatar} ${member.avatarMe}`} aria-hidden="true">{initials(patient.name)}</span>
+            {bindu === 'go' && (latest || typed.length > 0) && <Greeter welcomed={welcomed} />}
+            <ProfileMenu patientId={patientId} name={patient.name} />
           </div>
-          <div className={member.home}>
-            <div className={member.homeMain}>
-              <CircleAlerts patientId={patientId} circle={circle ?? []} />
-              {help ? <HelpStatus help={help} patientId={patientId} /> : <HowYouAre latest={latest} earlier={six ?? []} patientId={patientId} />}
+          <CircleAlerts patientId={patientId} circle={circle ?? []} />
+          {help === null && <HomeInvites invites={waiting?.received ?? []} onDone={() => setAnswered(answered + 1)} />}
+          <div className={css.home}>
+            <div className={css.main}>
+              {help ? <HelpStatus help={help} latest={latest} patientId={patientId} />
+                : latest ? <HowYouAre latest={latest} earlier={six ?? []} patientId={patientId} />
+                : last ? <Silent since={last.timeStamp} />
+                : <GetSetUp patientId={patientId} typed={readings.length > 0} invited={(circle?.length ?? 0) + (waiting?.sent.length ?? 0) > 0}
+                            party={welcomed && !alarm} />}
+              {calm && <Link viewTransition className={css.what} to={`/patient/${id}/vitals`}>What do these mean?</Link>}
+              {(latest || last || typed.length > 0) && <Tiles patientId={patientId} latest={latest ?? last} typed={typed} stale={!latest} />}
               {/* while a case is only watched, no unit coming, the member can still ask for one */}
               {(!help || help.unitId === null) && (
-                <div className={member.holdSlot}>
+                <div className={css.holdSlot}>
                   <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true })} />
                 </div>
               )}
-              {latest ? <Tiles latest={latest} history={vitals} /> : <NoBand patientId={patientId} />}
             </div>
-            {/* on a laptop, a second column: your people first, then who we call and what the crew sees, then today */}
-            <div className={member.homeSide}>
+            {/* on a laptop, a second column: sleep and today, then who we call, the crew's view and your people */}
+            <div className={css.side}>
+              <SleepWeek sleep={sleep} />
+              <TodayFeed readings={readings} sleep={sleep} circle={circle ?? []} latest={latest} help={help} />
+              <ContactCard contact={patient.emergencyContact} />
+              <CrewCard record={record} />
               <CirclePeek patientId={patientId} circle={circle ?? []} />
-              <div className={member.desk}>
-                <ContactCard contact={patient.emergencyContact} />
-                <CrewCard record={record} />
-                <TodayFeed readings={readings} sleep={sleep} circle={circle ?? []} latest={latest} help={help} />
-              </div>
             </div>
           </div>
         </>
       )}
     </MemberShell>
+  )
+}
+
+/** Bindu by the greeting, alive: asleep late at night, in her party hat just after sign-up. */
+function Greeter({ welcomed }: { welcomed: boolean }) {
+  const hour = new Date().getHours()
+  return (
+    <BinduSpot tab={0} className={member.greeter}>
+      <AliveBindu rest={welcomed ? 'party' : hour >= 22 || hour < 6 ? 'night' : 'idle'} label="Play with Bindu" />
+    </BinduSpot>
   )
 }
 
@@ -107,7 +145,8 @@ function greeting(): string {
   return 'Good evening'
 }
 
-const RING = 2 * Math.PI * 34
+const RADIUS = 62
+const RING = 2 * Math.PI * RADIUS
 
 /** How Home names a sign in a sentence ("Your oxygen is outside normal"). */
 const SIGN_WORD: Record<string, string> = { hr: 'heart rate', rr: 'breathing', spo2: 'oxygen', bp: 'blood pressure', temp: 'temperature' }
@@ -117,7 +156,6 @@ function listWords(words: string[]): string {
   return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
 }
 
-/** The dark card: a ring filled by the share of readings in their normal range, and what that means in words. */
 /** The worst out-of-range moment in these readings (most NEWS2 points, the newest of equals), or null. */
 function roughest(readings: VitalsReading[]): { reading: VitalsReading; sign: VitalSign } | null {
   let worst: { reading: VitalsReading; sign: VitalSign; points: number } | null = null
@@ -131,76 +169,147 @@ function roughest(readings: VitalsReading[]): { reading: VitalsReading; sign: Vi
   return worst
 }
 
-function HowYouAre({ latest, earlier, patientId }: { latest: VitalsReading | null; earlier: VitalsReading[]; patientId: string }) {
-  const measured = latest ? VITAL_SIGNS.filter((s) => s.number(latest) != null) : []
-  const normal = latest ? measured.filter((s) => !outOfRange(s, latest)).length : 0
+const measuredIn = (r: VitalsReading) => VITAL_SIGNS.filter((s) => s.number(r) != null)
+
+/** A ring filled by the share of readings in their normal range; `children` sits in the middle. */
+function Ring({ reading, ok, children }: { reading: VitalsReading; ok: boolean; children: ReactNode }) {
+  const measured = measuredIn(reading)
+  const normal = measured.filter((s) => !outOfRange(s, reading)).length
   const share = measured.length > 0 ? normal / measured.length : 0
-  const allWell = latest !== null && normal === measured.length
-  const title = !latest ? 'Welcome to MediDispatch' : allWell ? "You're doing well" : 'Some readings are off'
-  // the signs by name, not "1 of 5": Home shows four tiles, and breathing (not a tile) can be the one that is off
-  const off = latest ? measured.filter((s) => outOfRange(s, latest)).map((s) => SIGN_WORD[s.key] ?? s.label.toLowerCase()) : []
+  return (
+    <div className={css.ring} role="img" aria-label={`${normal} of ${measured.length} readings normal`}>
+      <svg viewBox="0 0 140 140" aria-hidden="true">
+        <g transform="rotate(-90 70 70)">
+          <circle cx="70" cy="70" r={RADIUS} className={css.ringBack} />
+          <circle cx="70" cy="70" r={RADIUS} className={ok ? css.ringOk : css.ringOff}
+                  strokeDasharray={`${share * RING} ${RING}`} />
+        </g>
+      </svg>
+      <span className={css.ringMiddle}>{children}</span>
+    </div>
+  )
+}
+
+/** How they are, from the band's newest reading: the calm card when all is well, amber when something is or was off. */
+function HowYouAre({ latest, earlier, patientId }: {
+  latest: VitalsReading; earlier: VitalsReading[]; patientId: string
+}) {
+  const measured = measuredIn(latest)
+  const off = measured.filter((s) => outOfRange(s, latest)).map((s) => SIGN_WORD[s.key] ?? s.label.toLowerCase())
+  const allWell = off.length === 0
   // fine now, but not all afternoon: say so, rather than "all normal" after an oxygen of 84
   const past = allWell ? roughest(earlier) : null
-  const note = !latest
-    ? 'No band readings yet. You can type readings in, and help is one press away.'
-    : allWell
-      ? past
-        ? `Earlier, at ${clockTime(past.reading.timeStamp)}, your ${SIGN_WORD[past.sign.key] ?? past.sign.label.toLowerCase()} was ${past.sign.text(past.reading)} ${past.sign.unit}. It's back to normal now.`
-        : `All your readings are normal. Your band last checked in at ${clockTime(latest.timeStamp)}.`
-      : `Your ${listWords(off)} ${off.length === 1 ? 'is' : 'are'} outside normal. We are watching; help is sent automatically if needed.`
+  const well = allWell && !past
+  const note = !allWell
+    ? `Your ${listWords(off)} ${off.length === 1 ? 'is' : 'are'} outside normal. We are watching; help is sent automatically if needed.`
+    : past
+      ? `Earlier, at ${clockTime(past.reading.timeStamp)}, your ${SIGN_WORD[past.sign.key] ?? past.sign.label.toLowerCase()} was ${past.sign.text(past.reading)} ${past.sign.unit}. It's back to normal now.`
+      : `All ${measured.length} readings are normal.`
   return (
-    <section className={member.how} data-state={!latest ? 'none' : allWell && !past ? 'well' : 'off'} aria-labelledby="how-title">
-      <svg width="84" height="84" viewBox="0 0 84 84" role="img"
-           aria-label={latest ? `${normal} of ${measured.length} readings normal` : 'No readings yet'}>
-        <circle cx="42" cy="42" r="34" className={member.ringBack} />
-        <circle cx="42" cy="42" r="34" className={allWell && !past ? member.ringOk : member.ringOff}
-                strokeDasharray={`${share * RING} ${RING}`} transform="rotate(-90 42 42)" />
-        <foreignObject x="22" y="22" width="40" height="40">
-          <span className={member.ringIcon}><HeartPulse size={24} aria-hidden="true" /></span>
-        </foreignObject>
-      </svg>
-      <div className={member.howText}>
-        <h2 id="how-title">{title}</h2>
+    <section className={css.how} data-state={well ? 'well' : 'off'} aria-labelledby="how-title">
+      <div className={css.howText}>
+        <h2 id="how-title">{allWell ? "You're doing well" : 'Some readings are off'}</h2>
         <p>{note}</p>
-        {past && <Link viewTransition className={member.howLink} to={`/patient/${encodeURIComponent(patientId)}/vitals`}>See your readings</Link>}
+        {!past && <p className={css.checked}>Checked in at {clockTime(latest.timeStamp)}</p>}
+        {past && <Link viewTransition className={css.what} to={`/patient/${encodeURIComponent(patientId)}/vitals`}>See your readings</Link>}
       </div>
+      <Ring reading={latest} ok={well}>
+        <b className="display">{measured.length - off.length} of {measured.length}</b>
+      </Ring>
     </section>
   )
 }
 
-
-/** The oxygen bar's empty end; full is 100%. */
-const OXYGEN_FLOOR = 80
-
-const TILE_LABEL: Record<string, string> = { hr: 'Heart', spo2: 'Oxygen', bp: 'Blood pressure', temp: 'Temperature' }
-
-/** The four tiles, each with its trend over `history`; oxygen has a bar instead. Also at the top of Vitals. */
-export function Tiles({ latest, history }: { latest: VitalsReading; history: VitalsReading[] }) {
-  const signs = VITAL_SIGNS.filter((s) => TILE_LABEL[s.key] !== undefined)
+/** The band has gone quiet: say since when, and that nothing is sent by itself meanwhile. */
+function Silent({ since }: { since: string }) {
   return (
-    <dl className={member.tiles}>
-      {signs.map((sign) => {
-        const off = outOfRange(sign, latest)
-        const value = sign.number(latest)
+    <section className={css.watch} aria-labelledby="silent-title">
+      <h2 id="silent-title"><TriangleAlert size={22} aria-hidden="true" />Your band hasn't sent a reading since {clockTime(since)}</h2>
+      <p>While your band is silent we can't send help by ourselves. Hold for help still works.</p>
+      <Link viewTransition className={css.primary} to="/welcome/band">Check my band</Link>
+    </section>
+  )
+}
+
+/** Before the band has ever sent anything: the next things to do, the ones already done left out. */
+function GetSetUp({ patientId, typed, invited, party }: {
+  patientId: string; typed: boolean; invited: boolean; party: boolean
+}) {
+  const base = `/patient/${encodeURIComponent(patientId)}`
+  const steps = [
+    !typed && { to: `${base}/vitals/add`, icon: Plus, title: 'Type your first reading', sub: 'From your own meter' },
+    { to: '/welcome/band', icon: Watch, title: 'Pair a band', sub: 'So it can watch for you' },
+    !invited && { to: `${base}/people/add`, icon: Users, title: 'Invite your family', sub: 'They see when you ask for help' },
+  ].filter((x) => !!x)
+  return (
+    <section className={css.empty} aria-labelledby="setup-title">
+      <Bindu pose={party ? 'party' : 'idle'} size={144} />
+      <h2 id="setup-title">Get set up</h2>
+      <ul className={css.setup}>
+        {steps.map((step) => (
+          <li key={step.title}>
+            <Link viewTransition to={step.to} state={{ back: base }}>
+              <step.icon size={22} aria-hidden="true" />
+              <span><b>{step.title}</b><small>{step.sub}</small></span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link viewTransition className={css.what} to={`${base}/vitals/add?k=sleep`}>How did you sleep?</Link>
+    </section>
+  )
+}
+
+/** Invites to you, answered right on Home (the same card as My people, so what you share is the same choice). */
+function HomeInvites({ invites, onDone }: { invites: Invite[]; onDone: () => void }) {
+  return invites.map((i) => <InviteCard key={i.id} invite={i} onDone={onDone} />)
+}
+
+const TILES = [
+  { key: 'hr', label: 'Heart', icon: Heart, kind: 'PULSE' },
+  { key: 'spo2', label: 'Oxygen', icon: Droplet, kind: 'OXYGEN' },
+  { key: 'bp', label: 'Pressure', icon: Gauge, kind: 'BLOOD_PRESSURE' },
+  { key: 'temp', label: 'Temperature', icon: Thermometer, kind: 'TEMPERATURE' },
+] as const
+
+const TYPED_WORD: Record<Level, string> = { normal: 'Normal', watch: 'Watch', high: 'High', low: 'Low', danger: 'Check now' }
+
+/**
+ * The four tiles: the band's value, or where the band has none, the newest one typed today. `stale` readings (the band
+ * is silent) show their time and no verdict. Also at the top of Vitals.
+ */
+export function Tiles({ patientId, latest, typed = [], stale = false }: {
+  patientId: string; latest: VitalsReading | null; typed?: ReadingInfo[]; stale?: boolean
+}) {
+  return (
+    <dl className={css.tiles}>
+      {TILES.map((t) => {
+        const sign = VITAL_SIGNS.find((s) => s.key === t.key)!
+        const Icon = t.icon
+        let value = '–'
+        let word: string | null = null
+        let from = 'No reading'
+        const own = typed.filter((r) => r.kind === t.kind).sort((a, b) => b.takenAt.localeCompare(a.takenAt))[0]
+        if (latest && sign.number(latest) != null) {
+          value = sign.text(latest)
+          if (!stale) word = !outOfRange(sign, latest) ? 'Normal' : sign.number(latest)! < sign.low ? 'Low' : 'High'
+          from = stale ? `At ${clockTime(latest.timeStamp)}` : 'From your band'
+        } else if (own) {
+          value = own.second != null ? `${own.value}/${own.second}` : String(own.value)
+          word = TYPED_WORD[verdict(own.kind, own.value, own.second ?? undefined, own.timing ?? undefined).level]
+          from = `Typed ${clockTime(own.takenAt)}`
+        }
+        const off = word !== null && word !== 'Normal'
         return (
-          <div key={sign.key} data-vital={sign.key} className={`${member.tile} ${off ? member.tileOff : ''}`}>
-            <dt>{TILE_LABEL[sign.key]}</dt>
-            <dd className={member.tileValue}>{sign.text(latest)} <span>{sign.unit}</span></dd>
-            {sign.key !== 'spo2' && (
-              <dd className={member.spark}>
-                <svg viewBox="0 0 140 22" preserveAspectRatio="none" aria-hidden="true">
-                  <polyline points={trendPoints(history.map((r) => sign.number(r)), 140, 22)} />
-                </svg>
-              </dd>
-            )}
-            {sign.key === 'spo2' && value != null && (
-              // 80 to 100, not 0 to 100: 90 is low, and a nine-tenths-full bar would look fine
-              <dd className={member.meter} aria-hidden="true">
-                <span style={{ width: `${Math.max(0, Math.min(100, (value - OXYGEN_FLOOR) * 5))}%` }} />
-                <i style={{ left: `${(sign.low - OXYGEN_FLOOR) * 5}%` }} />
-              </dd>
-            )}
-            {off && <dd className={member.offWord}>Outside normal</dd>}
+          <div key={t.key} data-vital={t.key} className={`${css.tile} ${off ? css.tileOff : ''}`}>
+            <dt><Icon size={18} aria-hidden="true" />
+              {/* the link's ::after covers the tile, so the whole card opens the history */}
+              <Link viewTransition className={css.tileLink} to={`/patient/${encodeURIComponent(patientId)}/vitals?k=${t.kind}`}>{t.label}</Link>
+            </dt>
+            <dd className={css.tileValue}><b className="display">{value}</b> {t.key !== 'bp' && value !== '–' && <span>{sign.unit}</span>}</dd>
+            {word && <dd className={css.tileWord}>{off && <TriangleAlert size={14} aria-hidden="true" />}{word}</dd>}
+            <dd className={css.tileFrom}>{from}</dd>
           </div>
         )
       })}
@@ -208,16 +317,17 @@ export function Tiles({ latest, history }: { latest: VitalsReading; history: Vit
   )
 }
 
-/** Someone in your circle asked for help: a red line on Home that opens them. Checked every 10 seconds. */
+/** Someone in your circle needs help (they asked, or their band did): a red line on Home that opens them. */
 function CircleAlerts({ patientId, circle }: { patientId: string; circle: Person[] }) {
   const base = `/patient/${encodeURIComponent(patientId)}/people`
-  return circle.filter((p) => p.help?.askedForHelp).map((p) => (
-    <Link key={p.patientId} viewTransition role="alert" className={member.circleAlert}
+  return circle.filter((p) => p.alarm).map((p) => (
+    <Link key={p.patientId} viewTransition role="alert" className={css.circleAlert}
           to={`${base}/${encodeURIComponent(p.patientId)}`}>
-      <ShieldAlert size={18} aria-hidden="true" />
-      <span><b>{p.name.split(' ')[0]} asked for help</b>
-        {p.help?.etaMinutes != null ? `, help ${p.help.etaMinutes} min away` : ', help is being sent'}</span>
-      <ChevronRight size={16} aria-hidden="true" />
+      <span className={css.avatar} aria-hidden="true">{initials(p.name)}</span>
+      <span className={css.grow}><b>{alarmTitle(p)}</b>
+        {p.help?.etaMinutes != null ? `, ${p.help.etaMinutes} min away` : ', help is being sent'}
+        {!p.help?.askedForHelp && '. Their band raised it'}</span>
+      <span className={css.pill}>See {p.name.split(' ')[0]}</span>
     </Link>
   ))
 }
@@ -235,116 +345,82 @@ function CirclePeek({ patientId, circle }: { patientId: string; circle: Person[]
         <Link key={p.patientId} viewTransition to={`${base}/${encodeURIComponent(p.patientId)}`}>
           <span className={member.avatar} aria-hidden="true">{initials(p.name)}</span>
           <b>{p.name}</b>
-          <span className={member.peekWord} data-level={a.level}>{a.level === 'danger' ? 'Asked for help' : a.words}</span>
+          <span className={member.peekWord} data-level={a.level}>{a.words}</span>
         </Link>
       ))}
     </section>
   )
 }
 
-/** Without a band: how did you sleep, and type a reading in. */
-function NoBand({ patientId }: { patientId: string }) {
-  const add = `/patient/${encodeURIComponent(patientId)}/vitals/add`
-  return (
-    <div className={member.tiles}>
-      <Link viewTransition to={`${add}?k=sleep`} className={member.tile}>
-        <span className={member.tileLabel}><Moon size={14} aria-hidden="true" /> Sleep</span>
-        <b className={member.tileAsk}>How did you sleep?</b>
-        <span className={member.tileLink}>Tell us</span>
-      </Link>
-      <Link viewTransition to={add} className={`${member.tile} ${member.tileAdd}`}>
-        <span className={member.tileLabel}>Blood sugar, BP</span>
-        <b className={member.tileAsk}>Type a reading</b>
-        <span className={member.tileLink}><Plus size={14} aria-hidden="true" /> Add today's</span>
-      </Link>
-    </div>
-  )
-}
-
-function HelpStatus({ help, patientId }: { help: HelpInfo; patientId: string }) {
+/** The open case: red while an ambulance is coming or nobody is found yet, calm amber for a visit or a watch. */
+function HelpStatus({ help, latest, patientId }: { help: HelpInfo; latest: VitalsReading | null; patientId: string }) {
   const trip = help.tripStatus
   const toHospital = trip === 'TRANSPORTING'
   // a LOW case, or one still only watched, gets no unit at all: never promise one
   const nobodyNeeded = !trip && (help.status === 'MONITORING' || help.band === 'LOW')
   // the crew has finished on scene; the case closes a moment later
   const seen = !trip && help.status === 'STABILISED'
-  const helper = helperWords(help.unitType ?? undefined)
+  const helpPage = `/patient/${encodeURIComponent(patientId)}/help`
 
-  let title = 'We are finding help for you'
-  let note: string | null = null
-  if (seen) {
-    title = 'You have been seen'
-    note = 'The crew has finished. Your sensor keeps watching you.'
-  } else if (nobodyNeeded) {
-    title = 'We are keeping a close eye on you'
-    note = 'Some readings are a little off. Nobody needs to come yet; if things get worse, help is sent automatically.'
-  } else if (toHospital) {
-    title = `On the way to ${help.hospitalName ?? 'hospital'}`
-  } else if (trip === 'ARRIVED') {
-    title = helper.here
-  } else if (trip) {
-    title = helper.coming
+  if (seen || nobodyNeeded) {
+    return (
+      <section className={seen ? css.how : css.watch} data-state={seen ? 'well' : 'off'} aria-labelledby="help-title">
+        <h2 id="help-title">{seen ? 'You have been seen' : 'We are keeping a close eye on you'}</h2>
+        <p>{seen ? 'The crew has finished. Your sensor keeps watching you.'
+          : 'Some readings are a little off. Nobody needs to come yet; if things get worse, help is sent automatically.'}</p>
+        <Link viewTransition className={css.what} to={helpPage}>See who is coming</Link>
+      </section>
+    )
   }
-  const waiting = !seen && !nobodyNeeded && (!trip || trip === 'ASSIGNED' || trip === 'EN_ROUTE')
-  const moving = trip === 'ASSIGNED' || trip === 'EN_ROUTE' || toHospital
-  const Icon = help.unitType === 'NURSE' || help.unitType === 'DOCTOR' ? Stethoscope : Ambulance
+
+  const visit = help.unitType === 'NURSE' || help.unitType === 'DOCTOR'
+  const who = help.unitType === 'NURSE' ? 'nurse' : help.unitType === 'DOCTOR' ? 'doctor' : 'ambulance'
+  const minutes = help.etaMinutes
+  let title = 'We are finding help for you'
+  if (toHospital) {
+    title = minutes != null ? `${minutes} min to hospital` : 'On the way to hospital'
+  } else if (trip === 'ARRIVED') {
+    title = visit ? `Your ${who} is here` : helperWords(help.unitType ?? undefined).here
+  } else if (trip) {
+    title = minutes != null ? `${who[0].toUpperCase()}${who.slice(1)} in ${minutes} min` : helperWords(help.unitType ?? undefined).coming
+  }
+  const unit = help.unitId?.toUpperCase() ?? null
+  const detail = toHospital ? [help.hospitalName, unit].filter(Boolean).join(', with ')
+    : help.driverName ? `${help.driverName} is driving, ${unit}` : unit
+  const open = toHospital ? 'See the ride' : trip === 'ARRIVED' ? (visit ? `See your ${who}` : 'Open') : 'See who is coming'
+  const call = <a className={css.call108} href={`tel:${EMERGENCY_NUMBER}`}><Phone size={18} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
+
+  if (visit) {
+    const off = latest ? measuredIn(latest).filter((s) => outOfRange(s, latest)) : []
+    const one = off.length === 1 ? off[0] : null
+    const sign = one ? `${SIGN_WORD[one.key][0].toUpperCase()}${SIGN_WORD[one.key].slice(1)} is ${one.number(latest!)! < one.low ? 'low' : 'high'}. ` : ''
+    const coming = trip === 'ARRIVED' ? `Your ${who} is here` : toHospital ? title
+      : `A ${who} is on the way${minutes != null ? `, ${minutes} min` : ''}`
+    return (
+      <section className={css.watch} aria-labelledby="help-title">
+        <div className={css.watchTop}>
+          <h2 id="help-title"><TriangleAlert size={22} aria-hidden="true" />{sign}{coming}</h2>
+          {latest && (
+            <Ring reading={latest} ok={off.length === 0}>
+              {one ? <><b className="display">{one.text(latest)}{one.key === 'spo2' ? '%' : ''}</b><span>{SIGN_WORD[one.key]}</span></>
+                : <b className="display">{measuredIn(latest).length - off.length} of {measuredIn(latest).length}</b>}
+            </Ring>
+          )}
+        </div>
+        <Link viewTransition className={css.primary} to={helpPage}>{open}</Link>
+        {call}
+      </section>
+    )
+  }
 
   return (
-    <section className={`${styles.panel} ${css.help}`} aria-labelledby="help-title">
-      {trip && (
-        <span className={`${css.helpIcon} ${moving ? css.helpIconLive : ''}`} aria-hidden="true">
-          <Icon size={22} />
-        </span>
-      )}
-      <h1 id="help-title">{title}</h1>
-      {note && <p>{note}</p>}
-      {moving && help.etaMinutes != null && <Eta minutes={help.etaMinutes} />}
-      <Link viewTransition className={member.seeHelp} to={`/patient/${encodeURIComponent(patientId)}/help`}>
-        See who is coming <ChevronRight size={16} aria-hidden="true" />
-      </Link>
-      {waiting && (
-        <div className={css.waitTips}>
-          <h2>While you wait</h2>
-          <ul>
-            <li>Unlock the front door if you can.</li>
-            <li>Sit or lie down somewhere comfortable.</li>
-            <li>Keep your medicines and their list close.</li>
-          </ul>
-        </div>
-      )}
-    </section>
+    <>
+      <section className={css.red} aria-labelledby="help-title">
+        <h2 id="help-title"><Ambulance size={28} aria-hidden="true" />{title}</h2>
+        {detail && <p>{detail}</p>}
+        <Link viewTransition className={css.white} to={helpPage}>{open}</Link>
+      </section>
+      {call}
+    </>
   )
-}
-
-/** The minutes left, counting up (or down) to the new value over a quarter second; standing still for less motion. */
-function Eta({ minutes }: { minutes: number }) {
-  const shown = useCountTo(minutes)
-  return <p className={css.helpEta} aria-label={`${minutes} min`}><span>{shown}</span> min</p>
-}
-
-const COUNT_MS = 250
-
-function useCountTo(target: number): number {
-  const [shown, setShown] = useState(target)
-  const from = useRef(0)
-  useEffect(() => {
-    const still = typeof window.matchMedia !== 'function'
-      || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const start = from.current
-    from.current = target
-    if (still || start === target) {
-      setShown(target)
-      return
-    }
-    const began = performance.now()
-    let frame = 0
-    const step = (now: number) => {
-      const t = Math.min(1, (now - began) / COUNT_MS)
-      setShown(Math.round(start + (target - start) * t))
-      if (t < 1) frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(frame)
-  }, [target])
-  return shown
 }

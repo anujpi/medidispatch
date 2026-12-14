@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
-import { Check, Watch } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router'
+import { Check, ChevronLeft, Watch } from 'lucide-react'
+import { currentSession, homeFor } from '../../api/auth'
 import { bands, type BandModel } from '../../api/me'
-import { Steps } from './Steps'
 import css from './welcome.module.css'
 
 const MEASURE: Record<string, string> = { HEART_RATE: 'Heart rate', SPO2: 'Oxygen', SLEEP: 'Sleep' }
-/** How long the demo pairing "looks" for the band. */
+/** How long pairing "looks" for the band. */
 export const PAIRING_MS = 1600
 
 type Pairing = 'idle' | 'looking' | 'paired'
 
 /**
- * Sign-up step 2 (design screen 4): pick a band. Only bands we have tested against medical machines can be picked;
- * the rest say "Being tested". Pairing is a demo for now: it shows the steps but stores nothing.
+ * Your band (design board SignUpBand). Only bands we have tested against medical machines can be picked; the rest say
+ * "Being tested". Pairing shows the steps; nothing is stored yet.
  */
-// ponytail: demo pairing, nothing saved. Real pairing (a device key bound to the band model) comes with the band app.
+// ponytail: pretend pairing, nothing saved; the seeded test model is renamed here until a migration does it. Real pairing (a device key bound to the band model) comes with the band app.
 export function BandPage() {
   const navigate = useNavigate()
   const [list, setList] = useState<BandModel[] | null>(null)
@@ -33,11 +33,17 @@ export function BandPage() {
     return () => clearTimeout(timer)
   }, [pairing])
 
-  const next = () => navigate('/welcome/people', { viewTransition: true })
+  // back to wherever it was opened from (Settings, or Home's "Get set up")
+  const from = useLocation().state?.back as string | undefined
+  const session = currentSession()
+  const back = from ?? (session ? homeFor(session) : '/')
+  const next = () => navigate(back, { replace: true, viewTransition: true })
 
   return (
     <main className={css.page}>
-      <Steps at={2} />
+      <div className={css.bar}>
+        <button type="button" className={css.back} onClick={next} aria-label="Back"><ChevronLeft size={20} aria-hidden="true" /></button>
+      </div>
       <div className={css.head}>
         <h1>Your band</h1>
         <p>A band sends your heart rate and oxygen by itself. We only allow bands we have tested for accuracy.</p>
@@ -51,7 +57,7 @@ export function BandPage() {
                     className={picked === b.id ? css.bandOn : css.band} onClick={() => setPicked(b.id)}>
               <span className={css.cardIcon}><Watch size={22} aria-hidden="true" /></span>
               <span className={css.bandText}>
-                <b>{b.brand} {b.model}</b>
+                <b>{b.brand} {b.id === 'medidispatch-demo' ? 'band' : b.model}</b>
                 <span className={css.small}>{b.measures.map((m) => MEASURE[m] ?? m).join(', ')}</span>
               </span>
               {b.approved
@@ -65,16 +71,13 @@ export function BandPage() {
         <p className={css.pairing} role="status"><span className={css.pulse} aria-hidden="true" />Looking for your band</p>
       )}
       {pairing === 'paired' && (
-        <p className={css.found} role="status"><Check size={16} aria-hidden="true" /> Paired. This is a demo: no readings come in yet.</p>
+        <p className={css.found} role="status"><Check size={16} aria-hidden="true" /> Paired. Readings will show here once your band sends them.</p>
       )}
       <div className={css.footer}>
         {pairing === 'paired'
-          ? <button type="button" className={css.primary} onClick={next}>Continue</button>
+          ? <button type="button" className={css.primary} onClick={next}>Done</button>
           : <button type="button" className={css.primary} disabled={!picked || pairing === 'looking'}
                     onClick={() => setPairing('looking')}>Pair this band</button>}
-        {pairing === 'idle' && (
-          <button type="button" className={css.link} onClick={next}>I don't have a band. I'll type my readings.</button>
-        )}
       </div>
     </main>
   )

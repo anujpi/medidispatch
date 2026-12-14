@@ -1,0 +1,66 @@
+/* Bindu's idle life, reactions and effects (boards BinduAlive and BinduMoments). Every effect is see-through to presses. */
+.me {
+  position: relative; display: block; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none;
+  border-radius: 12px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: transform .4s steps(6, end);
+}
+.me:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.held { transition: none; cursor: grabbing; z-index: 3; }
+
+.eyed { position: relative; display: block; transform-origin: 50% 88%; animation: breathe 3.2s steps(1, end) infinite; }
+@keyframes breathe { 0%, 60% { transform: none; } 61%, 100% { transform: scale(1.04, .95); } }
+.eyes { position: absolute; inset: 0; width: 100%; height: 100%; fill: #2A1A06; animation: glance 11s steps(1, end) infinite; }
+@keyframes glance { 0%, 58%, 72%, 100% { translate: 0 0; } 60%, 64% { translate: -6% 0; } 66%, 70% { translate: 6% 0; } }
+.lid { transform-box: fill-box; transform-origin: center bottom; animation: blink 4.4s steps(1, end) infinite; }
+@keyframes blink { 0%, 92% { transform: none; } 93%, 97% { transform: scaleY(.4); } 98%, 100% { transform: none; } }
+
+.say {
+  position: absolute; left: 50%; top: -22px; translate: -50% 0; padding: 4px 10px; border-radius: 12px; white-space: nowrap;
+  background: var(--text); color: var(--bg); font-size: 15px; font-weight: 800; pointer-events: none;
+}
+.confetti, .zz, .hearts, .stars { position: absolute; inset: 0; pointer-events: none; }
+.confetti i {
+  position: absolute; top: 0; left: calc(var(--i) * 13%); width: 6px; height: 6px; background: var(--v-oxygen); opacity: 0;
+  animation: fall 1.4s steps(10, end) calc(var(--i) * .17s) 2;
+}
+.confetti i:nth-child(4n + 2) { background: var(--v-bp); }
+.confetti i:nth-child(4n + 3) { background: var(--v-temp); }
+.confetti i:nth-child(4n) { background: var(--v-sugar); }
+@keyframes fall { from { transform: translateY(-16px); opacity: 1; } to { transform: translateY(64px); opacity: 0; } }
+.zz i { position: absolute; left: 70%; top: 0; color: var(--v-sleep); font: 800 16px var(--font); opacity: 0; animation: z 2.4s steps(6, end) infinite; }
+.zz i:nth-child(2) { animation-delay: .8s; }
+.zz i:nth-child(3) { animation-delay: 1.6s; }
+@keyframes z { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(16px, -26px); opacity: 0; } }
+.hearts i {
+  position: absolute; top: 8px; left: -4px; width: 9px; height: 9px; background: #F06C9B; opacity: 0;
+  clip-path: polygon(0 0, 33% 0, 33% 33%, 66% 33%, 66% 0, 100% 0, 100% 66%, 66% 66%, 66% 100%, 33% 100%, 33% 66%, 0 66%);
+  animation: z 1.8s steps(6, end) infinite;
+}
+.hearts i:nth-child(2) { left: 70%; animation-delay: .6s; }
+.hearts i:nth-child(3) { left: 30%; animation-delay: 1.2s; }
+.stars i { position: absolute; left: 50%; top: 8px; width: 6px; height: 6px; background: var(--accent); animation: orbit 1s steps(8, end) infinite; }
+.stars i:nth-child(2) { animation-delay: -.33s; }
+.stars i:nth-child(3) { animation-delay: -.66s; }
+@keyframes orbit { from { transform: rotate(0deg) translateX(26px); } to { transform: rotate(360deg) translateX(26px); } }
+
+/* watching the digits, and the box confetti falls in beside a saved reading */
+.watch { display: block; margin-left: auto; }
+.nod { animation: nod .6s steps(1, end) .6s 2; }
+@keyframes nod { 50% { translate: 0 5px; } }
+.party { position: relative; display: block; flex: none; }
+
+/* a run of days in range */
+.streak { display: grid; gap: 4px; padding: var(--s4); border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.streak h2 { margin: 0; font-size: 17px; }
+.streak p { margin: 0; font-size: 14px; color: var(--text-2); }
+.track { position: relative; margin: 0; padding: 52px 0 0; list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
+.dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); font-size: 13px; font-weight: 700; }
+.dotOn { background: var(--ok); color: var(--bg); }
+.walker { position: absolute; top: 0; left: var(--to); margin-left: -24px; pointer-events: none; animation: walk 1.6s steps(8, end) both; }
+@keyframes walk { from { left: var(--from); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .me { transition: none; }
+  .eyed, .eyes, .lid, .nod, .walker { animation: none; }
+  .confetti, .stars, .hearts, .zz i { display: none; }
+}

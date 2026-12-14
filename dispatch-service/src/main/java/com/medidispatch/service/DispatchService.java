@@ -15,6 +15,7 @@ import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.domain.ResourceStatus;
 import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.core.domain.VitalsReading;
+import com.medidispatch.core.engine.ResponseUpgrader;
 import com.medidispatch.core.engine.AssignmentManager;
 import com.medidispatch.core.engine.CaseManager;
 import com.medidispatch.core.engine.DispatchCoordinator;
@@ -43,12 +44,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -100,6 +104,8 @@ public class DispatchService {
     private final JdbcMedicalRecords records;
     private final RiskScorer scorer;
     private final JdbcUnitProfiles profiles;
+    private final ResponseUpgrader upgrader;
+    private final JdbcClient jdbc;
 
     private static final Logger log = LoggerFactory.getLogger(DispatchService.class);
 
@@ -127,6 +133,8 @@ public class DispatchService {
      * @param records           the patients' medical records (blood group, allergies, conditions, medicines, reports)
      * @param scorer            NEWS2, to show a patient's score on request
      * @param profiles          the units' profiles (the patient's help screen shows the unit's connecting line)
+     * @param upgrader          sends a better unit when a request for help makes a case more urgent
+     * @param jdbc              for the live picture's addresses, phones and urgent chat messages
      */
     public DispatchService(PatientRepository patients, ResourceRepository resources, CaseRepository cases,
                            AssignmentRepository assignments, VitalsProcessor processor, CaseManager caseManager,
@@ -135,7 +143,7 @@ public class DispatchService {
                            FacilityRepository facilities, TransportCoordinator transport, VitalsRepository vitals,
                            TravelTime travel, Clock clock, TransactionTemplate tx,
                            OperatorOverrides overrides, JdbcMedicalRecords records, RiskScorer scorer,
-                           JdbcUnitProfiles profiles) {
+                           JdbcUnitProfiles profiles, ResponseUpgrader upgrader, JdbcClient jdbc) {
         this.patients = patients;
         this.resources = resources;
         this.cases = cases;
@@ -157,6 +165,8 @@ public class DispatchService {
         this.records = records;
         this.scorer = scorer;
         this.profiles = profiles;
+        this.upgrader = upgrader;
+        this.jdbc = jdbc;
     }
 
     /**
@@ -215,7 +225,8 @@ public class DispatchService {
     /**
      * The patient asked for help from the app (the help button, after its 10-second countdown). Opens a HIGH case
      * (any ambulance), or marks their open case as asked for and raises it to HIGH; such a case is never stood down
-     * by a calm reading. If the phone sent where the patient is, help goes there instead of home. The unit is sent
+     * by a calm reading. If only a nurse was on the way, the nurse keeps coming as a first responder and the case
+     * is queued again for an ambulance. If the phone sent where the patient is, help goes there instead of home. The unit is sent
      * on the next {@link #tick()}, like any case.
      *
      * <p>Safe to repeat: a second press changes nothing more (one open case per patient).
@@ -232,7 +243,13 @@ public class DispatchService {
                 patient.updateLocation(where);
                 patients.save(patient);
             }
+            Optional<Case> open = cases.findOpenByPatientId(patientId);
+            RiskBand previousBand = open.isPresent() ? open.get().band() : null;
             Case c = caseManager.askForHelp(patientId, RiskBand.HIGH);
+            if (previousBand != null) {
+                // the same step a worse band reading takes: a nurse on the way is not enough for HIGH
+                upgrader.upgradeIfWorse(c, previousBand);
+            }
             log.info("Patient {} asked for help from the app (case {})", patientId, c.id());
             return helpInfo(c, patient);
         });
@@ -726,9 +743,11 @@ public class DispatchService {
             for (Resource r : resources.findAll()) {
                 units.add(UnitInfo.from(r));
             }
+            Map<String, ControlRoomFields> extras = controlRoomFields();
             List<CaseInfo> openCases = new ArrayList<>();
             for (Case c : cases.findOpen()) {
-                openCases.add(caseInfo(c));
+                ControlRoomFields more = extras.get(c.id());
+                openCases.add(caseInfo(c).withControlRoomFields(more.address(), more.phone(), more.urgentMessage()));
             }
             List<TripInfo> trips = new ArrayList<>();
             for (Assignment a : assignments.findActive()) {
@@ -967,6 +986,30 @@ public class DispatchService {
             throw new NotFoundException("Trip " + tripId + " not found");
         }
         return trip.get();
+    }
+
+    private record ControlRoomFields(String address, String phone, boolean urgentMessage) {
+    }
+
+    // One query for every open case, by case id, because the snapshot is taken every second. An urgent message
+    // counts until an operator writes after it (seq is the thread's order).
+    private Map<String, ControlRoomFields> controlRoomFields() {
+        Map<String, ControlRoomFields> byCase = new HashMap<>();
+        jdbc.sql("""
+                        SELECT c.id, p.address_text, p.phone, EXISTS (
+                            SELECT 1 FROM chat_messages u
+                            WHERE u.case_id = c.id AND u.urgent AND NOT EXISTS (
+                                SELECT 1 FROM chat_messages r
+                                WHERE r.case_id = c.id AND r.role = 'CONTROL' AND r.seq > u.seq)) AS urgent
+                        FROM cases c JOIN patients p ON p.id = c.patient_id
+                        WHERE c.status NOT IN ('CLOSED', 'CANCELLED')""")
+                .query((rs) -> {
+                    String phone = rs.getString("phone");
+                    // stored as the last 10 digits; every member is in India
+                    byCase.put(rs.getString("id"), new ControlRoomFields(rs.getString("address_text"),
+                            phone == null ? null : "+91" + phone, rs.getBoolean("urgent")));
+                });
+        return byCase;
     }
 
     /**

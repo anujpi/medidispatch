@@ -1,9 +1,10 @@
 import { clockTime } from '../labels'
-import { SendHorizontal } from 'lucide-react'
+import { ArrowUp, SendHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
 import { QUICK, sendChat, thread, type ChatMessage, type Writer } from '../api/chat'
 import { initials } from '../member/initials'
+import { Bindu } from './bindu/Bindu'
 import css from './chat.module.css'
 
 const POLL_MS = 2_000
@@ -17,13 +18,19 @@ const POLL_MS = 2_000
  * when the service has it; if sending fails it goes back into the box with the reason.
  */
 // ponytail: polling every 2 s; a per-case SSE stream would be instant and allow a typing indicator.
-export function ChatPanel({ caseId, as, header, quick }: {
+export function ChatPanel({ caseId, as, header, quick, note, off }: {
   caseId: string
   as: Writer
   header?: ReactNode
   /** one-tap replies in place of the writer's usual ones, e.g. the crew's for where the trip is */
   quick?: string[]
+  /** a line above the quick replies */
+  note?: ReactNode
+  /** sending is off for now, and this says why (the control room with a stale picture) */
+  off?: string
 }) {
+  // the member's own screens (patient.css) show times under bubbles and the mascot; staff screens stay as they were
+  const member = as === 'PATIENT' || as === 'CIRCLE'
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [open, setOpen] = useState(true)
   const [draft, setDraft] = useState('')
@@ -55,7 +62,7 @@ export function ChatPanel({ caseId, as, header, quick }: {
 
   async function send(text: string) {
     const clean = text.trim()
-    if (!clean || !open) return
+    if (!clean || !open || off) return
     const pending: ChatMessage = { seq: nextPending.current--, at: new Date().toISOString(), kind: 'TEXT', name: '', role: as,
       mine: true, urgent: false, text: clean }
     setMessages((b) => [...b, pending])
@@ -90,20 +97,23 @@ export function ChatPanel({ caseId, as, header, quick }: {
     <section className={css.chat} aria-label="Chat">
       {header}
       <ol className={css.thread} aria-live="polite">
-        {[...shown(messages)].reverse().map((m) => <Bubble key={m.seq} m={m} />)}
+        {[...shown(messages)].reverse().map((m) => <Bubble key={m.seq} m={m} member={member} />)}
         {messages.length === 0 && <li className={css.event}>Everyone on this case sees what you write here.</li>}
       </ol>
+      {member && open && messages.length > 0 && !messages[messages.length - 1].urgent
+        && <Bindu pose="idle" size={48} className={css.mascot} />}
       {open ? (
         <form className={css.compose} onSubmit={(e) => { e.preventDefault(); void send(draft) }}>
+          {note}
           <div className={css.quick}>
-            {(quick ?? QUICK[as]).map((q) => <button key={q} type="button" onClick={() => pick(q)}>{q}</button>)}
+            {(quick ?? QUICK[as]).map((q) => <button key={q} type="button" disabled={!!off} onClick={() => pick(q)}>{q}</button>)}
           </div>
           {problem && <p role="alert" className={css.problem}>{problem}</p>}
           <div className={css.row}>
-            <input ref={input} aria-label="Message" placeholder="Message" value={draft} maxLength={500}
+            <input ref={input} aria-label="Message" placeholder={off ?? 'Message'} disabled={!!off} value={draft} maxLength={500}
                    onChange={(e) => setDraft(e.target.value)} />
-            <button type="submit" aria-label="Send" disabled={!draft.trim()}>
-              <SendHorizontal size={20} aria-hidden="true" />
+            <button type="submit" aria-label="Send" disabled={!!off || !draft.trim()}>
+              {member ? <ArrowUp size={22} aria-hidden="true" /> : <SendHorizontal size={20} aria-hidden="true" />}
             </button>
           </div>
         </form>
@@ -119,17 +129,27 @@ function shown(messages: ChatMessage[]): ChatMessage[] {
   return messages.filter((m, i) => !(m.kind === 'EVENT' && messages[i + 1]?.kind === 'EVENT'))
 }
 
-function Bubble({ m }: { m: ChatMessage }) {
+function Bubble({ m, member }: { m: ChatMessage; member: boolean }) {
   if (m.kind === 'EVENT') {
     return <li className={css.event}><time className={css.eventTime}>{clockTime(m.at)}</time>{m.text}</li>
   }
-  if (m.mine) return <li className={css.mine} data-pending={m.seq < 0 || undefined}>{m.text}</li>
+  const at = member && (
+    <time className={css.at}>{m.urgent && m.mine ? 'Marked urgent, ' : ''}{clockTime(m.at)}</time>
+  )
+  if (m.mine) {
+    return (
+      <li className={css.mine} data-pending={m.seq < 0 || undefined} data-urgent={(member && m.urgent) || undefined}>
+        {m.text}{at}
+      </li>
+    )
+  }
   return (
     <li className={css.theirs} data-urgent={m.urgent || undefined}>
       <span className={css.avatar} data-role={m.role} aria-hidden="true">{initials(m.name)}</span>
       <div>
         <span className={css.who}>{m.urgent ? `${m.name}, needs attention` : m.name}</span>
         <p>{m.text}</p>
+        {at}
       </div>
     </li>
   )

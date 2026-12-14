@@ -170,6 +170,44 @@ class CircleTest {
     }
 
     @Test
+    void anAmbulanceRaisedByTheBandAlertsTheCircleButKeepsThePlacePrivate() throws Exception {
+        Member asha = member("Asha Rao");
+        Member ravi = member("Ravi Kumar");
+        accept(ravi, invite(asha, ravi.phone(), false));
+        openCase(asha, "RESPONDING", "HIGH");
+
+        as(ravi, get("/api/me/people")).andExpect(jsonPath("$[0].alarm").value(true))
+                .andExpect(jsonPath("$[0].help.askedForHelp").value(false))
+                .andExpect(jsonPath("$[0].place.help").value(true));
+
+        as(asha, put("/api/me/people/" + ravi.id() + "/sharing").content("{\"location\": false, \"record\": false, \"insurance\": false}"))
+                .andExpect(status().isNoContent());
+        as(ravi, get("/api/me/people")).andExpect(jsonPath("$[0].alarm").value(true))
+                .andExpect(jsonPath("$[0].place").doesNotExist())
+                .andExpect(jsonPath("$[0].help.patientLatitude").isEmpty())
+                .andExpect(jsonPath("$[0].help.patientLongitude").isEmpty());
+    }
+
+    @Test
+    void aWatchedCaseOrOneThatNeedsNoAmbulanceStaysQuiet() throws Exception {
+        Member asha = member("Asha Rao");
+        Member ravi = member("Ravi Kumar");
+        accept(ravi, invite(asha, ravi.phone(), false));
+
+        openCase(asha, "MONITORING", "HIGH");
+        as(ravi, get("/api/me/people")).andExpect(jsonPath("$[0].help.status").value("MONITORING"))
+                .andExpect(jsonPath("$[0].alarm").value(false));
+        jdbc.sql("UPDATE cases SET status = 'ALERTED', band = 'MEDIUM' WHERE patient_id = ?").param(asha.id()).update();
+        as(ravi, get("/api/me/people")).andExpect(jsonPath("$[0].alarm").value(false));
+    }
+
+    // a case as a band reading would leave it; written straight in, so the dispatch loop (not queued) leaves it alone
+    private void openCase(Member m, String status, String band) {
+        jdbc.sql("INSERT INTO cases (id, patient_id, status, band, opened_at) VALUES (?, ?, ?, ?, now())")
+                .params("c-" + m.id(), m.id(), status, band).update();
+    }
+
+    @Test
     void aPersonSeesYourCallForHelpAndWhereItWasSent() throws Exception {
         Member asha = member("Asha Rao");
         Member ravi = member("Ravi Kumar");

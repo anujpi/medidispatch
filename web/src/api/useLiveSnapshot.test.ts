@@ -8,7 +8,7 @@ describe('useLiveSnapshot', () => {
 
   it('starts empty, then shows each picture as it arrives', () => {
     const { result } = renderHook(() => useLiveSnapshot())
-    expect(result.current).toEqual({ snapshot: null, connected: false })
+    expect(result.current).toMatchObject({ snapshot: null, connected: false })
     expect(FakeEventSource.latest().url).toBe('/api/live')
 
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(sampleSnapshot())))

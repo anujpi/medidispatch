@@ -91,6 +91,26 @@ export function clockTime(at: string | Date): string {
   return Number.isNaN(d.getTime()) ? '' : CLOCK.format(d)   // a missing time shows nothing, never "Invalid Date"
 }
 
+const CLOCK_SECONDS = new Intl.DateTimeFormat('en-IN',
+  { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+
+/** "13:05:09", for saying exactly when the picture was taken. */
+export function clockSeconds(at: string | Date): string {
+  const d = new Date(at)
+  return Number.isNaN(d.getTime()) ? '' : CLOCK_SECONDS.format(d)
+}
+
+/** "3:12": how long since one ISO time, for a case that is still waiting. */
+export function waitText(fromIso: string, toIso: string): string {
+  const s = Math.max(0, Math.floor((Date.parse(toIso) - Date.parse(fromIso)) / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** A tel: link from a number written with spaces. */
+export function telLink(phone: string): string {
+  return `tel:${phone.replace(/[\s-]/g, '')}`
+}
+
 /** A unit as its plate reads, the same everywhere (the chat's lines too): "als-3" becomes "ALS-3". */
 export function plate(unitId: string): string {
   return unitId.toUpperCase()

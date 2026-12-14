@@ -14,7 +14,8 @@
 }
 
 :global([data-theme="navy"]) .map :global(.leaflet-tile-pane),
-:global([data-theme="charcoal"]) .map :global(.leaflet-tile-pane) {
+:global([data-theme="charcoal"]) .map :global(.leaflet-tile-pane),
+:global([data-theme="dusk"]) .map :global(.leaflet-tile-pane) {
   opacity: 0.7;
 }
 
@@ -23,15 +24,39 @@
 /* a case: a dot in its urgency's colour, the only colour on the map */
 .case {
   border-radius: 50%;
-  border: 2px solid var(--surface);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
   cursor: pointer;
 }
 
-.CRITICAL { background: var(--critical); color: var(--critical-ink); }
-.HIGH { background: var(--high); color: var(--high-ink); }
-.MEDIUM { background: var(--medium); color: var(--medium-ink); }
-.LOW { background: var(--low); color: var(--low); }
+.case svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+
+.CRITICAL { color: var(--critical); }
+.HIGH { color: var(--v-temp, var(--high)); }
+.MEDIUM { color: var(--medium); }
+.LOW { color: var(--low); }
+
+/* the name or unit id beside a marker */
+.label {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
 
 /* still waiting for a unit: a ring pulses round it */
 .waiting {
@@ -39,15 +64,14 @@
 }
 
 @keyframes pulse {
-  50% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 0 0 7px color-mix(in srgb, currentColor 30%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, currentColor 30%, transparent); }
 }
 
-.selected {
-  border-color: var(--text);
-  border-width: 3px;
+.selected svg {
+  stroke: var(--text);
 }
 
-/* a unit: a small square, filled while on a trip */
+/* a unit: a small rounded square, filled while on a trip */
 .unit {
   border-radius: 3px;
   background: var(--surface);
@@ -204,3 +228,35 @@
 .keyUnit { display: inline-block; width: 10px; height: 10px; box-sizing: border-box; }
 .keyDot { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; cursor: default; }
 .keyRing { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 0 0 4px color-mix(in srgb, currentColor 30%, transparent); }
+
+.keyClosed { border: 2px solid var(--critical); border-radius: 50%; background: color-mix(in srgb, var(--critical) 25%, transparent); }
+.keySlow { border: 2px dashed var(--medium); border-radius: 50%; }
+.keyDot svg { display: block; width: 12px; height: 12px; fill: currentColor; }
+
+/* sending: numbered pins on the units on offer, and their straight lines to the patient */
+.pin {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--busy);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.pinOn { background: var(--busy); color: var(--bg); }
+.offer { stroke: var(--busy); stroke-width: 2; stroke-dasharray: 4 6; fill: none; }
+.offerOn { stroke-width: 4; stroke-dasharray: none; }
+
+/* road closures (solid red), jams (dashed) and the one being placed */
+.closed { stroke: var(--critical); stroke-width: 3; fill: var(--critical); fill-opacity: 0.2; }
+.slow { stroke: var(--medium); stroke-width: 3; stroke-dasharray: 9 5; fill: var(--medium); fill-opacity: 0.2; }
+.draft { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 8 7; fill: none; }
+
+/* a stale picture */
+.frozen .map { filter: grayscale(1) opacity(0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 30%, transparent); }
+}

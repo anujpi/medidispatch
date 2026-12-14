@@ -1,5 +1,4 @@
 import { useId, type CSSProperties } from 'react'
-import { CircleAlert } from 'lucide-react'
 import css from './help.module.css'
 import { HOLD_MS, useHold } from './useHold'
 
@@ -11,14 +10,19 @@ export function HoldButton({ onHeld }: { onHeld: () => void }) {
   const { holding, handlers } = useHold(onHeld)
   const hint = useId()
   return (
-    <>
+    <div className={css.holdWrap}>
+      {holding && (
+        <div className={css.holdCard} style={{ '--hold-ms': `${HOLD_MS}ms` } as CSSProperties} aria-hidden="true">
+          <b>Keep holding, 1 more second</b>
+          <span><span /></span>
+        </div>
+      )}
       <button type="button" className={`${css.hold} ${holding ? css.holding : ''}`}
               style={{ '--hold-ms': `${HOLD_MS}ms` } as CSSProperties} aria-describedby={hint} {...handlers}>
         <span className={css.holdFill} aria-hidden="true" />
-        <CircleAlert size={22} aria-hidden="true" />
-        <span>{holding ? 'Keep holding' : 'Hold for help'}</span>
+        <span>Hold for help</span>
       </button>
       <span id={hint} className={css.hidden}>Hold for one and a half seconds. A 10-second countdown lets you cancel.</span>
-    </>
+    </div>
   )
 }

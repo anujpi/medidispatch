@@ -1,23 +1,36 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Camera, ChevronLeft, CircleCheck } from 'lucide-react'
+import { Angry, Camera, Check, ChevronLeft, CircleCheck, Droplet, Frown, Gauge, Heart, Laugh, Meh, Minus, Moon, Phone, Plus, Smile,
+  Thermometer, Wind } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { addReading, attachPhoto, checkInSleep, shrinkPhoto, type MealTiming, type ReadingKind } from '../api/readings'
+import { Bindu } from '../components/bindu/Bindu'
+import { EMERGENCY_NUMBER } from './emergency'
+import { EyedBindu, Zz } from './AliveBindu'
+import alive from './alive.module.css'
 import { HoldButton } from './HoldButton'
+import { useBinduState } from './useBinduState'
 import { MOODS, TIMING_NAMES, verdict } from './readingVerdict'
+import type { Saved } from './VitalsPage'
 import css from './reading.module.css'
 
 type Pick = ReadingKind | 'SLEEP'
 
-const KINDS: { id: Pick; key: string; label: string; unit?: string }[] = [
-  { id: 'BLOOD_SUGAR', key: 'sugar', label: 'Blood sugar', unit: 'mg/dL' },
-  { id: 'BLOOD_PRESSURE', key: 'bp', label: 'Blood pressure', unit: 'mmHg' },
-  { id: 'PULSE', key: 'pulse', label: 'Pulse', unit: 'bpm' },
-  { id: 'OXYGEN', key: 'oxygen', label: 'Oxygen', unit: '%' },
-  { id: 'TEMPERATURE', key: 'temp', label: 'Temperature', unit: '°C' },
-  { id: 'SLEEP', key: 'sleep', label: 'Sleep' },
-]
+const KINDS = [
+  { id: 'BLOOD_SUGAR', key: 'sugar', tile: 'Sugar', label: 'Blood sugar', unit: 'mg/dL', icon: Droplet },
+  { id: 'BLOOD_PRESSURE', key: 'bp', tile: 'Blood pressure', label: 'Blood pressure', unit: 'mmHg', icon: Gauge },
+  { id: 'PULSE', key: 'pulse', tile: 'Heart', label: 'Pulse', unit: 'bpm', icon: Heart },
+  { id: 'OXYGEN', key: 'oxygen', tile: 'Oxygen', label: 'Oxygen', unit: '%', icon: Wind },
+  { id: 'TEMPERATURE', key: 'temp', tile: 'Temperature', label: 'Temperature', unit: '°C', icon: Thermometer },
+  { id: 'SLEEP', key: 'sleep', tile: 'Sleep', label: 'Sleep', unit: 'hours', icon: Moon },
+] as const
+const FACES = [Angry, Frown, Meh, Smile, Laugh]
+
+/** datetime-local wants the phone's own time without a zone */
+const localStamp = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 const TIMINGS = Object.entries(TIMING_NAMES).map(([id, label]) => ({ id: id as MealTiming, label }))
+
+const clamp = (v: number) => Math.max(-1, Math.min(1, v))
 
 // "" and anything that is not a number is "not typed yet"
 const num = (s: string) => (s.trim() === '' || isNaN(Number(s)) ? null : Number(s))
@@ -26,7 +39,7 @@ const num = (s: string) => (s.trim() === '' || isNaN(Number(s)) ? null : Number(
  * Add a reading (design screen 7): pick what you measured, type the number from your meter (blood sugar also asks
  * when you took it), see at once what it means, and add a photo of the meter as proof. A dangerous value shows the
  * help button: a typed reading never sends help on its own. "Sleep" asks how you slept instead, for members without
- * a band. Opens on a kind with ?k=sugar|bp|pulse|oxygen|temp|sleep. Saving goes to the Vitals list.
+ * a band. Opens on a kind with ?k=sugar|bp|pulse|oxygen|temp|sleep. Once saved it goes to that kind's history.
  */
 // ponytail: the photo is stored and shown as "Photo attached"; reading the number from it comes later (BACKLOG).
 export function AddReadingPage() {
@@ -39,7 +52,11 @@ export function AddReadingPage() {
   const [lower, setLower] = useState('')
   const [timing, setTiming] = useState<MealTiming | null>(null)
   const [mood, setMood] = useState<number | null>(null)
-  const [hours, setHours] = useState('7')
+  const [hours, setHours] = useState(7)
+  // null = taken now
+  const [when, setWhen] = useState<string | null>(null)
+  // when "Change time" was pressed: the picker's latest, and 7 days before it the earliest
+  const [opened, setOpened] = useState(0)
   const [photo, setPhoto] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -47,6 +64,7 @@ export function AddReadingPage() {
   // a reading already saved whose photo didn't go through: trying again only sends the photo
   const saved = useRef<string | null>(null)
   const camera = useRef<HTMLInputElement>(null)
+  const noHelp = useBinduState(patientId)
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
@@ -58,8 +76,10 @@ export function AddReadingPage() {
   const b = num(lower)
   const typed = a != null && (!bp || b != null) && (!sugar || timing != null)
   const said = !sleep && typed ? verdict(pick, a, b ?? undefined, timing ?? undefined) : null
-  const hrs = num(hours)
-  const ready = sleep ? mood != null && hrs != null && hrs >= 0 && hrs <= 24 : typed
+  const ready = sleep ? mood != null : typed
+  const missing = sleep ? 'Pick how you slept to save'
+    : a == null || (bp && b == null) ? (bp ? 'Type both numbers to save' : 'Type a number to save')
+    : 'Pick when you took it'
 
   const choose = (p: Pick) => {
     setPick(p)
@@ -74,6 +94,10 @@ export function AddReadingPage() {
     setPreview(URL.createObjectURL(f))
   }
 
+  // saved: straight to that kind's history, which shows it with a line saying so
+  const toHistory = (note: Saved) =>
+    navigate(`${home}/vitals?k=${pick}`, { replace: true, viewTransition: true, state: { saved: note } })
+
   const save = async (e: FormEvent) => {
     e.preventDefault()
     if (!ready || saving) return
@@ -81,13 +105,16 @@ export function AddReadingPage() {
     setProblem(null)
     try {
       if (sleep) {
-        await checkInSleep(mood! + 1, hrs!)
+        await checkInSleep(mood! + 1, hours)
+        toHistory({ title: 'Sleep saved', line: `${hours} hours, you felt ${MOODS[mood!].toLowerCase()}.`, said: null })
       } else {
         saved.current ??= (await addReading({ kind: pick, value: a!, second: bp ? b! : undefined,
-          timing: sugar ? timing! : undefined })).id
+          timing: sugar ? timing! : undefined,
+          takenAt: when ? new Date(when).toISOString() : undefined })).id
         if (photo) await attachPhoto(saved.current, await shrinkPhoto(photo))
+        toHistory({ title: 'Reading saved', said,
+          line: `${kind.label} ${bp ? `${a}/${b}` : a} ${kind.unit}${timing ? `, ${TIMING_NAMES[timing].toLowerCase()}` : ''}.` })
       }
-      navigate(`${home}/vitals`, { viewTransition: true })
     } catch (err) {
       setProblem(saved.current
         ? "Your reading is saved, but the photo didn't go through. Try again, or remove the photo."
@@ -101,12 +128,22 @@ export function AddReadingPage() {
       <div className={css.head}>
         <Link viewTransition to={home} className={css.back} aria-label="Back home"><ChevronLeft size={20} aria-hidden="true" /></Link>
         <h1>Add a reading</h1>
+        {sleep && noHelp === 'go' && <span className={`${alive.watch} ${alive.party}`}><Bindu pose="night" size={56} /><Zz /></span>}
+        {/* she watches the digits go in and nods at a normal one; an off number sends her away */}
+        {!sleep && noHelp === 'go' && (!said || said.level === 'normal' || said.level === 'watch') && (
+          <span key={value} className={said?.level === 'normal' ? `${alive.watch} ${alive.nod}` : alive.watch} aria-hidden="true">
+            <EyedBindu size={56} x={value ? clamp(value.length - 2) : 0} y={value ? 1 : 0} />
+          </span>
+        )}
       </div>
 
-      <div className={css.chips} role="group" aria-label="What did you measure">
+      <div className={css.kinds} role="group" aria-label="What did you measure">
         {KINDS.map((k) => (
-          <button key={k.id} type="button" className={css.chip} aria-pressed={k.id === pick}
-                  onClick={() => choose(k.id)}>{k.label}</button>
+          <button key={k.id} type="button" className={css.tile} data-kind={k.id} aria-pressed={k.id === pick}
+                  onClick={() => choose(k.id)}>
+            <k.icon size={28} aria-hidden="true" />{k.tile}
+            {k.id === pick && <span className={css.picked} aria-hidden="true"><Check size={16} strokeWidth={3} /></span>}
+          </button>
         ))}
       </div>
 
@@ -115,13 +152,16 @@ export function AddReadingPage() {
           <>
             <div className={css.card}>
               {bp ? (
-                <div className={css.pair}>
-                  <Field id="upper" label="Upper" unit="" value={value} onChange={setValue} />
-                  <span className={css.slash} aria-hidden="true">/</span>
-                  <Field id="lower" label="Lower" unit={kind.unit!} value={lower} onChange={setLower} />
-                </div>
+                <>
+                  <b className={css.title}>Blood pressure, mmHg</b>
+                  <div className={css.pair}>
+                    <Field id="upper" label="Top number" value={value} onChange={setValue} />
+                    <Field id="lower" label="Bottom number" value={lower} onChange={setLower} />
+                  </div>
+                  <p className={css.note}>The top number is the bigger one, like 120 over 80.</p>
+                </>
               ) : (
-                <Field id="value" label={kind.label} unit={kind.unit!} value={value} onChange={setValue} />
+                <Field id="value" label={`${kind.label}, ${kind.unit}`} value={value} onChange={setValue} />
               )}
               {sugar && (
                 <fieldset className={css.choice}>
@@ -137,71 +177,98 @@ export function AddReadingPage() {
               <p role="status" className={css.verdict} data-level={said?.level}>{said?.words ?? ''}</p>
             </div>
 
-            {said?.actNow && (
-              <div className={css.danger}>
-                <p>If you feel unwell, get help now.</p>
-                <HoldButton onHeld={() => navigate(`${home}/sos`, { viewTransition: true })} />
+            <div className={css.when}>
+              {when === null ? <span>Taken now</span> : (
+                <input type="datetime-local" aria-label="When it was taken" value={when}
+                       min={localStamp(new Date(opened - 7 * 86_400_000))} max={localStamp(new Date(opened))}
+                       onChange={(e) => setWhen(e.target.value)} />
+              )}
+              <button type="button" className={css.link}
+                      onClick={() => {
+                const now = new Date()
+                setOpened(now.getTime())
+                setWhen(when === null ? localStamp(now) : null)
+              }}>
+                {when === null ? 'Change time' : 'Use now'}
+              </button>
+            </div>
+
+            <input ref={camera} type="file" accept="image/*" capture="environment" hidden
+                   aria-label="Photo of the meter" onChange={(e) => takePhoto(e.target.files?.[0])} />
+            {preview ? (
+              <div className={css.photo}>
+                <img src={preview} alt="Your photo of the meter" />
+                <span><b>Photo attached</b> Doctors see it next to the number.</span>
+                <CircleCheck size={24} aria-hidden="true" className={css.tick} />
+                <button type="button" className={css.link} onClick={() => camera.current?.click()}>Retake</button>
               </div>
+            ) : (
+              <button type="button" className={css.camera} onClick={() => camera.current?.click()}>
+                <Camera size={24} aria-hidden="true" />
+                <span><b>Add a photo of the meter</b><span>Optional</span></span>
+              </button>
             )}
 
-            <section className={css.card} aria-labelledby="proof">
-              <div className={css.proofHead}>
-                <h2 id="proof">Proof</h2>
-                <span className={photo ? css.badgeOk : css.badge}>{photo ? 'Photo attached' : 'Typed by you'}</span>
+            {said?.actNow && (
+              <div className={css.danger}>
+                <p>Check the number first. If you feel unwell, get help now.</p>
+                <b>Saving this does not call anyone.</b>
+                <HoldButton onHeld={() => navigate(`${home}/sos`, { viewTransition: true })} />
+                <a className={css.call108} href={`tel:${EMERGENCY_NUMBER}`}>
+                  <Phone size={18} aria-hidden="true" />Call {EMERGENCY_NUMBER}
+                </a>
               </div>
-              <input ref={camera} type="file" accept="image/*" capture="environment" hidden
-                     aria-label="Photo of the meter" onChange={(e) => takePhoto(e.target.files?.[0])} />
-              {preview ? (
-                <div className={css.photo}>
-                  <img src={preview} alt="Your photo of the meter" />
-                  <span><b>Photo attached.</b> Doctors see it next to the number.</span>
-                  <CircleCheck size={24} aria-hidden="true" className={css.tick} />
-                  <button type="button" className={css.link} onClick={() => camera.current?.click()}>Retake</button>
-                </div>
-              ) : (
-                <button type="button" className={css.camera} onClick={() => camera.current?.click()}>
-                  <Camera size={24} aria-hidden="true" />
-                  <span><b>Take a photo of the meter screen</b><span>Doctors see it next to the number.</span></span>
-                </button>
-              )}
-            </section>
+            )}
           </>
         )}
 
         {sleep && (
-          <div className={css.card}>
-            <fieldset className={css.moods}>
-              <legend>How did you sleep?</legend>
-              {MOODS.map((m, i) => (
-                <label key={m}>
-                  <input type="radio" name="mood" checked={mood === i} onChange={() => setMood(i)} />
-                  <span>{m}</span>
-                </label>
-              ))}
-            </fieldset>
-            <Field id="hours" label="About how long?" unit="hours" value={hours} onChange={setHours} />
-            <p className={css.note}>You see this because you have no band. With a band, sleep is measured for you.</p>
-          </div>
+          <>
+            <div className={css.card}>
+              <fieldset className={css.moods}>
+                <legend>How did you sleep?</legend>
+                {MOODS.map((m, i) => {
+                  const Face = FACES[i]
+                  return (
+                    <label key={m}>
+                      <input type="radio" name="mood" checked={mood === i} onChange={() => setMood(i)} />
+                      <span><Face size={28} aria-hidden="true" />{m}</span>
+                    </label>
+                  )
+                })}
+              </fieldset>
+            </div>
+            <div className={css.card}>
+              <b className={css.title}>Hours of sleep</b>
+              <div className={css.stepper}>
+                <button type="button" aria-label="Less sleep" disabled={hours <= 0}
+                        onClick={() => setHours(hours - 0.5)}><Minus size={24} aria-hidden="true" /></button>
+                <output aria-live="polite"><b className="display">{hours}</b> hours</output>
+                <button type="button" aria-label="More sleep" disabled={hours >= 24}
+                        onClick={() => setHours(hours + 0.5)}><Plus size={24} aria-hidden="true" /></button>
+              </div>
+            </div>
+          </>
         )}
 
         {problem && <p role="alert" className={css.problem}>{problem}</p>}
-        <button type="submit" className={css.save} disabled={!ready || saving}>{saving ? 'Saving' : 'Save'}</button>
+        <button type="submit" className={said?.actNow ? css.secondary : css.save} disabled={!ready || saving}>
+          {saving ? 'Saving' : said?.actNow ? 'Save anyway' : 'Save reading'}
+        </button>
+        {!ready && <p className={css.note}>{missing}</p>}
         {!sleep && <p className={css.note}>A general guide, not medical advice.</p>}
       </form>
     </main>
   )
 }
 
-function Field({ id, label, unit, value, onChange }:
-                 { id: string; label: string; unit: string; value: string; onChange: (v: string) => void }) {
+function Field({ id, label, value, onChange }:
+                 { id: string; label: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className={css.field}>
       <label htmlFor={id}>{label}</label>
-      <div className={css.input}>
-        <input id={id} inputMode="decimal" autoComplete="off" value={value}
-               onChange={(e) => onChange(e.target.value.replace(',', '.'))} />
-        {unit && <span>{unit}</span>}
-      </div>
+      <input id={id} inputMode="decimal" autoComplete="off" placeholder="Tap to type" value={value}
+             onChange={(e) => onChange(e.target.value.replace(',', '.'))} />
     </div>
   )
 }

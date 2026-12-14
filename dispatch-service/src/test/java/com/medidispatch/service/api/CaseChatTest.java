@@ -2,6 +2,7 @@ package com.medidispatch.service.api;
 
 import com.jayway.jsonpath.JsonPath;
 import com.medidispatch.service.CaseChat;
+import com.medidispatch.service.CaseInfo;
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.auth.Identity;
 import com.medidispatch.service.auth.Role;
@@ -25,6 +26,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -189,6 +193,44 @@ class CaseChatTest {
         City c = city();
         say(patient(c, 1), c, "I feel worse").andExpect(jsonPath("$.urgent").value(true));
         say(patient(c, 2), c, "I feel worse").andExpect(jsonPath("$.urgent").value(false));
+    }
+
+    @Test
+    void theLivePictureCarriesContactHelpAndUnansweredUrgentMessages() throws Exception {
+        City c = city();
+        jdbc.sql("UPDATE patients SET address_text = '12 MG Road' WHERE id = ?").param(c.p1()).update();
+        CaseInfo live = live(c);
+        assertEquals("12 MG Road", live.address());
+        assertEquals("+91" + phone(c.n(), 1), live.phone());
+        assertFalse(live.askedForHelp());
+        assertFalse(live.urgentMessage());
+
+        service.askForHelp(c.p1(), null);
+        say(patient(c, 1), c, "I feel worse").andExpect(status().isCreated());
+        say(crew(c, c.u1()), c, "2 min away").andExpect(status().isCreated());
+        assertTrue(live(c).askedForHelp());
+        assertTrue(live(c).urgentMessage(), "only an operator's reply answers it");
+
+        say(operator(c.n()), c, "Stay where you are").andExpect(status().isCreated());
+        assertFalse(live(c).urgentMessage());
+        say(patient(c, 1), c, "I feel worse").andExpect(status().isCreated());
+        assertTrue(live(c).urgentMessage(), "a new one after the reply");
+
+        // outside the live picture the contact stays empty: a crew (or a device) gets no new personal data
+        as(crew(c, c.u1()), get("/api/cases/" + c.caseId()), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.askedForHelp").value(true))
+                .andExpect(jsonPath("$.address").value(nullValue()))
+                .andExpect(jsonPath("$.phone").value(nullValue()))
+                .andExpect(jsonPath("$.urgentMessage").value(false));
+    }
+
+    private CaseInfo live(City c) {
+        for (CaseInfo info : service.snapshot().openCases()) {
+            if (info.id().equals(c.caseId())) {
+                return info;
+            }
+        }
+        throw new AssertionError("case is not in the live picture");
     }
 
     @Test

@@ -4,6 +4,7 @@ import { helpOrNone } from '../api/me'
 import { person } from '../api/people'
 import { usePolling } from '../api/usePolling'
 import { ChatPanel } from '../components/ChatPanel'
+import { Emergency108 } from './Emergency108'
 import css from './help.module.css'
 
 const SHORT: Record<string, string> = {
@@ -19,35 +20,46 @@ export function ChatPage() {
   const { patientId = '', personId } = useParams()
   const id = encodeURIComponent(patientId)
   const back = personId ? `/patient/${id}/people/${encodeURIComponent(personId)}` : `/patient/${id}/help`
-  const { data: help, loading } = usePolling(`chat|${personId ?? patientId}`,
-    () => (personId ? person(personId).then((p) => p.help) : helpOrNone(patientId)), 5_000)
+  const { data, loading } = usePolling(`chat|${personId ?? patientId}`,
+    async () => {
+      if (!personId) return { help: await helpOrNone(patientId), name: null }
+      const p = await person(personId)
+      return { help: p.help, name: p.name.split(' ')[0] }
+    }, 5_000)
+  const help = data?.help
 
   if (!help) {
     return (
       <div className={css.chatPage}>
+        <Emergency108 />
         <p className={css.chatNone}>
           {loading ? 'Loading' : 'No call for help is open, so there is no chat.'} <Link to={back}>Back</Link>
         </p>
       </div>
     )
   }
-  const eta = help.etaMinutes != null && help.unitType
-    ? `, ${SHORT[help.unitType]} ${help.etaMinutes} min away` : ''
+  const nurse = help.unitType === 'NURSE' || help.unitType === 'DOCTOR'
+  const word = help.unitType ? SHORT[help.unitType] : null
+  const away = help.etaMinutes != null && word
+    ? `${word[0].toUpperCase()}${word.slice(1)} ${help.etaMinutes} min away` : 'Crew, your people and the control room'
   return (
     <div className={css.chatPage}>
-      <ChatPanel key={help.caseId} caseId={help.caseId} as={personId ? 'CIRCLE' : 'PATIENT'} header={
+      <Emergency108 />
+      <ChatPanel key={help.caseId} caseId={help.caseId} as={personId ? 'CIRCLE' : 'PATIENT'} note={!personId && nurse && (
+        <p className={css.chatNote}>A message does not send an ambulance. If it gets worse, call 108.</p>
+      )} header={
         <header className={css.chatHead}>
           <Link viewTransition to={back} aria-label="Back" className={css.chatBack}>
             <ChevronLeft size={20} aria-hidden="true" />
           </Link>
           <div>
-            <b>{personId ? 'Their help, together' : 'Your help, together'}</b>
-            <span>Crew, your people and the control room{eta}</span>
+            <h1>{personId ? `${data?.name}'s help team` : 'Your help team'}</h1>
+            <span>{away}</span>
           </div>
           {help.connectLine && (
             <a className={css.chatCall} href={`tel:${help.connectLine}`}
                aria-label={`Call ${help.driverName ?? 'the driver'}, the driver`}>
-              <Phone size={20} aria-hidden="true" />
+              <Phone size={20} aria-hidden="true" />Call {help.driverName ?? 'the driver'}
             </a>
           )}
         </header>

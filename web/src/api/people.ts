@@ -27,6 +27,8 @@ export interface Person {
   theyShare: Sharing
   youShare: Sharing
   help: HelpInfo | null
+  /** tell the viewer loudly: they asked for help, or their readings need an ambulance (decided by the service) */
+  alarm: boolean
   band: VitalsReading | null
   typed: ReadingInfo | null
   place: Place | null

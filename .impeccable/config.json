@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-13T15:05:47.540Z",
+        "reason": "Claude: Inter is the app's existing font since Nov 2026 and the body font of the approved patient design"
+      }
+    ]
+  }
+}

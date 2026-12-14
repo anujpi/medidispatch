@@ -98,26 +98,29 @@ describe('the hover card', () => {
   })
 })
 
+// the marker of the unit that is out on a trip, found by its label
+const unitMarker = (container: HTMLElement) =>
+  [...container.querySelectorAll('.leaflet-marker-icon')].find((m) => m.textContent === 'ALS-1')!
+
 describe('the control room', () => {
   beforeEach(() => FakeEventSource.install())
 
-  it("shows a unit's card when the mouse is over its fleet row, and hides it after", async () => {
+  it("shows a unit's card when the mouse is over its marker, and hides it after", async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/units/als-1/card': [200, ALS1] }))
-    render(
+    const { container } = render(
       <MemoryRouter initialEntries={['/control']}>
         <AppRoutes />
       </MemoryRouter>,
     )
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(city())))
-    const fleet = within(screen.getByRole('region', { name: 'Fleet' }))
-    const row = fleet.getByText('ALS-1').closest('tr')!
+    const row = unitMarker(container)
 
-    fireEvent.mouseEnter(row)
+    fireEvent.mouseOver(row)
     const card = await screen.findByRole('region', { name: 'Unit als-1' })
     expect(await within(card).findByText('Meena S')).toBeInTheDocument()
 
     vi.useFakeTimers()
-    fireEvent.mouseLeave(row)
+    fireEvent.mouseOut(row)
     act(() => vi.advanceTimersByTime(300))
     vi.useRealTimers()
     expect(screen.queryByRole('region', { name: 'Unit als-1' })).toBeNull()
@@ -125,15 +128,15 @@ describe('the control room', () => {
 
   it('closes the card when the page scrolls (it would point at nothing)', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/units/als-1/card': [200, ALS1] }))
-    render(
+    const { container } = render(
       <MemoryRouter initialEntries={['/control']}>
         <AppRoutes />
       </MemoryRouter>,
     )
     act(() => FakeEventSource.latest().emit('snapshot', JSON.stringify(city())))
-    const row = within(screen.getByRole('region', { name: 'Fleet' })).getByText('ALS-1').closest('tr')!
+    const row = unitMarker(container)
 
-    fireEvent.mouseEnter(row)
+    fireEvent.mouseOver(row)
     expect(await screen.findByRole('region', { name: 'Unit als-1' })).toBeInTheDocument()
 
     fireEvent.scroll(window)

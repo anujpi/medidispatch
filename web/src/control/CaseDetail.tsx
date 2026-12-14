@@ -1,123 +1,258 @@
-import { X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { MessageSquare, MoreHorizontal, Phone, X } from 'lucide-react'
 import { Link } from 'react-router'
-import { getJson } from '../api/client'
-import type { CaseInfo, LiveSnapshot, RiskBand, TripInfo, VitalsReading } from '../api/types'
+import { thread } from '../api/chat'
+import { getJson, postJson } from '../api/client'
+import type { CaseInfo, LiveSnapshot, TripInfo, UnitCard, VitalsReading } from '../api/types'
 import { useDriveMinutes } from '../api/useDriveMinutes'
 import { usePolling } from '../api/usePolling'
-import { TriageTag } from '../components/TriageTag'
-import { VitalsGrid } from '../components/VitalsGrid'
-import { NEED, caseStatus, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, plate, years } from '../labels'
-import type { LatLon } from '../map/routes'
-import styles from '../pages/pages.module.css'
-import css from './control.module.css'
 import { ChatPanel } from '../components/ChatPanel'
-import chat from '../components/chat.module.css'
-import { CaseActions, OutOfService } from './CaseActions'
+import { HandoverView } from '../components/Handover'
+import { journeyStep } from '../components/journey'
+import { VitalsGrid } from '../components/VitalsGrid'
+import { NEED, TRIP_STATUS, UNIT_TYPE, caseStatus, clockTime, minutesBetween, plate, telLink } from '../labels'
+import { Allergy, Address, Calls } from './caseParts'
+import type { Panel } from './context'
+import css from './control.module.css'
+import { Tag } from './Mark'
 import { News2Chip } from './News2Chip'
-
-// what the service sends first for each urgency (LadderResponseDecider)
-const SENT_FOR: Record<RiskBand, string> = { CRITICAL: 'ALS ambulance', HIGH: 'ambulance', MEDIUM: 'nurse', LOW: 'unit' }
+import { canCancel, canSend, primaryOf } from './recommend'
+import { openFor, watchingOrder } from './order'
+import { SendRecommended } from './SendRecommended'
+import { useCall } from './useCall'
 
 /**
- * The picked case, as a drawer over the map (Esc or the cross closes it), its chat always at the bottom: who the patient is, how long they have waited, and every unit on the
- * case with where it is heading, when it should get there, and how to call its driver. The dispatcher's overrides
- * (send a unit or a different one, cancel, take a unit out of service) are here too.
+ * The picked case in the right column, shaped by where it is: no unit yet, the send button first; a unit coming, that
+ * unit; on the way to hospital, the handover and "Patient received"; only watched, two ways to cancel it and see the
+ * next. On a short screen, and in the last two, the chat opens in place of the details.
  */
-export function CaseDetail({ snapshot, openCase, onClose }: {
+export function CaseDetail({ snapshot, openCase: c, stale, onClose, onPick, open, chatOnly, setChat }: {
   snapshot: LiveSnapshot
   openCase: CaseInfo
+  stale: boolean
   onClose: () => void
+  onPick: (caseId: string | null) => void
+  open: (panel: Panel) => void
+  /** the chat was asked for: on a short screen it takes the details' place */
+  chatOnly: boolean
+  setChat: (chat: boolean) => void
 }) {
-  const c = openCase
+  const chat = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (chatOnly) chat.current?.querySelector('input')?.focus()
+  }, [chatOnly])
   // the case's own unit first, then the ones supporting it
   const trips = snapshot.activeTrips.filter((t) => t.caseId === c.id)
     .sort((a, b) => (a.role === 'PRIMARY' ? 0 : 1) - (b.role === 'PRIMARY' ? 0 : 1))
-  const waited = minutesBetween(c.openedAt, snapshot.at)
+  const primary = primaryOf(snapshot, c.id)
+  const transporting = primary?.status === 'TRANSPORTING'
+  const watched = c.status === 'MONITORING'
+  const needsSend = canSend(c) && !primary
+  // it had no unit when it was opened here and has one now
+  const [hadNone] = useState(!primary)
+  const hospital = snapshot.facilities.find((f) => f.id === primary?.hospitalId)
+  const units = trips.length > 0 && (
+    <ul className={css.plainList}>
+      {trips.map((t) => (
+        <UnitOnCase key={t.id} trip={t} snapshot={snapshot} openCase={c} stale={stale}
+                    onMore={() => open({ kind: 'service', unitId: t.unitId })} />
+      ))}
+    </ul>
+  )
   return (
-    <aside className={css.detail} aria-labelledby="detail-title">
-      <div className={css.detailHead}>
+    <aside className={`${css.pane} ${css.right} ${transporting || watched ? css.tuck : ''} ${chatOnly ? css.chatOnly : ''}`}
+           aria-labelledby="detail-title">
+      <div className={css.titleRow}>
         <h2 id="detail-title">{c.patientName ?? c.patientId}</h2>
-        <TriageTag band={c.band} waiting={c.status === 'ALERTED'} />
+        <Tag band={c.band} />
         <News2Chip patientId={c.patientId} />
-        <button type="button" className={`${css.iconButton} ${css.close}`} aria-label="Close" onClick={onClose}>
-          <X size={16} aria-hidden="true" />
-        </button>
+        <button type="button" className={css.icon} aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </div>
-      <div className={css.detailBody}>
-      <dl className={`${styles.details} ${css.detailFacts}`}>
-        <dt>Patient</dt>
-        <dd>{c.age !== null ? `${years(c.age)}${c.sex ? ', ' + c.sex.toLowerCase() : ''}` : 'Unknown'}</dd>
-        <dt>Status</dt>
-        <dd>{caseStatus(c, trips)}</dd>
-        <dt>Opened</dt>
-        <dd>{clockTime(c.openedAt)} <span className={styles.muted}>({waited} min ago)</span></dd>
-      </dl>
-      <h3 className={css.detailSub}>Vitals now</h3>
-      <LatestVitals patientId={c.patientId} />
-      <p className={css.fileLink}><Link to={`/control/patients/${encodeURIComponent(c.patientId)}`}>Open patient file</Link></p>
-      <h3 className={css.detailSub}>Units</h3>
-      {trips.length === 0 && (
-        <p className={css.detailNote}>No unit yet. The nearest free {SENT_FOR[c.band]} is sent as soon as one is available.</p>
-      )}
-      <ul className={css.units}>
-        {trips.map((t) => <UnitOnCase key={t.id} trip={t} snapshot={snapshot} openCase={c} />)}
-      </ul>
-      <CaseActions key={c.id} snapshot={snapshot} openCase={c} />
+      <div className={css.subRow}>
+        <p className={css.soft}>
+          <span>{c.age !== null ? `${c.age}${c.sex ? ', ' + c.sex.toLowerCase() : ''}` : 'Age not on record'}</span>
+          {', opened '}{clockTime(c.openedAt)}, {stale && 'at least '}{openFor(minutesBetween(c.openedAt, snapshot.at))} ago.{' '}
+          <span>{watched ? 'Being watched' : caseStatus(c, trips)}</span>
+        </p>
+        <Link to={`/control/patients/${encodeURIComponent(c.patientId)}`} className={css.link}>Patient file</Link>
       </div>
-      <div className={css.detailChat}>
-        <h3 className={css.detailSub}>Chat</h3>
-        <div className={chat.box}>
-          <ChatPanel key={c.id} caseId={c.id} as="CONTROL" />
-        </div>
+      {!watched && <Progress openCase={c} primary={primary} />}
+      <div className={`${css.scroll} ${css.details}`}>
+        {needsSend && (
+          <SendRecommended key={c.id} snapshot={snapshot} openCase={c} stale={stale}
+                           onOthers={() => open({ kind: 'send', caseId: c.id })} />
+        )}
+        {hadNone && primary && <p className={css.sent} role="status">{plate(primary.unitId)} sent</p>}
+        {!needsSend && units}
+        {transporting && hospital?.phone && (
+          <a className={css.btn} href={telLink(hospital.phone)} title={hospital.phone}>
+            <Phone size={16} aria-hidden="true" />Call the hospital
+          </a>
+        )}
+        {transporting && <HandoverView tripId={primary.id} />}
+        {!transporting && <Calls openCase={c} />}
+        {!transporting && <Address openCase={c} />}
+        <Allergy patientId={c.patientId} />
+        <LatestVitals patientId={c.patientId} now={snapshot.at} stale={stale} />
+        {needsSend && units}
+        {watched && <CancelNext snapshot={snapshot} openCase={c} stale={stale} onPick={onPick} />}
+        {canCancel(c) && !watched && (
+          <div className={css.row}>
+            {canSend(c) && primary && (
+              <button type="button" className={`${css.btn} ${css.grow}`} disabled={stale}
+                      onClick={() => open({ kind: 'send', caseId: c.id })}>Send a different unit<kbd aria-hidden="true">S</kbd></button>
+            )}
+            <button type="button" className={`${css.btn} ${css.danger} ${primary ? '' : css.grow}`} disabled={stale}
+                    onClick={() => open({ kind: 'cancel', caseId: c.id })}>Cancel case<kbd aria-hidden="true">C</kbd></button>
+          </div>
+        )}
+      </div>
+      {transporting && <Received key={primary.id} trip={primary} stale={stale} />}
+      {c.urgentMessage && !chatOnly && <UrgentLine caseId={c.id} />}
+      <button type="button" className={`${css.btn} ${css.chatToggle}`} onClick={() => setChat(!chatOnly)}>
+        <MessageSquare size={16} aria-hidden="true" />
+        {chatOnly ? 'Back to the case' : c.urgentMessage ? 'Open chat, urgent message' : 'Open chat'}
+      </button>
+      <div ref={chat} className={css.chat}>
+        <ChatPanel key={c.id} caseId={c.id} as="CONTROL" off={stale ? 'Sending is off until the feed is back' : undefined} />
       </div>
     </aside>
   )
 }
 
-function UnitOnCase({ trip, snapshot, openCase }: { trip: TripInfo; snapshot: LiveSnapshot; openCase: CaseInfo }) {
+const STEPS = ['Opened', 'Unit sent', 'On scene', 'To hospital', 'Received']
+
+// where the case is, in five steps; a time only where the service tells one
+function Progress({ openCase: c, primary }: { openCase: CaseInfo; primary: TripInfo | undefined }) {
+  const now = journeyStep(c.status, primary?.status) ?? 0
+  const at = [c.openedAt, primary?.assignedAt]
+  return (
+    <ol className={css.progress} aria-label="Progress">
+      {STEPS.map((step, i) => (
+        <li key={step} data-state={i < now ? 'done' : i === now ? 'now' : 'next'} aria-current={i === now ? 'step' : undefined}>
+          {step}{at[i] && i <= now && <small>{clockTime(at[i])}</small>}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+// the hospital has the patient: the same as the crew's complete, asked for here
+function Received({ trip, stale }: { trip: TripInfo; stale: boolean }) {
+  const call = useCall()
+  return (
+    <div className={css.received}>
+      <p className={css.dim}>Only once the hospital has the patient. This closes the case and frees {plate(trip.unitId)}.</p>
+      {call.error && <p role="alert" className={css.error}>{call.error}</p>}
+      <button type="button" className={`${css.btn} ${css.primary} ${css.big}`} disabled={stale || call.busy}
+              onClick={() => call.run(() => postJson(`/api/trips/${encodeURIComponent(trip.id)}/received`, {}))}
+              onKeyDown={(e) => { if (e.repeat) e.preventDefault() }}>
+        Patient received
+      </button>
+    </div>
+  )
+}
+
+const CLOSING = ['readings are normal again', 'spoke to the family']
+
+// a watched case: cancel it, the button's words kept as the reason, and go on to the next one
+function CancelNext({ snapshot, openCase: c, stale, onPick }: {
+  snapshot: LiveSnapshot; openCase: CaseInfo; stale: boolean; onPick: (caseId: string | null) => void
+}) {
+  const call = useCall(() => {
+    const list = watchingOrder(snapshot.openCases)
+    const at = list.findIndex((one) => one.id === c.id)
+    onPick((list[at + 1] ?? list[at - 1])?.id ?? null)
+  })
+  return (
+    <div className={css.stack}>
+      <h3>Close this case and show the next</h3>
+      {CLOSING.map((words) => (
+        <button key={words} type="button" className={`${css.btn} ${css.big}`} disabled={stale || call.busy}
+                onClick={() => call.run(() => postJson(`/api/cases/${encodeURIComponent(c.id)}/cancel`,
+                  { reason: words[0].toUpperCase() + words.slice(1) }))}>
+          Cancel: {words}
+        </button>
+      ))}
+      <p className={css.dim}>The words on the button are kept as the reason. A later reading can open a new case.</p>
+      {call.error && <p role="alert" className={css.error}>{call.error}</p>}
+    </div>
+  )
+}
+
+// on a short screen the chat is closed: its newest urgent line still shows
+function UrgentLine({ caseId }: { caseId: string }) {
+  const chat = usePolling(`urgent|${caseId}`, () => thread(caseId, 0), 5_000)
+  const message = chat.data?.messages.filter((m) => m.urgent).pop()
+  if (!message) return null
+  return <p className={css.urgentLine} title={message.text}>{message.name}: {message.text}</p>
+}
+
+// the newest reading of the last hour, asked every 15 s
+function LatestVitals({ patientId, now, stale }: { patientId: string; now: string; stale: boolean }) {
+  const vitals = usePolling(`latest|${patientId}`,
+    () => getJson<VitalsReading[]>(`/api/patients/${encodeURIComponent(patientId)}/vitals?hours=1`), 15_000)
+  const readings = vitals.data ?? []
+  const latest = readings.length > 0 ? readings[readings.length - 1] : null
+  return (
+    <div>
+      <VitalsGrid latest={latest} size="small" patientId={patientId} />
+      {latest && (
+        <p className={stale ? css.warn : css.dim}>
+          Read {clockTime(latest.timeStamp)}, {minutesBetween(latest.timeStamp, now)} min ago{stale && '. This screen has stopped updating'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function UnitOnCase({ trip, snapshot, openCase, stale, onMore }: {
+  trip: TripInfo; snapshot: LiveSnapshot; openCase: CaseInfo; stale: boolean; onMore: () => void
+}) {
   const unit = snapshot.units.find((u) => u.id === trip.unitId)
   const toHospital = trip.status === 'TRANSPORTING'
   const hospital = snapshot.facilities.find((f) => f.id === trip.hospitalId)
   const target = toHospital ? hospital : openCase
+  const card = usePolling(`card|${trip.unitId}`,
+    () => getJson<UnitCard>(`/api/units/${encodeURIComponent(trip.unitId)}/card`), 60_000)
+  const line = card.data?.connectLine
+  const minutes = useDriveMinutes(trip.id + '|' + trip.status,
+    unit && trip.status !== 'ARRIVED' ? [unit.latitude, unit.longitude] : null,
+    target ? [target.latitude, target.longitude] : null)
   return (
-    <li className={css.unitRow}>
-      <div className={css.unitLine}>
-        <span className={styles.strong}>{plate(trip.unitId)}</span>
-        {unit && <span className={styles.muted}>{UNIT_TYPE[unit.type]}</span>}
-        {trip.role === 'SUPPORT' && <span className={styles.chip}>Support</span>}
-        {unit && target && (
-          <Eta tripKey={trip.id + '|' + trip.status} from={[unit.latitude, unit.longitude]}
-               to={[target.latitude, target.longitude]} />
+    <li className={css.box}>
+      <div className={css.line}>
+        <b>{plate(trip.unitId)}</b>
+        {unit && <span className={css.soft}>{UNIT_TYPE[unit.type]}</span>}
+        {trip.role === 'SUPPORT' && <span className={css.plain}>Support</span>}
+        {trip.status !== 'ARRIVED' && (
+          <span className={css.eta} title="Estimated drive time">
+            {minutes === null ? '…' : <><b>{minutes}</b><small>min</small></>}
+          </span>
         )}
       </div>
-      <div className={css.unitMeta}>
-        {toHospital && hospital ? `To ${hospital.name}` : TRIP_STATUS[trip.status]}
-        {toHospital && trip.needs.length > 0 && <>, needs {trip.needs.map((n) => NEED[n]).join(', ')}</>}
+      <div className={css.line}>
+        <span className={css.soft}>{toHospital && hospital ? `To ${hospital.name}` : TRIP_STATUS[trip.status]}</span>
+        {toHospital && trip.needs.length > 0 && <span className={css.soft}>needs {trip.needs.map((n) => NEED[n]).join(', ')}</span>}
+        {toHospital && hospital && <span className={css.soft}>{hospital.accepting ? 'The hospital is accepting' : 'The hospital is on diversion'}</span>}
+        {unit?.driverName && <span className={css.soft}>{unit.driverName}</span>}
       </div>
-      {unit?.driverName && (
-        // the name only: personal phones no longer leave the service; the unit's connecting line comes with the
-        // hover card (GET /api/units/{id}/card)
-        <span className={css.driver}>{unit.driverName}</span>
+      {trip.role === 'PRIMARY' && (trip.status === 'ASSIGNED' || trip.status === 'EN_ROUTE') && (
+        <p className={css.dim}>You are alerted if the crew does not answer or stops moving.</p>
       )}
-      {!toHospital && <OutOfService unitId={trip.unitId} />}
+      <div className={css.row}>
+        {line
+          ? <a className={`${css.btn} ${css.sm} ${css.grow}`} href={telLink(line)}>
+              <Phone size={14} aria-hidden="true" />Call {plate(trip.unitId)} <span className={css.soft}>{line}</span>
+            </a>
+          : <span className={`${css.dim} ${css.grow}`}>No connecting line yet</span>}
+        {!toHospital && (
+          <button type="button" className={css.icon} disabled={stale} onClick={onMore}
+                  aria-label={`Take ${plate(trip.unitId)} out of service`} title="Take out of service">
+            <MoreHorizontal size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
     </li>
-  )
-}
-
-// the newest reading of the last hour, asked every 15 s
-function LatestVitals({ patientId }: { patientId: string }) {
-  const vitals = usePolling(`latest|${patientId}`,
-    () => getJson<VitalsReading[]>(`/api/patients/${encodeURIComponent(patientId)}/vitals?hours=1`), 15_000)
-  const readings = vitals.data ?? []
-  return <VitalsGrid latest={readings.length > 0 ? readings[readings.length - 1] : null} size="small" patientId={patientId} />
-}
-
-// the drive time to where the unit is going
-function Eta({ tripKey, from, to }: { tripKey: string; from: LatLon; to: LatLon }) {
-  const minutes = useDriveMinutes(tripKey, from, to)
-  return (
-    <span className={css.eta} title="Estimated drive time">
-      {minutes === null ? '…' : <><span className={styles.time}>{minutes}</span><span className={styles.timeUnit}>min</span></>}
-    </span>
   )
 }

@@ -41,7 +41,7 @@ describe('the case chat', () => {
     })
     expect(await screen.findByText('Is the front door open?')).toBeInTheDocument()
     expect(screen.getByText(/ALS-3 has been sent/)).toBeInTheDocument()
-    expect(screen.getByText(/ambulance 6 min away/)).toBeInTheDocument()
+    expect(screen.getByText('Ambulance 6 min away')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 80 4700 2031')
 
     fireEvent.click(screen.getByRole('button', { name: 'Door is open' }))
@@ -97,14 +97,14 @@ describe('the case chat', () => {
 
   it('someone in My people opens the chat from their person screen, with family replies', async () => {
     const appa = { patientId: 'm-3', name: 'Appa', phone: null, theyShare: { location: true, record: false, insurance: false },
-      youShare: { location: true, record: false, insurance: false }, help: HELP, band: null, typed: null, place: null,
+      youShare: { location: true, record: false, insurance: false }, help: HELP, alarm: true, band: null, typed: null, place: null,
       record: null, insurance: null } as Person
     openAt('/patient/m-1/people/m-3', {
       '/api/me/people/m-3': [200, appa],
       '/api/cases/c-1/chat?after=0': [200, { open: true, messages: [SURESH] }],
     })
     fireEvent.click(await screen.findByRole('link', { name: 'Open the chat' }))
-    expect(await screen.findByText('Their help, together')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: "Appa's help team" })).toBeInTheDocument()
     const quick = screen.getByRole('button', { name: 'On my way' })
     expect(within(quick.parentElement!).queryByRole('button', { name: 'I feel worse' })).not.toBeInTheDocument()
   })

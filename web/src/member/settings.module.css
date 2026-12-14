@@ -1,0 +1,24 @@
+/* Settings (board Settings). Patient tokens only. */
+.me, .list { border-radius: var(--radius-lg); background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.me { display: flex; align-items: center; gap: var(--s4); padding: var(--s4); }
+.avatar { display: grid; place-items: center; width: 60px; height: 60px; flex: none; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 20px; }
+.me > div, .row > span { display: grid; gap: 2px; min-width: 0; }
+.me b { font-size: 20px; }
+.me span, .row small { font-size: 15px; color: var(--text-2); }
+.list { overflow: hidden; }
+.row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: var(--s4); min-height: 60px; padding: var(--s2) var(--s4); color: var(--text-1); text-decoration: none; }
+.row + .row { border-top: 1px solid var(--line); }
+.row b { font-size: 17px; }
+.row > svg:first-child { color: var(--companion); }
+.look { display: grid; gap: var(--s3); padding: var(--s4); }
+.look > b { display: flex; align-items: center; gap: var(--s4); font-size: 17px; }
+.look > b svg { color: var(--v-sleep); }
+.leave { position: relative; flex: none; display: grid; }
+.signout { min-height: 48px; flex: none; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-1); font: inherit; font-weight: 700; cursor: pointer; }
+.signout:active { transform: scale(.97); }
+
+.record { margin: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.record > div { display: flex; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); }
+.record > div + div { border-top: 1px solid var(--line); }
+.record dt { color: var(--text-2); }
+.record dd { margin: 0; font-weight: 600; text-align: right; }

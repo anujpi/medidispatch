@@ -22,9 +22,16 @@ import java.time.Instant;
  * @param patientName the patient's name, or {@code null} for an anonymous patient
  * @param age         the patient's age, or {@code null}
  * @param sex         the patient's sex, or {@code null}
+ * @param address     the address the patient typed at sign-up, or {@code null}; live snapshot only
+ * @param phone       the patient's number as {@code +91...}, ready for a {@code tel:} link, or {@code null}; live
+ *                    snapshot only
+ * @param askedForHelp  the patient pressed the help button in the app
+ * @param urgentMessage the case chat has an urgent message no operator has answered yet; live snapshot only
+ *                      ({@code false} everywhere else)
  */
 public record CaseInfo(String id, String patientId, CaseStatus status, RiskBand band, Instant openedAt,
-                       double latitude, double longitude, String patientName, Integer age, Sex sex) {
+                       double latitude, double longitude, String patientName, Integer age, Sex sex,
+                       String address, String phone, boolean askedForHelp, boolean urgentMessage) {
 
     /**
      * Copies the fields out of a live engine case and its patient. Call it while holding the
@@ -38,6 +45,21 @@ public record CaseInfo(String id, String patientId, CaseStatus status, RiskBand 
         PersonDetails who = patient.details().orElse(null);
         return new CaseInfo(c.id(), c.patientId(), c.status(), c.band(), c.openedAt(),
                 patient.location().latitude(), patient.location().longitude(),
-                who == null ? null : who.name(), who == null ? null : who.age(), who == null ? null : who.sex());
+                who == null ? null : who.name(), who == null ? null : who.age(), who == null ? null : who.sex(),
+                null, null, c.askedForHelp(), false);
+    }
+
+    /**
+     * Adds what only the control room's live picture carries. Every other answer leaves these empty, so a device,
+     * crew or hospital that can read a case learns no contact or chat detail from it.
+     *
+     * @param address       the typed address, or {@code null}
+     * @param phone         the number ready for a {@code tel:} link, or {@code null}
+     * @param urgentMessage an urgent chat message is waiting for an operator
+     * @return a copy with the three filled in
+     */
+    CaseInfo withControlRoomFields(String address, String phone, boolean urgentMessage) {
+        return new CaseInfo(id, patientId, status, band, openedAt, latitude, longitude, patientName, age, sex,
+                address, phone, askedForHelp, urgentMessage);
     }
 }

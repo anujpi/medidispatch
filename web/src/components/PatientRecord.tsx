@@ -12,7 +12,12 @@ const RECORD_POLL_MS = 60_000
  * conditions, medicines, then the blood group. With {@code reports}, the patient's reports follow (the patient file).
  * Loading, nothing recorded and not reachable each read differently; the last two say to ask about allergies.
  */
-export function PatientRecord({ patientId, reports }: { patientId: string; reports?: boolean }) {
+export function PatientRecord({ patientId, reports, noAllergies }: {
+  patientId: string
+  reports?: boolean
+  /** where the allergies already stand on their own above */
+  noAllergies?: boolean
+}) {
   const record = usePolling(`record|${patientId}`,
     () => getJson<MedicalRecordInfo>(`/api/patients/${encodeURIComponent(patientId)}/record`), RECORD_POLL_MS)
 
@@ -30,6 +35,7 @@ export function PatientRecord({ patientId, reports }: { patientId: string; repor
 
   return (
     <dl className={css.record} aria-label="Medical record">
+      {!noAllergies && <>
       <dt>Allergies</dt>
       <dd>
         {r.allergies.length === 0 && <span className={css.none}>None recorded</span>}
@@ -41,6 +47,7 @@ export function PatientRecord({ patientId, reports }: { patientId: string; repor
           </ul>
         )}
       </dd>
+      </>}
       {r.spo2TargetLowered && (
         <>
           <dt>Oxygen</dt>

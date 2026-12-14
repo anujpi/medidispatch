@@ -5,17 +5,26 @@ import { KIND_NAMES, UNITS, verdict, type Level } from './readingVerdict'
 // a member reads "Oxygen", not "SpO2"
 const WORD: Record<string, string> = { hr: 'Heart', rr: 'Breathing', spo2: 'Oxygen', bp: 'Blood pressure', temp: 'Temperature' }
 
+/** The headline for someone with `alarm` set: they pressed for help, or their band raised it. */
+export function alarmTitle(p: Person): string {
+  const first = p.name.split(' ')[0]
+  if (p.help?.askedForHelp) return `${first} asked for help`
+  return p.help?.unitId ? `An ambulance is going to ${first}` : `${first} needs an ambulance`
+}
+
 /** How much someone in your circle needs you now: words for their row, and a rank to sort by (0 first). */
 export interface Attention { level: Level; words: string; rank: number }
 
 /**
- * A call for help first; then a band reading outside normal; then a typed reading that isn't normal; else all well.
+ * An alarm (a call for help, or their band needing an ambulance) first; then a band reading outside normal; then a typed reading that isn't normal; else all well.
  * Worked out here from raw values, like the Vitals tab, so the words match everywhere in the app.
  */
 export function attention(p: Person): Attention {
-  if (p.help?.askedForHelp) {
-    const eta = p.help.etaMinutes
-    return { level: 'danger', rank: 0, words: eta != null ? `Asked for help, ${eta} min away` : 'Asked for help' }
+  if (p.alarm) {
+    const eta = p.help?.etaMinutes
+    const words = p.help?.askedForHelp ? (eta != null ? `Asked for help, ${eta} min away` : 'Asked for help')
+      : eta != null ? `Ambulance on its way, ${eta} min` : 'Their band raised an alarm'
+    return { level: 'danger', rank: 0, words }
   }
   if (p.band) {
     for (const sign of VITAL_SIGNS) {

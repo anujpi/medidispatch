@@ -39,6 +39,16 @@ public record HelpInfo(String caseId, CaseStatus status, RiskBand band, boolean 
                        String unitId,
                        AssignmentStatus tripStatus, Long etaMinutes, String hospitalName, String hospitalPhone,
                        Double hospitalLatitude, Double hospitalLongitude,
-                       double patientLatitude, double patientLongitude, Double unitLatitude, Double unitLongitude,
+                       Double patientLatitude, Double patientLongitude, Double unitLatitude, Double unitLongitude,
                        String driverName, String connectLine, Instant at) {
+
+    /**
+     * For someone who may know help is coming but not where: a circle member without the location.
+     *
+     * @return the same, with every position left out
+     */
+    HelpInfo withoutPositions() {
+        return new HelpInfo(caseId, status, band, askedForHelp, unitType, unitId, tripStatus, etaMinutes, hospitalName,
+                hospitalPhone, null, null, null, null, null, null, driverName, connectLine, at);
+    }
 }

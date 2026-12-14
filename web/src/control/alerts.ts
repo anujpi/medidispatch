@@ -35,6 +35,9 @@ export function conditions(s: LiveSnapshot): Map<string, Condition> {
           { level: 'critical', text: `${name} has waited ${waited} min for a unit`, caseId: c.id })
       }
     }
+    if (c.urgentMessage) {
+      found.set('urgent:' + c.id, { level: 'critical', text: `Urgent message about ${name}`, caseId: c.id })
+    }
   }
   for (const u of s.units) {
     if (u.status === 'OFFLINE') {
@@ -51,14 +54,15 @@ export function conditions(s: LiveSnapshot): Map<string, Condition> {
 
 /**
  * The new alerts in this picture: conditions the previous picture did not have. On the first picture (previous is
- * null) everything is already on screen in the lists, so only a critical patient left waiting is raised.
+ * null) everything is already on screen in the lists, so only a critical patient left waiting, or an urgent message, is
+ * raised.
  *
  * @returns the new alerts, newest-first order is up to the caller
  */
 export function freshAlerts(previous: Set<string> | null, now: Map<string, Condition>, at: string): Alert[] {
   const fresh: Alert[] = []
   for (const [key, condition] of now) {
-    const isNew = previous === null ? key.startsWith('late:') : !previous.has(key)
+    const isNew = previous === null ? key.startsWith('late:') || key.startsWith('urgent:') : !previous.has(key)
     if (isNew) {
       fresh.push({ ...condition, id: key + '@' + at, at })
     }
@@ -88,8 +92,9 @@ export function useAlerts(snapshot: LiveSnapshot | null) {
     acknowledge: (id: string) => {
       setState((before) => ({ ...before, alerts: before.alerts.filter((a) => a.id !== id) }))
     },
-    acknowledgeAll: () => {
-      setState((before) => ({ ...before, alerts: [] }))
+    // critical alerts are acknowledged one at a time: there is deliberately no way to wipe them together
+    acknowledgeWarnings: () => {
+      setState((before) => ({ ...before, alerts: before.alerts.filter((a) => a.level === 'critical') }))
     },
   }
 }

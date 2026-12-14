@@ -11,10 +11,10 @@ const PATIENT = { token: 'pat', role: 'PATIENT', facilityId: null, unitId: null,
   expiresAt: '2999-01-01T00:00:00Z' } as const
 const NONE = { location: false, record: false, insurance: false }
 const RAVI: Person = { patientId: 'm-2', name: 'Ravi Kumar', phone: '9845022222', theyShare: { ...NONE, location: true },
-  youShare: NONE, help: null, band: null, typed: null, place: { latitude: 12.93, longitude: 77.58, at: null, help: false },
+  youShare: NONE, help: null, alarm: false, band: null, typed: null, place: { latitude: 12.93, longitude: 77.58, at: null, help: false },
   record: null, insurance: null }
 const APPA = { ...RAVI, patientId: 'm-3', name: 'Appa', place: { latitude: 12.94, longitude: 77.57, at: '2026-12-06T08:00:00Z', help: true },
-  help: { askedForHelp: true, etaMinutes: 6 } } as Person
+  alarm: true, help: { askedForHelp: true, etaMinutes: 6 } } as Person
 
 function openAt(path: string, answers: Record<string, [number, unknown]>) {
   const fetch = fakeFetch(answers)
@@ -33,7 +33,8 @@ describe('my people', () => {
   it('lists whoever needs you first, and says who wants to add you', async () => {
     openAt('/patient/m-1/people', { '/api/me/people': [200, [RAVI, APPA]],
       '/api/me/invites': [200, { sent: [], received: [{ id: 'i-1', fromId: 'm-9', fromName: 'Priya Rao', phone: '', at: '' }] }] })
-    const rows = await screen.findAllByRole('link', { name: /Ravi Kumar|Appa/ })
+    expect(await screen.findByRole('link', { name: /Appa asked for help/ })).toHaveTextContent('Ambulance 6 min away')
+    const rows = within(screen.getByRole('list')).getAllByRole('link')
     expect(rows[0]).toHaveTextContent('Asked for help, 6 min away')
     expect(rows[1]).toHaveTextContent('All well')
     expect(screen.getByRole('region', { name: 'Invite from Priya Rao' })).toBeInTheDocument()
@@ -51,8 +52,8 @@ describe('my people', () => {
     expect(screen.queryByRole('heading', { name: 'Medical record' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Call Ravi' })).toHaveAttribute('href', 'tel:9845022222')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Medical record' }))
-    expect(screen.getByRole('button', { name: 'Medical record' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('switch', { name: 'Medical record' }))
+    expect(screen.getByRole('switch', { name: 'Medical record' })).toHaveAttribute('aria-checked', 'true')
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/me/people/m-2/sharing', expect.anything()))
     const put = fetch.mock.calls.find(([p]) => p === '/api/me/people/m-2/sharing')![1]!
     expect(JSON.parse(String(put.body))).toEqual({ location: false, record: true, insurance: false })
@@ -62,7 +63,7 @@ describe('my people', () => {
     const fetch = openAt('/patient/m-1/people/m-2', { '/api/me/people/m-2': [200, RAVI], '/api/me/people': [200, []],
       '/api/me/invites': [200, { sent: [], received: [] }] })
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Ravi' }))
-    const confirm = screen.getByRole('group', { name: 'Remove Ravi?' })
+    const confirm = screen.getByRole('dialog', { name: 'Remove Ravi?' })
     fireEvent.click(within(confirm).getByRole('button', { name: 'Yes, remove' }))
     await waitFor(() => expect(fetch.mock.calls.some(([p, init]) => p === '/api/me/people/m-2' && init?.method === 'DELETE')).toBe(true))
     expect(await screen.findByRole('heading', { name: 'My people' })).toBeInTheDocument()
@@ -73,7 +74,7 @@ describe('my people', () => {
       age: 68, sex: 'FEMALE', emergencyContact: null }], '/api/patients/m-1/vitals?hours=1': [200, []],
       '/api/me/people': [200, [APPA, RAVI]] })
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Appa asked for help, help 6 min away')
+    expect(alert).toHaveTextContent('Appa asked for help, 6 min away')
     expect(alert).toHaveAttribute('href', '/patient/m-1/people/m-3')
   })
 })
@@ -91,10 +92,10 @@ describe('adding a person', () => {
     const invite = screen.getByRole('button', { name: 'Invite' })
     expect(invite).toBeDisabled()
     fireEvent.change(screen.getByLabelText('Their phone number'), { target: { value: '98450 22222' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Medical record' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Medical record' }))
     fireEvent.click(invite)
 
-    expect(await screen.findByRole('status')).toHaveTextContent('sign in with 98450 22222')
+    expect(await screen.findByRole('status')).toHaveTextContent('open the app with +91 98450 22222')
     const post = fetch.mock.calls.find(([p, init]) => p === '/api/me/invites' && init?.method === 'POST')![1]!
     expect(JSON.parse(String(post.body))).toEqual({ phone: '9845022222', location: true, record: true, insurance: false })
     expect(screen.getByRole('button', { name: 'Invite another' })).toBeInTheDocument()
@@ -112,8 +113,7 @@ describe('adding a person', () => {
       '/api/me/invites': [200, { sent: [], received: [{ id: 'i-7', fromId: 'm-9', fromName: 'Priya Rao', phone: '', at: '' }] }],
       '/api/me/invites/i-7/accept': [204, undefined] })
     const card = await screen.findByRole('region', { name: 'Invite from Priya Rao' })
-    fireEvent.click(within(card).getByRole('button', { name: 'Accept…' }))
-    fireEvent.click(within(card).getByRole('button', { name: 'Insurance' }))
+    fireEvent.click(within(card).getByRole('switch', { name: 'Insurance' }))
     fireEvent.click(within(card).getByRole('button', { name: 'Accept' }))
     await waitFor(() => expect(fetch.mock.calls.some(([p]) => p === '/api/me/invites/i-7/accept')).toBe(true))
     const body = fetch.mock.calls.find(([p]) => p === '/api/me/invites/i-7/accept')![1]!.body

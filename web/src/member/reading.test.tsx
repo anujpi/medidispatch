@@ -35,37 +35,37 @@ describe('adding a reading', () => {
 
   it('asks when a blood sugar was taken, says what it means, and saves it', async () => {
     const fetch = openAt('/patient/m-1/vitals/add')
-    fireEvent.change(screen.getByLabelText('Blood sugar'), { target: { value: '118' } })
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Blood sugar, mg/dL'), { target: { value: '118' } })
+    expect(screen.getByRole('button', { name: 'Save reading' })).toBeDisabled()
 
     fireEvent.click(screen.getByLabelText('Fasting'))
     expect(screen.getByRole('status')).toHaveTextContent('A little high, keep an eye on it')
-    expect(screen.getByText('Typed by you')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save reading' }))
 
     await waitFor(() => expect(sent(fetch, '/api/me/readings')).toBeDefined())
     expect(JSON.parse(String(sent(fetch, '/api/me/readings')!.body)))
       .toEqual({ kind: 'BLOOD_SUGAR', value: 118, timing: 'FASTING' })
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Add a reading' })).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { name: 'Reading saved' })).toBeInTheDocument()
   })
 
   it('offers the help button for a dangerous value but sends nothing by itself', () => {
     const fetch = openAt('/patient/m-1/vitals/add?k=oxygen')
-    fireEvent.change(screen.getByLabelText('Oxygen'), { target: { value: '89' } })
+    fireEvent.change(screen.getByLabelText('Oxygen, %'), { target: { value: '89' } })
     expect(screen.getByRole('status')).toHaveTextContent('Low. Get help now')
     expect(screen.getByRole('button', { name: 'Hold for help' })).toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
+    // only looked (for an open case), nothing sent
+    expect(fetch.mock.calls.filter(([, init]) => init?.method !== 'GET')).toEqual([])
   })
 
   it('takes both blood pressure numbers and sends the photo after the reading', async () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
     const fetch = openAt('/patient/m-1/vitals/add?k=bp')
-    fireEvent.change(screen.getByLabelText('Upper'), { target: { value: '128' } })
-    fireEvent.change(screen.getByLabelText('Lower'), { target: { value: '82' } })
+    fireEvent.change(screen.getByLabelText('Top number'), { target: { value: '128' } })
+    fireEvent.change(screen.getByLabelText('Bottom number'), { target: { value: '82' } })
     fireEvent.change(screen.getByLabelText('Photo of the meter'),
       { target: { files: [new File(['x'], 'meter.jpg', { type: 'image/jpeg' })] } })
     expect(screen.getByText('Photo attached')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save reading' }))
 
     await waitFor(() => expect(sent(fetch, '/api/me/readings/r-1/photo')).toBeDefined())
     expect(JSON.parse(String(sent(fetch, '/api/me/readings')!.body)))
@@ -78,7 +78,7 @@ describe('adding a reading', () => {
   it('asks how you slept when you have no band', async () => {
     const fetch = openAt('/patient/m-1/vitals/add?k=sleep')
     fireEvent.click(screen.getByLabelText('Well'))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save reading' }))
 
     await waitFor(() => expect(sent(fetch, '/api/me/sleep')).toBeDefined())
     const body = JSON.parse(String(sent(fetch, '/api/me/sleep')!.body))

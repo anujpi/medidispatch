@@ -1,28 +1,47 @@
-/* Asking for help (design screens 11 and 12): the hold button, the red countdown, and "Help is coming".
-   Motion: the hold ring fills over --hold-ms, the countdown ring winds down by the second, the tick pops, the home dot
-   breathes; all off under reduced motion (the countdown still counts). */
+/* Asking for help (design screens Hold, Help*): the hold button, the countdown, and "Help is coming". Red is for help
+   only. Motion: the hold fills over --hold-ms, the countdown ring winds down by the second, the tick pops, the search
+   rings spread; all off under reduced motion (the countdown still counts). */
+
+.holdWrap { position: relative; margin-top: auto; width: 100%; display: flex; flex-direction: column; }
+
+/* above the button while it is held */
+.holdCard {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 16px);
+  z-index: 3;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-lg, 22px);
+  background: var(--surface-3, var(--surface-2));
+  color: var(--text-1, var(--text));
+  text-align: center;
+  box-shadow: var(--shadow-lift);
+}
+.holdCard > span { height: 6px; border-radius: 99px; background: var(--ground, var(--bg)); overflow: hidden; }
+.holdCard > span > span { display: block; height: 100%; background: currentColor; animation: fill var(--hold-ms) linear forwards; }
 
 .hold {
   position: relative;
   overflow: hidden;
-  margin-top: auto;
-  height: 60px;
+  height: 64px;
   border: none;
-  border-radius: 30px;
+  border-radius: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  background: var(--critical);
+  background: linear-gradient(180deg, var(--help, var(--critical)), var(--help-deep, var(--critical)));
   color: #fff;
   font: inherit;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
-  animation: halo 2.4s ease-in-out infinite;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .3);
   transition: transform .12s;
 }
 
@@ -33,10 +52,10 @@
   inset: 0;
   transform-origin: left;
   transform: scaleX(0);
-  background: rgba(0, 0, 0, .22);
+  background: rgba(0, 0, 0, .25);
 }
 
-.holding { transform: scale(.98); }
+.holding { transform: scale(.98); outline: 3px solid var(--text-1, var(--text)); outline-offset: 2px; }
 
 .holding .holdFill {
   transform: scaleX(1);
@@ -51,39 +70,126 @@
   clip: rect(0 0 0 0);
 }
 
-/* ---- the countdown ---- */
-.red {
-  min-height: 100vh;
+/* ---- shared pieces: the 108 bar, buttons, cards ---- */
+.bar108 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  align-self: stretch;
   box-sizing: border-box;
-  padding: 64px 24px calc(28px + env(safe-area-inset-bottom));
+  padding: 8px 16px;
+  background: var(--watch-tint);
+  color: var(--text-1);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.bar108 svg { color: var(--watch); flex: none; }
+.bar108 b { text-decoration: underline; text-underline-offset: 3px; }
+
+.redBtn, .accentBtn, .outlineBtn, .quiet {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  flex: none;
+  padding: 0 20px;
+  border-radius: 28px;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform .12s;
+}
+.redBtn { background: linear-gradient(180deg, var(--help), var(--help-deep)); color: #fff; border: 0; }
+.accentBtn { background: var(--accent); color: var(--on-accent); border: 0; }
+.outlineBtn { background: transparent; color: var(--text-1); border: 2px solid var(--help); }
+.quiet { background: var(--surface-2); color: var(--text-1); min-height: 52px; font-size: 16px; }
+.redBtn:active, .accentBtn:active, .outlineBtn:active, .quiet:active { transform: scale(.97); }
+.redBtn:disabled, .quiet:disabled { opacity: .6; }
+.redBtn:focus-visible, .accentBtn:focus-visible, .outlineBtn:focus-visible, .quiet:focus-visible,
+.textLink:focus-visible, .bar108:focus-visible, .roundBtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.textLink {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  color: var(--text-1);
+  font-size: 15px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.card {
+  align-self: stretch;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  text-align: left;
+}
+.card .quiet { margin: 0 6px 6px; width: calc(100% - 12px); min-height: 44px; }
+.cardRow { display: flex; gap: 14px; align-items: center; padding: 14px 16px; }
+.cardRow > svg { flex: none; }
+.cardRow div { display: grid; gap: 2px; }
+.cardRow span { color: var(--text-2); font-size: 15px; line-height: 1.4; }
+.okIcon { color: var(--ok); }
+.watchIcon { color: var(--watch); }
+
+.contact { align-self: stretch; display: flex; align-items: center; gap: 12px; text-align: left; }
+.contact p { flex: 1; margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
+.contact .quiet { width: auto; min-height: 48px; padding: 0 16px; font-size: 15px; }
+
+/* ---- full screens: the countdown and how it ended ---- */
+.screen {
+  max-width: 460px;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 0 24px calc(16px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
-  background: var(--critical);
-  color: #fff;
+  gap: 16px;
+  background: var(--ground);
+  color: var(--text-1);
   text-align: center;
 }
+.screen > .bar108 { margin: 0 -24px; }
+.screen h1 { margin: 8px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.sub { max-width: 320px; margin: 0; color: var(--text-2); font-size: 18px; font-weight: 600; line-height: 1.45; }
+.actions { align-self: stretch; margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+.mascot { margin-top: 96px; }
 
-.red h1 {
-  margin: 0;
-  font-size: 28px;
-  letter-spacing: -0.02em;
+.failed { flex: 1; align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding-top: 24px; text-align: left; }
+.failed h1 { font-size: 32px; }
+.failed > svg { margin-top: 48px; }
+
+.roundBtn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-1);
+  cursor: pointer;
 }
-
-.red p {
-  max-width: 320px;
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.spaced { margin-top: 100px !important; }
 
 .timer {
   position: relative;
   width: 220px;
   height: 220px;
+  flex: none;
 }
 
 .timer b {
@@ -92,97 +198,36 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 84px;
-  letter-spacing: -0.04em;
+  color: #fff;
+  font-size: 72px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 .timerBack,
 .timerLeft {
   fill: none;
-  stroke-width: 12;
+  stroke-width: 16;
 }
 
-.timerBack { stroke: rgba(255, 255, 255, .22); }
+.timerBack { stroke: var(--surface-2); }
+.timerDisc { fill: var(--help-deep); }
 
 .timerLeft {
-  stroke: #fff;
+  stroke: var(--help);
   stroke-linecap: round;
   transition: stroke-dashoffset 1s linear;
 }
 
-.white {
-  margin-top: auto;
-  width: 100%;
-  max-width: 420px;
-  height: 60px;
-  border: none;
-  border-radius: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2);
-  background: #fff;
-  color: #a12a2e;
-  font: inherit;
-  font-size: 18px;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-  transition: transform .12s;
-}
-
-.white:active { transform: scale(.97); }
-
-/* the second choice on the red screen: there, but quieter than the white one */
-.outline {
-  width: 100%;
-  max-width: 420px;
-  height: 52px;
-  margin-top: 12px;
-  border: 2px solid rgba(255, 255, 255, .7);
-  border-radius: 26px;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.outline:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.outline:disabled { opacity: .6; }
-
-/* where help is going, right under the count */
-.goingTo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .16);
-  font-weight: 600;
-}
-
-.plain {
-  min-height: 44px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .tick {
-  margin-top: 80px;
+  margin-top: 96px;
   width: 96px;
   height: 96px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
-  color: var(--critical-ink);
+  background: var(--ok);
+  color: var(--on-ok);
   animation: pop .3s ease-out;
 }
 
@@ -240,6 +285,9 @@
   transition: transform .4s ease-out;
 }
 
+.track .mapHome span { border-color: var(--mark); background: var(--text-1); }
+.track .mapLine { stroke: var(--mark); }
+
 /* the destination hospital, once you are picked up */
 .mapHospital span {
   width: 26px;
@@ -283,7 +331,7 @@
 
 .round {
   position: absolute;
-  top: calc(var(--s5) + env(safe-area-inset-top));
+  top: calc(68px + env(safe-area-inset-top));
   left: var(--s4);
   z-index: 500;
   width: 44px;
@@ -291,12 +339,17 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-1);
+  box-shadow: var(--shadow);
 }
 
-/* the sheet: the theme's surface, square-ish corners, no animation so it is simply there */
+.track > .bar108 { position: absolute; top: 0; left: 0; right: 0; z-index: 600; padding-top: calc(8px + env(safe-area-inset-top)); }
+
+/* looking for a unit: rings spread from your dot */
+.track[data-searching] .mapHome span { animation: search 2.4s ease-out infinite; }
+
 .sheet {
   position: absolute;
   left: 0;
@@ -304,15 +357,16 @@
   bottom: 0;
   z-index: 500;
   max-width: 460px;
-  max-height: 70vh;
+  max-height: calc(100dvh - 64px);
   box-sizing: border-box;
   margin: 0 auto;
   padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border-radius: 18px 18px 0 0;
-  box-shadow: 0 -2px 16px rgba(0, 0, 0, .12);
+  background: var(--surface-1);
+  border-radius: 24px 24px 0 0;
+  border-top: 1px solid var(--line);
+  box-shadow: var(--shadow-lift);
   touch-action: none;
   will-change: transform;
   transition: transform .34s cubic-bezier(.2, .9, .3, 1);
@@ -326,33 +380,16 @@
   right: 0;
   top: 100%;
   height: 80px;
-  background: var(--surface);
+  background: var(--surface-1);
 }
 
 /* following the finger: no easing, or it lags behind */
 .sheetDragging { transition: none; }
 
-.sos {
-  position: absolute;
-  top: -52px;
-  left: var(--s4);
-  height: 40px;
-  padding: 0 14px 0 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 20px;
-  background: var(--surface);
-  color: var(--critical-ink);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
-  font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
 .handle {
   align-self: stretch;
   height: 22px;
+  flex: none;
   padding: 0;
   border: 0;
   background: none;
@@ -363,9 +400,9 @@
 
 .handle span {
   width: 36px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line-strong);
+  height: 5px;
+  border-radius: 99px;
+  background: var(--surface-3);
 }
 
 /* the part that shows when the sheet is pulled up */
@@ -374,185 +411,71 @@
   flex-direction: column;
 }
 
-.statusBlock {
-  padding: 10px 18px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-bottom: 1px solid var(--soft);
-}
+.statusBlock { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+.statusBlock h1 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.3; }
+.big { font-size: 44px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.tips { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
+.waited { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.statusBlock h1 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-/* the one thing to do now, standing still so it can be read; the rest are listed when the sheet is pulled up */
-.tips {
-  margin: 0;
-  color: var(--grey);
-  font-size: 14px;
-  line-height: 20px;
-}
+.sheetBody { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
 
 .tipList {
   margin: 0;
-  padding: 12px 18px 12px 38px;
-  border-top: 1px solid var(--soft);
-  color: var(--grey);
+  padding-left: 20px;
+  color: var(--text-2);
   font-size: 14px;
   line-height: 22px;
 }
 
-.progress {
-  height: 6px;
-  border-radius: 2px;
-  background: var(--soft);
-  overflow: hidden;
-}
-
-.progress span {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--accent);
-  transition: width 1.8s linear;
-}
-
-/* the four steps under the bar, the current one dark */
-.stages {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--fs-xs);
-  color: var(--grey);
-}
-.stages [data-done] { color: var(--text-2); }
-.stages [data-at] { color: var(--text); font-weight: 600; }
-
-.crew {
-  padding: 14px 18px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.who {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.who > span { font-size: var(--fs-sm); color: var(--grey); }
-.who > span:first-child { font-size: 14px; }
-
-.plate {
-  font-size: 24px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.vehicle {
-  position: relative;
-  width: 92px;
-  height: 56px;
+.crew { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.avatar {
+  width: 52px;
+  height: 52px;
   flex: none;
-}
-
-.vehicle svg { position: absolute; right: 0; top: 6px; }
-
-.vehicle span {
-  position: absolute;
-  left: 0;
-  top: 4px;
-  width: 44px;
-  height: 44px;
-  box-sizing: border-box;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 3px solid var(--surface);
-  background: color-mix(in srgb, var(--v-oxygen) 16%, var(--surface));
-  color: var(--v-oxygen);
-  font-size: 16px;
+  background: var(--companion);
+  color: var(--on-accent);
+  font-size: 18px;
   font-weight: 700;
 }
+.who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.who span { color: var(--text-2); font-size: 15px; }
 
-.talk {
-  padding: 0 18px 14px;
-  display: flex;
-  gap: 10px;
-}
-
-.pill {
-  height: 48px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-radius: 24px;
-  background: var(--soft);
-  color: var(--text);
+.plate {
+  padding: 2px 10px;
+  border: 2px solid var(--text-2);
+  border-radius: 8px;
   font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-  transition: transform .12s ease-out;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.pill { flex: 1; min-width: 0; padding: 0 18px; white-space: nowrap; overflow: hidden; }   /* one line, always inside the pill; the full name is in its label */
+.progress { display: flex; gap: 8px; }
+.progress span { flex: 1; height: 6px; border-radius: 99px; background: var(--surface-3); }
+.progress span[data-on] { background: var(--mark); }
+.stages { margin: 8px 0 0; padding: 0; list-style: none; display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; color: var(--text-3); }
+.stages [data-on] { color: var(--text-1); }
 
-.row {
-  min-height: 52px;
-  padding: 0 18px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
+.talk { display: flex; gap: 12px; }
+.talk > * { flex: 1; min-width: 0; padding: 0 14px; white-space: nowrap; overflow: hidden; }
+
+/* "cancel the ambulance?": a sheet over the dimmed map */
+.cancelSheet {
+  width: 100%;
+  max-width: 460px;
+  margin: auto auto 0;
+  padding: 16px 0 env(safe-area-inset-bottom);
   border: 0;
-  border-top: 1px solid var(--soft);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 15px;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color .12s;
+  border-radius: 24px 24px 0 0;
+  background: var(--surface-1);
+  color: var(--text-1);
 }
-
-.row span { flex: 1; }
-.row > svg:last-child:not(:first-child) { color: var(--muted); }
-.row:active { background: var(--soft); }
-.pill:active, .sos:active, .round:active { transform: scale(.95); }
-
-.confirm {
-  margin: 0 18px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  padding: var(--s3);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--critical) 10%, var(--surface));
-}
-
-.confirm p { margin: 0; font-size: var(--fs-md); }
-
-.cancelYes,
-.keep {
-  height: 46px;
-  border: 0;
-  border-radius: 24px;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.cancelYes { background: var(--critical); color: #fff; }
-.keep { background: var(--surface); color: var(--text); }
+.cancelSheet::backdrop { background: var(--scrim); }
+.cancelSheet h2 { margin: 0; font-size: 26px; }
+.cancelSheet p { margin: 0; color: var(--text-2); font-size: 17px; line-height: 1.45; }
 
 .back {
   align-self: center;
@@ -563,13 +486,11 @@
 }
 
 .problem {
-  margin: 0 18px;
+  margin: 0;
   color: var(--critical-ink);
   font-size: var(--fs-sm);
   font-weight: 600;
 }
-
-.page .problem { margin: 0; }
 
 .muted {
   display: flex;
@@ -578,21 +499,24 @@
   color: var(--muted);
 }
 
-@keyframes halo {
-  0%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--critical) 14%, transparent); }
-  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--critical) 8%, transparent); }
-}
+@keyframes fill { from { width: 0; } to { width: 100%; } }
 
 @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @keyframes breathe {
-  from { box-shadow: 0 1px 4px rgba(0, 0, 0, .3), 0 0 0 0 rgba(28, 27, 25, .35); }
-  to { box-shadow: 0 1px 4px rgba(0, 0, 0, .3), 0 0 0 18px transparent; }
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mark, var(--text)) 45%, transparent); }
+  to { box-shadow: 0 0 0 18px transparent; }
+}
+
+@keyframes search {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mark) 60%, transparent), 0 0 0 0 color-mix(in srgb, var(--mark) 40%, transparent); }
+  to { box-shadow: 0 0 0 60px transparent, 0 0 0 110px transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hold, .tick, .mapHome span { animation: none; }
-  .timerLeft, .white, .hold, .mapUnit svg, .progress span, .sheet, .pill, .row { transition: none; }
+  .hold, .tick, .mapHome span, .track[data-searching] .mapHome span, .holdCard > span > span { animation: none; }
+  .holdCard > span > span { width: 100%; }
+  .timerLeft, .redBtn, .accentBtn, .outlineBtn, .quiet, .hold, .mapUnit svg, .sheet { transition: none; }
   /* the hold fill is progress, not decoration: it stays, as a slow change in place (beats base.css's blanket rule) */
   .holding .holdFill { transition: transform var(--hold-ms) linear !important; }
 }
@@ -602,32 +526,28 @@
 .chatPage > section { flex: 1; min-height: 0; }
 .chatNone { margin: auto; padding: var(--s5); color: var(--text-2); text-align: center; }
 .chatHead {
-  display: flex; align-items: center; gap: 10px; padding: calc(var(--s4) + env(safe-area-inset-top)) var(--s4) var(--s3);
-  background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px; padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
 }
 .chatHead > div { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.chatHead b { font-size: 16px; }
-.chatHead span { font-size: var(--fs-xs); color: var(--text-2); }
+.chatHead h1 { margin: 0; font-size: 18px; }
+.chatHead span { font-size: 14px; font-weight: 600; color: var(--text-2); }
 .chatBack, .chatCall {
-  width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--text);
+  min-width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 24px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-1);
+  font-size: 15px; font-weight: 700; text-decoration: none;
 }
-.chatCall { background: var(--ok); color: #fff; }
+.chatCall { padding: 0 14px; height: 48px; }
+.chatNote { margin: 0; text-align: center; font-size: 15px; color: var(--text-2); }
 
 /* Help with no case: the way to ask, then 108, never a dead end */
+.page > .bar108 { margin: calc(-1 * var(--s8)) calc(-1 * var(--s5)) 0; }
 .lead { margin: 0; color: var(--text-2); font-size: var(--fs-md); line-height: 1.45; }
-.noneHold { display: grid; place-items: center; padding: var(--s5) 0; }
-.call108 {
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 var(--s5);
-  border-radius: 22px;
-  border: 1px solid color-mix(in srgb, var(--critical) 35%, transparent);
-  color: var(--critical-ink);
-  font-weight: 600;
-  text-decoration: none;
-}
-.call108:hover { background: color-mix(in srgb, var(--critical) 8%, transparent); }
-.call108:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.noneHold { display: flex; padding: 96px 0 var(--s3); }
+
+.chatPage > .bar108 { padding-top: calc(8px + env(safe-area-inset-top)); }
+
+.sent { display: flex; align-items: center; gap: var(--s2); margin: 0; font-weight: 600; color: var(--text); }
+.lastSaid { display: flex; align-items: center; gap: var(--s3); color: var(--text); text-decoration: none; }
+.lastSaid > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lastSaid > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

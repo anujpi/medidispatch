@@ -59,9 +59,9 @@ export function sampleSnapshot(): LiveSnapshot {
     ],
     openCases: [
       { id: 'c-medium', patientId: 'p002', status: 'ALERTED', band: 'MEDIUM', openedAt: '2026-11-24T12:50:00Z',
-        latitude: 12.95, longitude: 77.6, patientName: 'Meena Iyer', age: 41, sex: 'FEMALE' },
+        latitude: 12.95, longitude: 77.6, patientName: 'Meena Iyer', address: null, phone: null, askedForHelp: false, urgentMessage: false, age: 41, sex: 'FEMALE' },
       { id: 'c-critical', patientId: 'p001', status: 'RESPONDING', band: 'CRITICAL', openedAt: '2026-11-24T12:55:00Z',
-        latitude: 12.94, longitude: 77.61, patientName: 'Asha Rao', age: 68, sex: 'FEMALE' },
+        latitude: 12.94, longitude: 77.61, patientName: 'Asha Rao', address: null, phone: null, askedForHelp: false, urgentMessage: false, age: 68, sex: 'FEMALE' },
     ],
     activeTrips: [
       { id: 't-1', caseId: 'c-critical', unitId: 'als-1', role: 'PRIMARY', status: 'EN_ROUTE',

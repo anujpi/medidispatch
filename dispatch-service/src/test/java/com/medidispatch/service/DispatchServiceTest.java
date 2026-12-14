@@ -169,6 +169,30 @@ class DispatchServiceTest {
         assertThrows(IllegalStateException.class, () -> service.arrive(tripId));
     }
 
+    /** A nurse is on the way and the patient presses help: an ambulance is sent, the nurse keeps coming. */
+    @Test
+    void askingForHelpWhileANurseIsComingSendsAnAmbulance() {
+        service.registerPatient(new Patient("p1", HOME));
+        service.registerUnit("n1", ResourceType.NURSE, NEARBY, null, null);
+        service.registerUnit("a1", ResourceType.AMBULANCE_BLS, NEARBY, null, null);
+        // fast breathing only: MEDIUM, which sends a nurse
+        service.submitReading(new VitalsReading("p1", Instant.now(), 70, 98, 120, 80, 26, 37.0, Consciousness.ALERT));
+        service.tick();
+        assertEquals("n1", service.snapshot().activeTrips().get(0).unitId());
+
+        service.askForHelp("p1", null);
+        service.tick();
+        service.askForHelp("p1", null);
+        service.tick();
+
+        List<TripInfo> trips = service.snapshot().activeTrips();
+        assertEquals(2, trips.size());
+        for (TripInfo trip : trips) {
+            AssignmentRole expected = trip.unitId().equals("a1") ? AssignmentRole.PRIMARY : AssignmentRole.SUPPORT;
+            assertEquals(expected, trip.role());
+        }
+    }
+
     /**
      * The snapshot for live screens holds every unit (sorted by id), the open case with the patient's position,
      * and the trip under way. Both units stand at the same spot, so the nurse is not strictly closer than the
