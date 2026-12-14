@@ -82,7 +82,7 @@ export function SettingsPage() {
         {on && (
           <span className={spot.perch} aria-hidden="true">
             {on === 'no' && <span className={spot.says}>Nooo!</span>}
-            <Bindu pose={on === 'no' ? 'nooo' : 'love'} size={56} className={on === 'no' ? spot.cry : ''} />
+            <Bindu passive pose={on === 'no' ? 'nooo' : 'love'} size={56} className={on === 'no' ? spot.cry : ''} />
           </span>
         )}
         <button type="button" className={css.signout} onClick={() => setLeaving(true)} onPointerEnter={() => setOn('no')}

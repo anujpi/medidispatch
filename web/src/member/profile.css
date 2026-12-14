@@ -46,6 +46,7 @@ button.pm-avatar:active { transform: scale(.94); }
 .pm-hold { transform: scale(1.2); transform-origin: 50% 0; }
 .pm-poses { display: contents; }
 .pm-sit svg { width: 40px; height: 40px; }
+.pm-sit .bindu { pointer-events: auto; }
 
 @media (min-width: 900px) {
   .pm-dialog { inset: 96px 40px auto auto; width: 358px; margin: 0; }

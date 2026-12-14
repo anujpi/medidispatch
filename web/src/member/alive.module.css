@@ -7,12 +7,8 @@
 .me:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .held { transition: none; cursor: grabbing; z-index: 3; }
 
-.eyed { position: relative; display: block; transform-origin: 50% 88%; animation: breathe 3.2s steps(1, end) infinite; }
+.eyed { display: block; transform-origin: 50% 88%; animation: breathe 3.2s steps(1, end) infinite; }
 @keyframes breathe { 0%, 60% { transform: none; } 61%, 100% { transform: scale(1.04, .95); } }
-.eyes { position: absolute; inset: 0; width: 100%; height: 100%; fill: #2A1A06; animation: glance 11s steps(1, end) infinite; }
-@keyframes glance { 0%, 58%, 72%, 100% { translate: 0 0; } 60%, 64% { translate: -6% 0; } 66%, 70% { translate: 6% 0; } }
-.lid { transform-box: fill-box; transform-origin: center bottom; animation: blink 4.4s steps(1, end) infinite; }
-@keyframes blink { 0%, 92% { transform: none; } 93%, 97% { transform: scaleY(.4); } 98%, 100% { transform: none; } }
 
 .say {
   position: absolute; left: 50%; top: -22px; translate: -50% 0; padding: 4px 10px; border-radius: 12px; white-space: nowrap;
@@ -56,11 +52,12 @@
 .track { position: relative; margin: 0; padding: 52px 0 0; list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
 .dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); font-size: 13px; font-weight: 700; }
 .dotOn { background: var(--ok); color: var(--bg); }
+.walker :global(.bindu) { pointer-events: auto; }
 .walker { position: absolute; top: 0; left: var(--to); margin-left: -24px; pointer-events: none; animation: walk 1.6s steps(8, end) both; }
 @keyframes walk { from { left: var(--from); } }
 
 @media (prefers-reduced-motion: reduce) {
   .me { transition: none; }
-  .eyed, .eyes, .lid, .nod, .walker { animation: none; }
+  .eyed, .nod, .walker { animation: none; }
   .confetti, .stars, .hearts, .zz i { display: none; }
 }

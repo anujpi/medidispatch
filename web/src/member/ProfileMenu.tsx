@@ -6,9 +6,7 @@ import type { PersonRecord } from '../api/people'
 import type { PatientInfo } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { AppearancePicker } from '../components/AppearancePicker'
-import love from '../components/bindu/bindu-bp-love.svg?raw'
-import idle from '../components/bindu/bindu-idle.svg?raw'
-import '../components/bindu/bindu.css'
+import { Bindu } from '../components/bindu/Bindu'
 import { initials } from './initials'
 import { Modal } from './Modal'
 import hands from './pm-hands.html?raw'
@@ -55,7 +53,7 @@ function Sheet({ patientId, name, stayed, onClose, onSignOut }: {
       <div className={lowered ? 'pm-wrap pm-lowered' : 'pm-wrap'}>
         <div className="pm-bindu" aria-hidden="true">
           <div className="pm-spin">
-            <div className="pm-sit" dangerouslySetInnerHTML={{ __html: stayed ? love : idle }} />
+            <div className="pm-sit"><Bindu pose={stayed ? 'love' : 'idle'} size={40} /></div>
             <div className="pm-poses" dangerouslySetInnerHTML={{ __html: poses }} />
           </div>
         </div>

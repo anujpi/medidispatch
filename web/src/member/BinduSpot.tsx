@@ -40,7 +40,7 @@ export function BinduTraveller({ tab, state, bar }: {
   }, [tab, state, bar])
 
   if (state === 'off') return null
-  return <span ref={ref} className={css.traveller} aria-hidden="true" data-testid="bindu-trip"><Bindu size={48} /></span>
+  return <span ref={ref} className={css.traveller} aria-hidden="true" data-testid="bindu-trip"><Bindu size={48} passive /></span>
 }
 
 /**
@@ -53,7 +53,7 @@ export function BinduSpot({ tab, pose = 'idle', size = 56, label, onTap, classNa
 }) {
   const [delay] = useState(() => waitFor(tab))
   const style = { '--delay': `${delay}s` } as CSSProperties
-  const drop = <Bindu pose={pose} size={size} className={art} />
+  const drop = <Bindu pose={pose} size={size} className={art} passive={!!onTap} />
   return (
     <span className={`${css.spot} ${className}`} style={style}>
       {children ?? (onTap

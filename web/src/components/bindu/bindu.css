@@ -40,7 +40,19 @@
 .mascot--walk .f3{animation:walk-f3 1.6s steps(1,end) infinite}@keyframes walk-f3{0%{opacity:0}75%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.mascot .fr{animation:none!important}}
 .bindu { display: block; flex: none; }
-.bindu > svg { width: 100%; height: 100%; }
+.bindu-art, .bindu-art > svg { display: block; width: 100%; height: 100%; }
+/* zero weight, so a screen's own class can still place her */
+:where(.bindu) { position: relative; }
+:where(.bindu-live) { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.bindu-eyes { position: absolute; inset: 0; width: 100%; height: 100%; fill: #2A1A06; animation: bindu-glance 11s steps(1, end) infinite; }
+@keyframes bindu-glance { 0%, 58%, 72%, 100% { translate: 0 0; } 60%, 64% { translate: -6% 0; } 66%, 70% { translate: 6% 0; } }
+.bindu-lid { transform-box: fill-box; transform-origin: center bottom; animation: bindu-blink 4.4s steps(1, end) infinite; }
+@keyframes bindu-blink { 0%, 92% { transform: none; } 93%, 97% { transform: scaleY(.4); } 98%, 100% { transform: none; } }
+.bindu-say {
+  position: absolute; left: 50%; top: -14px; translate: -50% 0; padding: 4px 10px; border-radius: 12px; white-space: nowrap;
+  background: var(--text); color: var(--bg); font-size: 15px; font-weight: 800; pointer-events: none; z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) { .bindu-eyes, .bindu-lid { animation: none; } }
 .mascot--bp-doctor .f0{animation:bp-doctor-f0 2.2s steps(1,end) infinite}@keyframes bp-doctor-f0{0%{opacity:1}45.455%{opacity:0}100%{opacity:1}}
 .mascot--bp-doctor .f1{animation:bp-doctor-f1 2.2s steps(1,end) infinite}@keyframes bp-doctor-f1{0%{opacity:0}45.455%{opacity:1}90.909%{opacity:0}100%{opacity:0}}
 .mascot--bp-doctor .f2{animation:bp-doctor-f2 2.2s steps(1,end) infinite}@keyframes bp-doctor-f2{0%{opacity:0}90.909%{opacity:1}100%{opacity:0}}

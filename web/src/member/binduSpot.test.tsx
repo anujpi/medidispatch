@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { fakeFetch } from '../test/fakes'
+import { Bindu } from '../components/bindu/Bindu'
 import { AliveBindu } from './AliveBindu'
 import { SettingsPage } from './SettingsPage'
 
@@ -34,6 +35,17 @@ describe('Bindu on Settings', () => {
   })
 })
 
+describe('Bindu anywhere', () => {
+  it('answers a tap where she is only decoration, and the link around her still gets it', () => {
+    const clicked = vi.fn()
+    const { container } = render(<a href="#x" onClick={clicked}><Bindu pose="sleep" /></a>)
+    fireEvent.click(container.querySelector('.bindu')!)
+    expect(container.querySelector('.mascot--bp-yawn')).not.toBeNull()
+    expect(clicked).toHaveBeenCalled()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
 describe('Bindu alive', () => {
   const play = () => screen.getByRole('button', { name: 'Play with Bindu' })
 
@@ -43,12 +55,12 @@ describe('Bindu alive', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Whoa')
   })
 
-  it('sits still for someone who asked for less motion', () => {
+  it('only changes pose, with nothing starting by itself, for someone who asked for less motion', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const timers = vi.spyOn(window, 'setInterval')
     render(<AliveBindu label="Play with Bindu" />)
-    for (let i = 0; i < 4; i++) fireEvent.click(play())
-    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.click(play())
+    expect(play().querySelector('.mascot--wave')).not.toBeNull()
     expect(timers).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
     timers.mockRestore()
