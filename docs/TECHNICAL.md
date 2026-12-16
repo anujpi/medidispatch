@@ -257,6 +257,8 @@ Web requests arrive on many threads at once, so every method holds one shared lo
 | `GET`, `PUT /api/patients/{id}/record` | the medical record: blood group, allergies, conditions, medicines, reports, and whether a clinician lowered the oxygen target |
 | `POST /api/auth/code`, `POST /api/auth/token` | log in: a 6-digit code to a registered phone, then the code for a 12-hour token (`{"phone": "...", "code": "..."}`); the only calls that need no token |
 | `GET /api/patients/{id}/news2` | NEWS2 for the newest reading: score, band, every factor, and which SpO2 scale was used |
+| `GET /api/units/{id}/card` | the control room's hover card for a unit: who is on board, the vehicle, its trip, its connecting line, today's trips and its last breakdown |
+| `PUT /api/units/{id}/profile` | the control room sets a unit's vehicle number, staff, equipment and connecting line (409 if another unit has that line) |
 | `GET /api/cases/{id}`, `/api/patients/{id}/case`, `/api/units/{id}`, `/api/trips/{id}` | look things up |
 
 Errors use the standard problem format (RFC 9457) with codes that tell a client whether retrying can help: 400 for a bad body, 404 for an unknown id, 409 for a step that is not allowed now (arrive before accept, a duplicate id).

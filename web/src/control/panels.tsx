@@ -4,6 +4,7 @@ import { getJson, postJson } from '../api/client'
 import type { CaseInfo, LiveSnapshot, UnitCard } from '../api/types'
 import { useDriveMinutes } from '../api/useDriveMinutes'
 import { usePolling } from '../api/usePolling'
+import { tripsOf } from '../api/trips'
 import { BAND, UNIT_TYPE, ageSex, plate, telLink, waitText } from '../labels'
 import { Address, Calls } from './caseParts'
 import css from './control.module.css'
@@ -174,7 +175,7 @@ export function CancelPanel({ snapshot, openCase: c, stale, onClose }: {
 }) {
   const [reason, setReason] = useState('')
   const call = useCall(onClose)
-  const trips = snapshot.activeTrips.filter((t) => t.caseId === c.id)
+  const trips = tripsOf(snapshot, c.id)
   return (
     <PanelFrame title="Cancel this case?" sub={who(c)} onClose={onClose}>
       <div className={`${css.box} ${c.band === 'CRITICAL' ? css.boxHelp : ''}`}>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MessageSquare, Search } from 'lucide-react'
 import type { CaseInfo, LiveSnapshot, RiskBand } from '../api/types'
+import { tripsOf } from '../api/trips'
 import { BAND, ageSex, caseStatus, minutesBetween, plate, waitText } from '../labels'
 import { LATE_MINUTES } from './alerts'
 import css from './control.module.css'
@@ -43,8 +44,7 @@ export function Queue({ snapshot, stale, picked, onPick }: {
   const hold = () => setHeld((h) => h ?? holdNow())
 
   // the case's own unit first, then the ones supporting it
-  const units = (caseId: string) => snapshot.activeTrips.filter((t) => t.caseId === caseId)
-    .sort((a, b) => (a.role === 'PRIMARY' ? 0 : 1) - (b.role === 'PRIMARY' ? 0 : 1))
+  const units = (caseId: string) => tripsOf(snapshot, caseId)
   const q = query.trim().toLowerCase()
   const matches = (c: CaseInfo) => [c.patientName, c.patientId, ...units(c.id).map((t) => plate(t.unitId))]
     .some((w) => w?.toLowerCase().includes(q))

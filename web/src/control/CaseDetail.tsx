@@ -6,6 +6,7 @@ import { getJson, postJson } from '../api/client'
 import type { CaseInfo, LiveSnapshot, TripInfo, UnitCard, VitalsReading } from '../api/types'
 import { useDriveMinutes } from '../api/useDriveMinutes'
 import { usePolling } from '../api/usePolling'
+import { tripsOf } from '../api/trips'
 import { ChatPanel } from '../components/ChatPanel'
 import { HandoverView } from '../components/Handover'
 import { journeyStep } from '../components/journey'
@@ -42,8 +43,7 @@ export function CaseDetail({ snapshot, openCase: c, stale, onClose, onPick, open
     if (chatOnly) chat.current?.querySelector('input')?.focus()
   }, [chatOnly])
   // the case's own unit first, then the ones supporting it
-  const trips = snapshot.activeTrips.filter((t) => t.caseId === c.id)
-    .sort((a, b) => (a.role === 'PRIMARY' ? 0 : 1) - (b.role === 'PRIMARY' ? 0 : 1))
+  const trips = tripsOf(snapshot, c.id)
   const primary = primaryOf(snapshot, c.id)
   const transporting = primary?.status === 'TRANSPORTING'
   const watched = c.status === 'MONITORING'

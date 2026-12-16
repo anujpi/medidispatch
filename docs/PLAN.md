@@ -257,7 +257,9 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] circle notified on help, in the app (with A2; Dec 6); by SMS later
 - [x] one chat per case (patient, crew, family, control room) (L; Dec 6)
 - [x] landing page, five themes, one colour per vital (F; Dec 6)
-- [x] browser check of the member side (Dec 6); crew page, hospital and control room (Dec 12)
+- [x] browser check (Dec 6): member side, control room map and hover cards, crew page, case chat, dock; again after the UI makeover: crew page, hospital and control room (Dec 12)
+- [x] control room hover cards: unit profiles (vehicle, staff, equipment) and a connecting line per unit, personal
+      phones never leave the service (V13; Dec 6, the user's idea); a real phone service behind the lines later
 - [ ] Google sign-in (L, OAuth learning session); real SMS; real band pairing
 - [x] docker-compose for the whole stack (Dec 12): `docker compose up -d --build`, web on :8000
 - [x] design pass (impeccable critique, groups H and I) and README with "Designed, next" (Dec 12); no demo video
