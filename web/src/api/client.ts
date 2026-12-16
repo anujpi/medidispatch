@@ -40,7 +40,7 @@ export function problemText(e: unknown): string {
  * @throws ApiError for any answer that is not 2xx (with the ProblemDetail's "detail" as the message), or with status
  *         0 when the service cannot be reached
  */
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
   let response: Response
   try {
     const headers: Record<string, string> = { Accept: 'application/json' }
@@ -53,6 +53,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       method,
       headers,
       body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
     })
   } catch {
     throw new ApiError(0, UNREACHABLE)
@@ -90,8 +91,8 @@ export function getJson<T>(path: string): Promise<T> {
 }
 
 /** POST a JSON body; resolves to the JSON answer, or undefined when there is none (201/204 with no body). */
-export function postJson<T = void>(path: string, body?: unknown): Promise<T> {
-  return request<T>('POST', path, body)
+export function postJson<T = void>(path: string, body?: unknown, timeoutMs?: number): Promise<T> {
+  return request<T>('POST', path, body, timeoutMs)
 }
 
 /** PUT a JSON body. */

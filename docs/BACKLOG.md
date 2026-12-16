@@ -230,3 +230,9 @@ Ordered roughly by priority inside each group.
 
 - [ ] Delete `engine/ResponseTypes.java` (unused since the response ladder).
 - [ ] `event/Checks`: messages lack a space (`"caseIdis required"`); use `" is required"`.
+
+## Open after the makeover (Dec 16)
+- Sign-in lives in sessionStorage, so the installed app asks for a code at every launch (security decision).
+- Crew phone screens: designed, not built. Needs a control room phone number and patient address/phone for crews.
+- No push notifications and no offline queue (never queue a help request).
+- Old MONITORING cases never close on their own and there is no bulk close.

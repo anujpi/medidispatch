@@ -15,13 +15,16 @@ import css from './vitals.module.css'
  * @param latest  the newest reading (null: nothing measured yet)
  * @param history readings oldest first, for the trend lines
  * @param size    "large" for the patient file, "small" for cards and phones
+ * @param flags   say High, Low or Normal in words under each number (never for a child)
  * @param patientId whose readings these are: their NEWS2 SpO2 scale is looked up, so a COPD patient's 90% is not
  *                  marked as danger (without it, or if the lookup fails, scale 1)
  */
-export function VitalsGrid({ latest, history, size = 'large', patientId }: {
+export function VitalsGrid({ latest, history, size = 'large', flags, patientId }: {
   latest: VitalsReading | null
   history?: VitalsReading[]
   size?: 'large' | 'small'
+  /** on small cells, say High, Low or Normal under each number */
+  flags?: boolean
   patientId?: string
 }) {
   const news2 = usePolling(`news2|${patientId ?? ''}`, () => (patientId
@@ -55,6 +58,11 @@ export function VitalsGrid({ latest, history, size = 'large', patientId }: {
                   <path d={line.path} />
                 </svg>
                 <span className={css.trendScale}>Ranged {line.lowest} to {line.highest}</span>
+              </dd>
+            )}
+            {flags && !child && sign.number(latest) !== null && (
+              <dd className={`${css.note} ${off ? css['p' + points] : ''}`}>
+                {!off ? 'Normal' : sign.number(latest)! > band[1] ? 'High' : 'Low'}
               </dd>
             )}
             {size === 'large' && (

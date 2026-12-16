@@ -148,6 +148,20 @@ public class ResponseUpgraderTest {
     }
 
     @Test
+    void anAmbulanceIsNeverSwappedForANurse() {
+        addUnit("als-1", ResourceType.AMBULANCE_ALS, NEAR);
+        openCase(RiskBand.CRITICAL);
+        Assignment ambulance = dispatchAndAssign();
+        becomes(RiskBand.LOW);
+        Case c = becomes(RiskBand.MEDIUM);                                  // worse than LOW, and a nurse's band
+
+        assertFalse(upgrader.upgradeIfWorse(c, RiskBand.LOW));
+
+        assertEquals(AssignmentRole.PRIMARY, reload(ambulance).role());
+        assertEquals(0, queue.size());
+    }
+
+    @Test
     void theSameBandChangesNothing() {
         addUnit("nurse-1", ResourceType.NURSE, NEAR);
         Case c = openCase(RiskBand.MEDIUM);

@@ -52,6 +52,9 @@ services:
       # every browser now reaches the service through nginx, so they all share nginx's address: allow more codes
       # per address than the default 10 an hour. ponytail: read X-Forwarded-For instead before this faces the internet.
       MEDIDISPATCH_SECURITY_CODESPERADDRESSHOUR: "200"
+      MEDIDISPATCH_SECURITY_PASSWORDTRIESPERADDRESSHOUR: "200"
+      # empty = no Google button
+      MEDIDISPATCH_GOOGLE_CLIENT_ID: ${MEDIDISPATCH_GOOGLE_CLIENT_ID:-}
     ports:
       - "8080:8080"
     volumes:

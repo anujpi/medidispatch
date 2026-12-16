@@ -14,6 +14,8 @@ import com.medidispatch.service.auth.Role;
 import com.medidispatch.service.auth.TokenIssuer;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -180,18 +182,22 @@ public class MeController {
 
     /**
      * {@code POST /api/me}: a newcomer makes their account. 201 with a PATIENT token that replaces the newcomer's;
-     * 400 for a bad body; 409 if the phone already has an account.
+     * 400 for a bad body; 409 if the phone already has an account. "Keep me signed in", ticked when the code was
+     * sent, carries over to this token.
      *
      * @param request the "About you" answers
+     * @param jwt     the newcomer's token
      * @return the new token, with the new patient id
      */
     @PreAuthorize("hasRole('NEWCOMER')")
     @PostMapping("/me")
     @ResponseStatus(HttpStatus.CREATED)
-    public TokenIssuer.Token create(@RequestBody SignUpRequest request) {
+    public TokenIssuer.Token create(@RequestBody SignUpRequest request, @AuthenticationPrincipal Jwt jwt) {
         String phone = Caller.current().phone();
         String id = members.create(request.toPatient(phone), request.toRecord(), request.toExtras());
-        return tokens.issue(new Identity(phone, Role.PATIENT, null, null, id));
+        boolean remember = jwt != null && Boolean.TRUE.equals(jwt.getClaimAsBoolean("remember"));
+        return tokens.issue(new Identity(phone, Role.PATIENT, null, null, id), remember,
+                jwt == null ? null : jwt.getClaimAsString("via"));
     }
 
     /**

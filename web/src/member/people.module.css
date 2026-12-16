@@ -147,3 +147,6 @@ button.line { cursor: pointer; }
   .primary, .secondary, .row, .invite, .switch, .switch::after { transition: none; }
   .pinHelp span { animation: none; }
 }
+
+/* on a wide screen the empty page stays a narrow column, not a button from edge to edge */
+.empty { max-width: 420px; margin-inline: auto; }

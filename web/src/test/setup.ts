@@ -18,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   sessionStorage.clear()
+  localStorage.clear()
   setLiveOpener(null)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

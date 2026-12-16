@@ -27,7 +27,7 @@ export function RecordPage() {
     ['Blood group', record.bloodGroup ?? 'Not recorded'],
     ['Allergies', list(record.allergies.map((a) => a.substance))],
     ['Conditions', list(record.conditions.map((c) => c.name))],
-    ['Medicines', list(record.medicines.map((m) => [m.name, m.dose, m.howOften].filter((x) => x).join(' ')))],
+    ['Medicines', record.medicines.map((m) => [m.name, m.dose, m.howOften].filter((x) => x).join(', ')).join('\n') || 'None recorded'],
   ] : []
 
   return (

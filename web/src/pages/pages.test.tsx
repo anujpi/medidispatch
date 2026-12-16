@@ -125,6 +125,24 @@ describe('the hospital page', () => {
     expect(posts.map((c) => c[0])).toEqual(['/api/trips/t-1/received'])
   })
 
+  it('shows the soonest large until another is picked, and counts the free units', async () => {
+    const BALA = { ...ASHA, tripId: 't-2', patientId: 'p002', patientName: 'Bala K', etaMinutes: 12 }
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/facilities/blr-h-jayanagar': [200, JAYANAGAR],
+      '/api/facilities/blr-h-jayanagar/inbound': [200, [ASHA, BALA]],
+      '/api/facilities/blr-h-jayanagar/units': [200, [
+        { id: 'als-1', type: 'AMBULANCE_ALS', status: 'ASSIGNED' }, { id: 'bls-2', type: 'AMBULANCE_BLS', status: 'AVAILABLE' }]],
+    }))
+    openAt('/hospital/blr-h-jayanagar')
+
+    expect(await screen.findByRole('article', { name: 'Asha Rao, arriving in 7 minutes' })).toBeInTheDocument()
+    expect(await screen.findByText('1 of 2 free')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Bala K/ }))
+
+    expect(screen.getByRole('article', { name: 'Bala K, arriving in 12 minutes' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open patient file' })).toHaveAttribute('href', '/hospital/blr-h-jayanagar/patients/p002')
+  })
+
   it('asks before going on diversion; Cancel changes nothing', async () => {
     const fetchMock = fakeFetch({
       '/api/facilities/blr-h-jayanagar': [200, JAYANAGAR],

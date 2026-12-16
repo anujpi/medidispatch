@@ -40,7 +40,8 @@ export const bands = () => getJson<BandModel[]>('/api/bands')
 
 /** Asks for help (after the countdown); `where` is the phone's position, or null to send help home. */
 export const askForHelp = (where: { latitude: number; longitude: number } | null) =>
-  postJson<HelpInfo>('/api/me/help', where ?? undefined)
+  // gives up after 15 s so a weak signal ends on 'call 108', not on a spinner; asking again is harmless (one open case)
+  postJson<HelpInfo>('/api/me/help', where ?? undefined, 15_000)
 
 /** The member is okay: calls the help off (409 once the crew is with them). */
 export const cancelHelp = () => del('/api/me/help')

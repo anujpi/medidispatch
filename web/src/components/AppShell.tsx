@@ -1,9 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, LogOut, Menu, Palette } from 'lucide-react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { clearSession, currentSession, ROLE_NAME } from '../api/auth'
+import { isPatientSide } from './appearance'
+import { AppearancePicker } from './AppearancePicker'
 import { Clock } from './Clock'
 import { Logo } from './Logo'
+import { SignInSettings } from './SignInSettings'
 import { ThemePicker } from './ThemePicker'
 import styles from './components.module.css'
 
@@ -22,6 +25,9 @@ export function AppShell({ app, up, headerEnd, wide, narrow, children }: {
   children: ReactNode
 }) {
   const navigate = useNavigate()
+  // the hospital pages wear the dusk and day looks, where the five staff themes do not apply
+  const { pathname } = useLocation()
+  const picker = isPatientSide(pathname, true) ? <AppearancePicker name="shell-appearance" /> : <ThemePicker />
   const session = currentSession()
   // two taps: a crew mid-call can't sign themselves out by brushing the corner; the second tap must come within 4 s
   const [sure, setSure] = useState(false)
@@ -73,7 +79,8 @@ export function AppShell({ app, up, headerEnd, wide, narrow, children }: {
                 <Menu size={16} aria-hidden="true" />
               </button>
               <div id="shell-menu" popover="auto" className={`${styles.themeMenu} ${styles.shellMenu}`}>
-                <ThemePicker />
+                {picker}
+                {session && <SignInSettings />}
                 {session && <span className={styles.who}>{ROLE_NAME[session.role]}</span>}
                 {session && signOutButton}
               </div>
@@ -84,7 +91,8 @@ export function AppShell({ app, up, headerEnd, wide, narrow, children }: {
                 <Palette size={16} aria-hidden="true" />
               </button>
               <div id="theme-menu" popover="auto" className={styles.themeMenu}>
-                <ThemePicker />
+                {picker}
+                {session && <SignInSettings />}
               </div>
               {session && (
                 <>

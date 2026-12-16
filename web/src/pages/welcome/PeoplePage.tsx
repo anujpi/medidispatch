@@ -7,6 +7,7 @@ import { usePolling } from '../../api/usePolling'
 import { currentSession, homeFor } from '../../api/auth'
 import { setEmergencyContact } from '../../api/me'
 import { Steps } from './Steps'
+import { SignInSettings } from '../../components/SignInSettings'
 import css from './welcome.module.css'
 
 /**
@@ -60,6 +61,7 @@ export function PeoplePage() {
         <h1>Your emergency contact</h1>
         <p>Someone to call if you need help. The crew and the hospital see this.</p>
       </div>
+      {signingUp && <SignInSettings label="Set a password (optional)" />}
       <form className={css.form} onSubmit={save} noValidate>
         <div className={css.field}>
           <label htmlFor="contact-name">Their name</label>

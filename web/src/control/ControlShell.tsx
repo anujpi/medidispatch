@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Ambulance, Bell, FileHeart, Hospital, LogOut, Map as MapIcon, TriangleAlert, Volume2, VolumeX } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { clearSession } from '../api/auth'
+import { SignInSettings } from '../components/SignInSettings'
 import type { LiveSnapshot } from '../api/types'
 import { useLiveSnapshot } from '../api/useLiveSnapshot'
 import { clearLegs } from '../map/routes'
@@ -262,6 +263,7 @@ function Me() {
     <div id="control-me" popover="auto" className={css.menu} onToggle={() => setAsked(false)}>
       <p>Control room</p>
       <AppearancePicker name="control-appearance" />
+      <SignInSettings />
       <button type="button" className={css.btn} onClick={() => {
         if (!asked) return setAsked(true)
         clearSession()

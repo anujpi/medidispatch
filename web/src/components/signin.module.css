@@ -1,0 +1,52 @@
+/* Password boxes (sign-in page and settings) and the folded-away sign-in settings. Only tokens both the patient and
+   the staff themes define. */
+.field { display: flex; flex-direction: column; gap: var(--s2); }
+.field label { font-size: 14px; font-weight: 600; color: var(--muted); }
+.field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  padding: 0 var(--s4);
+  border-radius: 16px;
+  border: 1px solid var(--line-strong, var(--line));
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+}
+.field input:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+
+.withEye { position: relative; }
+.withEye input { padding-right: 56px; }
+.withEye button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.settings { padding: var(--s3) var(--s4); }
+.settings summary { display: flex; align-items: center; gap: var(--s4); min-height: 44px; font-weight: 700; cursor: pointer; }
+.settings form { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s2); }
+.small { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.problem { margin: 0; font-size: 14px; font-weight: 600; color: var(--watch, var(--critical)); }
+.save {
+  min-height: 48px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.save:disabled { opacity: .55; cursor: default; }

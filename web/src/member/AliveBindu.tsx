@@ -52,6 +52,8 @@ export function AliveBindu({ rest = 'idle', size = 56, label }: { rest?: BinduPo
       play({ pose: odd ? 'scratch' : 'yawn' }, odd ? 1200 : 2200)
     }, 9000)
     return () => window.clearInterval(every)
+    // play and next change on every render; listing them would restart her wait each time
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sitting])
 
   // her eyes follow the pointer, one pixel at a time

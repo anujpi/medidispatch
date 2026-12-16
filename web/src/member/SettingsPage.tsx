@@ -6,6 +6,8 @@ import type { PersonRecord } from '../api/people'
 import type { PatientInfo } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { ErrorPanel } from '../components/ErrorPanel'
+import { InstallRow } from '../pwa/InstallRow'
+import { SignInSettings } from '../components/SignInSettings'
 import { AppearancePicker } from '../components/AppearancePicker'
 import { Bindu } from '../components/bindu/Bindu'
 import { AliveBindu } from './AliveBindu'
@@ -78,6 +80,8 @@ export function SettingsPage() {
         <b><Moon size={22} aria-hidden="true" />Appearance</b>
         <AppearancePicker />
       </div>
+      <SignInSettings className={css.list} />
+      <InstallRow />
       <div className={css.leave}>
         {on && (
           <span className={spot.perch} aria-hidden="true">

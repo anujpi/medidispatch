@@ -10,7 +10,7 @@ import { ErrorPanel } from '../components/ErrorPanel'
 import { PatientRecord } from '../components/PatientRecord'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { NEED, UNIT_TYPE, ageSex, directions, plate, whyHospital } from '../labels'
+import { NEED, UNIT_TYPE, ageSex, directions, isAmbulance, plate, whyHospital } from '../labels'
 import styles from './pages.module.css'
 import { ChatPanel } from '../components/ChatPanel'
 import { HandoverForm } from '../components/Handover'
@@ -116,7 +116,7 @@ function CallScreen({ call }: { call: Call }) {
             {trip.role === 'SUPPORT' && <span className={css.instructionLabel}>You are the first responder; an ambulance is also coming.</span>}
           </section>
 
-          {trip.status === 'ARRIVED' && <NextStep trip={trip} child={isChild(patientCase)} />}
+          {trip.status === 'ARRIVED' && <NextStep trip={trip} child={isChild(patientCase)} canCarry={isAmbulance(unit.type)} />}
 
           {trip.status !== 'ARRIVED' && (
             <div className={css.crewMap}>
@@ -174,7 +174,7 @@ export const UNDO_MS = 3000
 /** Under 16: a child, as the service counts it (paediatric care, no NEWS2). */
 const isChild = (c: CaseInfo | null) => c?.age != null && c.age < 16
 
-function NextStep({ trip, bar, child }: { trip: TripInfo; bar?: boolean; child?: boolean }) {
+function NextStep({ trip, bar, child, canCarry }: { trip: TripInfo; bar?: boolean; child?: boolean; canCarry?: boolean }) {
   // a child needs paediatric care, ticked already (the service adds it anyway)
   const [needs, setNeeds] = useState<Capability[]>(child ? ['PAEDIATRIC'] : [])
   const [busy, setBusy] = useState(false)
@@ -224,7 +224,7 @@ function NextStep({ trip, bar, child }: { trip: TripInfo; bar?: boolean; child?:
         <SwipeToFinish key={problem ?? ''} label="Arrived at the patient" busy={busy}
                        onDone={() => run(`/api/trips/${id}/arrive`)} />
       )}
-      {trip.status === 'ARRIVED' && trip.role === 'PRIMARY' && (
+      {trip.status === 'ARRIVED' && trip.role === 'PRIMARY' && canCarry && (
         <>
           <fieldset className={css.needs}>
             <legend>What does the patient need at hospital?</legend>
@@ -241,7 +241,7 @@ function NextStep({ trip, bar, child }: { trip: TripInfo; bar?: boolean; child?:
       )}
       {trip.status === 'ARRIVED' && (
         <div className={css.finishApart}>
-          {trip.role === 'PRIMARY' && <span className={css.finishOr}>Or, if no hospital is needed</span>}
+          {trip.role === 'PRIMARY' && canCarry && <span className={css.finishOr}>Or, if no hospital is needed</span>}
           <SwipeToFinish key={problem ?? ''} label="Treated here, finish the call" busy={busy}
                          onDone={() => run(`/api/trips/${id}/complete`)} />
         </div>

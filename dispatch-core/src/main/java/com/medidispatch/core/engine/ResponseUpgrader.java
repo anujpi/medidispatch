@@ -6,6 +6,7 @@ import com.medidispatch.core.domain.Case;
 import com.medidispatch.core.domain.CaseStatus;
 import com.medidispatch.core.domain.Patient;
 import com.medidispatch.core.domain.Resource;
+import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.core.domain.RiskBand;
 import com.medidispatch.core.port.AssignmentRepository;
 import com.medidispatch.core.port.PatientRepository;
@@ -99,8 +100,22 @@ public class ResponseUpgrader {
         if (plan.primaryTypes().contains(unit.type())) {
             return false;                                     // the unit coming is still a right one
         }
+        // an ambulance is never swapped for someone who cannot carry the patient: a band that dipped and climbed
+        // back (LOW to MEDIUM) would otherwise send it away for a nurse, and then send another
+        if (unit.type().canCarryPatient() && !anyCanCarry(plan)) {
+            return false;
+        }
         assignmentManager.demoteToSupport(primary.id());      // keeps going, now as a first responder
         caseManager.onAssignmentLost(c.id());                 // back in the queue, keeping its place
         return true;
+    }
+
+    private static boolean anyCanCarry(ResponsePlan plan) {
+        for (ResourceType type : plan.primaryTypes()) {
+            if (type.canCarryPatient()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

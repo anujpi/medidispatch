@@ -42,7 +42,7 @@
   align-items: center;
   gap: 4px;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding: 12px 8px;
   background: var(--surface);
   border-right: 1px solid var(--line);

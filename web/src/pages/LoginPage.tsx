@@ -3,8 +3,11 @@ import { ChevronLeft, CircleAlert, Phone } from 'lucide-react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, postJson, problemText } from '../api/client'
 import { currentSession, forgetExpired, homeFor, saveSession, sessionExpired, type Session } from '../api/auth'
+import { authConfig, codeSignIn, googleSignIn, passwordSignIn } from '../api/signIn'
 import { Bindu } from '../components/bindu/Bindu'
+import { PasswordInput } from '../components/PasswordInput'
 import { EMERGENCY_NUMBER } from '../member/emergency'
+import { GoogleButton } from './GoogleButton'
 import css from './login.module.css'
 
 /** How long before a new code can be asked for (the service's own limit). */
@@ -12,23 +15,83 @@ const RESEND_SECONDS = 30
 const CODE_LENGTH = 6
 
 /**
- * Signing in with a phone (design boards SignIn, SignUpCode, SessionExpired): the number, then the 6-digit code sent
- * to it. One code both signs in and makes an account, and staff use the same page (?as=staff). The token is kept for
- * the tab, and the person lands on their own screen (or on the page they were sent here from). A member whose sign-in
- * ran out is told so first, with 108 one press away.
+ * Signing in (design boards SignIn, SignUpCode, SessionExpired): a password with a phone number, username or email; or
+ * a 6-digit code sent to the phone; or a linked Google account. A code also makes a new account, and staff use the same
+ * page (?as=staff). The token is kept for the tab (30 days for a member who asks), and the person lands on their own
+ * screen (or on the page they were sent here from). A member whose sign-in ran out is told so first, with 108 one
+ * press away.
  */
 export function LoginPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const [step, setStep] = useState<'phone' | 'code'>('phone')
+  const [step, setStep] = useState<'password' | 'phone' | 'code'>('password')
+  const [creating, setCreating] = useState(false)
+  const [identifier, setIdentifier] = useState('')
+  const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(false)
+  const [clientId, setClientId] = useState<string | null>(null)
+  // a Google sign-in that has no phone yet: linked once a code proves one
+  const [linking, setLinking] = useState<string | null>(null)
   const [phone, setPhone] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [expired, setExpired] = useState(sessionExpired)
 
+  useEffect(() => {
+    // without the answer there is simply no Google button
+    authConfig().then((c) => setClientId(c.googleClientId)).catch(() => {})
+  }, [])
+
+  // only a path inside this app: never another site's address
+  const asked = params.get('next')
+  const next = asked && /^\/(?![/\\])/.test(asked) ? asked : null
   const already = currentSession()
   if (already) {
-    return <Navigate to={params.get('next') ?? homeFor(already)} replace />
+    return <Navigate to={next ?? homeFor(already)} replace />
+  }
+  const staff = params.get('as') === 'staff'
+
+  const arrive = (session: Session) => {
+    saveSession(session)
+    navigate(next ?? homeFor(session), { replace: true })
+  }
+
+  const toStep = (to: 'password' | 'phone', isNew = false) => {
+    setProblem(null)
+    setCreating(isNew)
+    setStep(to)
+  }
+
+  const withPassword = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!identifier.trim() || !password) {
+      setProblem('Enter your phone number, username or email, and your password.')
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    try {
+      arrive(await passwordSignIn(identifier.trim(), password, remember))
+    } catch (e) {
+      setProblem(e instanceof ApiError && e.status === 401
+        ? "Those sign-in details don't match. Try again, or use a code instead."
+        : problemText(e))
+      setBusy(false)
+    }
+  }
+
+  const withGoogle = async (credential: string) => {
+    setProblem(null)
+    try {
+      arrive(await googleSignIn(credential, remember))
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setLinking(credential)
+        setStep('phone')
+        return
+      }
+      setProblem(problemText(e))
+    }
   }
 
   const sendCode = async (event: FormEvent) => {
@@ -54,9 +117,7 @@ export function LoginPage() {
     setBusy(true)
     setProblem(null)
     try {
-      const session = await postJson<Session>('/api/auth/token', { phone: '+91 ' + phone.replace(/\D/g, ''), code })
-      saveSession(session)
-      navigate(params.get('next') ?? homeFor(session), { replace: true })
+      arrive(await codeSignIn('+91 ' + phone.replace(/\D/g, ''), code, remember, linking))
     } catch (e) {
       setProblem(e instanceof ApiError && e.status === 401
         ? 'That code is wrong or has expired. Check it, or ask for a new one.'
@@ -82,15 +143,60 @@ export function LoginPage() {
     )
   }
 
+  const keep = (
+    <label className={css.keep}>
+      <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+      <span>Keep me signed in<small>For members, on your own phone: 30 days.</small></span>
+    </label>
+  )
+  const problemLine = problem && (
+    <p id="login-problem" role="alert" className={css.problem}><CircleAlert size={16} aria-hidden="true" />{problem}</p>
+  )
+  const intro = (
+    <>
+      <Link to="/" className={css.mascot} aria-label="MediDispatch home"><Bindu pose="wave" size={96} /></Link>
+      <h1 className={css.hero}>Help that comes before you call</h1>
+    </>
+  )
+
   return (
     <main className={css.page}>
+      {step === 'password' && (
+        <form className={`${css.form} ${css.centred}`} onSubmit={withPassword} noValidate>
+          {intro}
+          <p className={css.lead}>{staff
+            ? 'Staff sign in with a password, or with a code sent to the number your hospital or ambulance service gave us.'
+            : "We watch your band's readings. If they turn bad, an ambulance is sent by itself."}</p>
+          <div className={css.field}>
+            <label htmlFor="identifier">Phone, username or email</label>
+            <div className={css.phone}>
+              <input id="identifier" autoComplete="username" autoCapitalize="none" spellCheck={false}
+                     value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
+            </div>
+          </div>
+          <PasswordInput id="password" label="Password" autoComplete="current-password" value={password}
+                         onChange={setPassword} />
+          {keep}
+          {problemLine}
+          <button type="submit" className={css.primary} disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
+          <button type="button" className={css.secondary} onClick={() => toStep('phone')}>Use a code instead</button>
+          {clientId && <GoogleButton clientId={clientId} onCredential={withGoogle} />}
+          <p className={css.note}>Forgot your password? Sign in with a code, then set a new one in Settings.</p>
+          {!staff && (
+            <p className={css.note}>
+              New here? <button type="button" className={css.link} onClick={() => toStep('phone', true)}>Create account</button>
+            </p>
+          )}
+        </form>
+      )}
       {step === 'phone' && (
         <form className={`${css.form} ${css.centred}`} onSubmit={sendCode} noValidate>
-          <Link to="/" className={css.mascot} aria-label="MediDispatch home"><Bindu pose="wave" size={96} /></Link>
-          <h1 className={css.hero}>Help that comes before you call</h1>
-          <p className={css.lead}>{params.get('as') === 'staff'
-            ? "Sign in with the mobile number your hospital or ambulance service gave us. We'll send you a 6-digit code."
-            : "We watch your band's readings. If they turn bad, an ambulance is sent by itself."}</p>
+          {intro}
+          <p className={css.lead}>{linking
+            ? "This Google account is new here. Prove your mobile number once and we'll link them."
+            : creating
+              ? "Enter your mobile number. We'll send a 6-digit code to start your account."
+              : "We'll send a 6-digit code to your mobile number."}</p>
           <div className={css.field}>
             <label htmlFor="phone">Mobile number</label>
             <div className={css.phone}>
@@ -100,9 +206,13 @@ export function LoginPage() {
                      aria-describedby={problem ? 'login-problem' : undefined} />
             </div>
           </div>
-          {problem && <p id="login-problem" role="alert" className={css.problem}><CircleAlert size={16} aria-hidden="true" />{problem}</p>}
+          {keep}
+          {problemLine}
           <button type="submit" className={css.primary} disabled={busy}>{busy ? 'Sending' : 'Send me a code'}</button>
-          {params.get('as') !== 'staff' && <p className={css.note}>New here? The same code makes your account.</p>}
+          <button type="button" className={css.secondary} onClick={() => { setLinking(null); toStep('password') }}>
+            Use a password instead
+          </button>
+          {!staff && <p className={css.note}>New here? The same code makes your account.</p>}
         </form>
       )}
       {step === 'code' && (
@@ -193,7 +303,6 @@ function CodeStep({ phone, busy, problem, onSubmit, onChangeNumber, onResend }: 
         <ul>
           <li>Check the number above is yours. If not, choose Change number.</li>
           <li>Texts can take a minute. After 30 seconds you can ask for a new code, up to 3 an hour.</li>
-          <li>There is no password to forget: every sign-in uses a fresh code.</li>
           <li>Changed your number? Sign in with the new one and make a new account; moving your old one over comes later.</li>
         </ul>
       </details>

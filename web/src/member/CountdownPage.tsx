@@ -35,6 +35,7 @@ export function CountdownPage() {
   const [phase, setPhase] = useState<Phase>('counting')
   const [contact, setContact] = useState<PatientInfo['emergencyContact']>(null)
   const spot = useRef<Spot | null>(null)
+  const [online, setOnline] = useState(navigator.onLine)
   const [where, setWhere] = useState<Where>(navigator.geolocation ? 'finding' : 'home')
 
   // asks the phone where it is; until it answers, help goes home
@@ -55,6 +56,16 @@ export function CountdownPage() {
       .then((p) => setContact(p.emergencyContact), () => {})
     locate()
   }, [patientId, locate])
+
+  useEffect(() => {
+    const check = () => setOnline(navigator.onLine)
+    window.addEventListener('online', check)
+    window.addEventListener('offline', check)
+    return () => {
+      window.removeEventListener('online', check)
+      window.removeEventListener('offline', check)
+    }
+  }, [])
 
   const send = async () => {
     setPhase('sending')
@@ -100,7 +111,9 @@ export function CountdownPage() {
         <>
           <Emergency108 />
           <h1>Sending help in <span>{left}.</span></h1>
-          <p className={css.sub}>Do nothing and an ambulance is sent.</p>
+          <p className={css.sub} role={online ? undefined : 'alert'}>
+            {online ? 'Do nothing and an ambulance is sent.' : `No connection. Call ${EMERGENCY_NUMBER} for an ambulance.`}
+          </p>
           <p className={css.hidden} aria-live="assertive" aria-atomic="true">{said}</p>
           <div className={css.timer} role="timer" aria-label={`${left} seconds left`}>
             <svg width="220" height="220" viewBox="0 0 220 220" aria-hidden="true">

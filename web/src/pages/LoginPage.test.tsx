@@ -12,7 +12,12 @@ function openAt(path: string) {
 const OPERATOR = { token: 'fresh', role: 'OPERATOR', facilityId: null, unitId: null,
   expiresAt: '2999-01-01T00:00:00Z' }
 
+const chooseCode = () => fireEvent.click(screen.getByRole('button', { name: 'Use a code instead' }))
+const sentTo = (fetch: ReturnType<typeof fakeFetch>, path: string) =>
+  JSON.parse(String((fetch.mock.calls.find((c) => String(c[0]) === path)![1] as RequestInit).body))
+
 async function enterPhone() {
+  chooseCode()
   fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98450 12345' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send me a code' }))
   await screen.findByRole('heading', { name: 'Enter the code' })
@@ -35,8 +40,40 @@ describe('signing in', () => {
     expect(screen.getByRole('link', { name: /Emergency\? Call 108/ })).toHaveAttribute('href', 'tel:108')
   })
 
+  it('signs in with a password, and keeps a member signed in only when asked', async () => {
+    const member = { token: 'm', role: 'PATIENT', facilityId: null, unitId: null, patientId: 'm-1', remember: true,
+      expiresAt: '2999-01-01T00:00:00Z' }
+    const fetch = fakeFetch({ '/api/auth/password': [200, member] })
+    vi.stubGlobal('fetch', fetch)
+    openAt('/login')
+    const box = screen.getByRole('checkbox', { name: /Keep me signed in/ })
+    expect(box).not.toBeChecked()
+    fireEvent.click(box)
+    fireEvent.change(screen.getByLabelText('Phone, username or email'), { target: { value: 'asha' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await waitFor(() => expect(localStorage.getItem('medidispatch.session')).not.toBeNull())
+    expect(sessionStorage.getItem('medidispatch.session')).toBeNull()
+    expect(sentTo(fetch, '/api/auth/password'))
+      .toEqual({ identifier: 'asha', password: 'correct horse', remember: true })
+    clearSession()
+    expect(localStorage.getItem('medidispatch.session')).toBeNull()
+  })
+
+  it('says the same thing for any wrong password sign-in', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/auth/password': [401, { status: 401, detail: 'Wrong sign-in details' }] }))
+    openAt('/login')
+    fireEvent.change(screen.getByLabelText('Phone, username or email'), { target: { value: 'asha' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'nope nope' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Those sign-in details don't match.")
+  })
+
   it('asks for all ten digits', () => {
     openAt('/login')
+    chooseCode()
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98450' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send me a code' }))
 
@@ -52,8 +89,8 @@ describe('signing in', () => {
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '246810' } })
 
     await waitFor(() => expect(currentSession()?.token).toBe('fresh'))
-    expect(JSON.parse(String((fetch.mock.calls[1][1] as RequestInit).body)))
-      .toEqual({ phone: '+91 9845012345', code: '246810' })
+    expect(sentTo(fetch, '/api/auth/token'))
+      .toEqual({ phone: '+91 9845012345', code: '246810', remember: false, google: null })
     // behind the round button on the rail; jsdom cannot open a popover, so it is reached as hidden
     expect(await screen.findByRole('button', { name: 'Sign out', hidden: true })).toBeInTheDocument()
     expect(FakeEventSource.latest().url).toBe('/api/live')
@@ -98,7 +135,7 @@ describe('signing out', () => {
 
     expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to ask for help here' }))
-    expect(screen.getByLabelText('Mobile number')).toBeInTheDocument()
+    expect(screen.getByLabelText('Phone, username or email')).toBeInTheDocument()
   })
 
   it('a refused token on a screen goes back to the sign-in page', () => {

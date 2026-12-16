@@ -1,6 +1,7 @@
 /**
- * The signed-in person, as the service's login answer describes them (POST /api/auth/token). Kept in the tab's
- * sessionStorage: it survives a reload and is gone when the tab closes. A session past its expiry counts as none.
+ * The signed-in person, as the service's login answer describes them (POST /api/auth/...). Kept in the tab's
+ * sessionStorage: it survives a reload and is gone when the tab closes. A member who ticked "Keep me signed in" (a
+ * 30-day token) is kept in localStorage instead. A session past its expiry counts as none.
  */
 
 /** NEWCOMER: proved a phone that has no account yet; may only fill in "About you" (A1). */
@@ -14,6 +15,8 @@ export interface Session {
   /** set for a patient signed in with their own phone (SEC2b); absent in sessions kept before it */
   patientId?: string | null
   expiresAt: string
+  /** a member's 30-day "keep me signed in": kept after the tab closes */
+  remember?: boolean
 }
 
 const KEY = 'medidispatch.session'
@@ -51,11 +54,11 @@ export const SIGNED_OUT_EVENT = 'medidispatch:signed-out'
 /** @returns the current session, or null if there is none or it has expired (storage can be blocked: guarded) */
 export function currentSession(): Session | null {
   try {
-    const raw = sessionStorage.getItem(KEY)
+    const raw = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY)
     if (!raw) return null
     const session = JSON.parse(raw) as Session
     if (!session.token || Date.parse(session.expiresAt) <= Date.now()) {
-      sessionStorage.removeItem(KEY)
+      clearSession()
       markExpired(session.role)
       return null
     }
@@ -65,10 +68,12 @@ export function currentSession(): Session | null {
   }
 }
 
-/** Keeps the session for this tab. */
+/** Keeps the session: for this tab, or for good on this browser when it says to remember. */
 export function saveSession(session: Session) {
+  clearSession()
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(session))
+    const store = session.remember && session.role === 'PATIENT' ? localStorage : sessionStorage
+    store.setItem(KEY, JSON.stringify(session))
     sessionStorage.removeItem(EXPIRED)
   } catch {
     // not kept: the person signs in again after a reload, that is all
@@ -79,6 +84,7 @@ export function saveSession(session: Session) {
 export function clearSession() {
   try {
     sessionStorage.removeItem(KEY)
+    localStorage.removeItem(KEY)
   } catch {
     // nothing kept, nothing to forget
   }

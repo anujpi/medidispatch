@@ -23,8 +23,6 @@
 @keyframes drop { from { opacity: 0; translate: 0 -20px; } to { opacity: 1; translate: 0 0; } }
 .tap { display: block; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; border-radius: 12px; cursor: pointer; }
 .tap:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.spin > svg { animation: spin .8s steps(1, end) 2; }
-@keyframes spin { 25% { transform: rotate(90deg); } 50% { transform: rotate(180deg); } 75% { transform: rotate(270deg); } }
 
 /* Settings: she jumps onto Sign out. Above the button and see-through to presses. */
 .perch { position: absolute; right: 8px; bottom: calc(100% - 6px); pointer-events: none; z-index: 2; }
@@ -56,7 +54,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .traveller { display: none; }
-  .spot, .squish, .spin > svg, .cry svg, .trace path { animation: none; }
+  .spot, .squish, .cry svg, .trace path { animation: none; }
   .lub { animation: none; }
 }
 .reads { margin-left: auto; }

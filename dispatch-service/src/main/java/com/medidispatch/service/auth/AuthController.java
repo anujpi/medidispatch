@@ -1,19 +1,23 @@
 package com.medidispatch.service.auth;
 
+import com.medidispatch.service.api.TooFastException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Logging in with a phone: ask for a code, then trade the code for a token. These two endpoints are the only ones
- * under /api that work without a token.
+ * Signing in: with a phone code, a password or a linked Google account. The endpoints here are the only ones under
+ * /api that work without a token.
  *
  * <p>Any number can ask for a code (A1: anyone can make an account). A number nobody knows yet gets a NEWCOMER token,
  * good only for making the account ({@code POST /api/me}). Requests are limited per number and per address
@@ -30,6 +34,10 @@ public class AuthController {
     private final CodeLimiter limiter;
     private final int perPhone;
     private final int perAddress;
+    private final Credentials credentials;
+    private final GoogleSignIn google;
+    private final int triesPerAccount;
+    private final int triesPerAddress;
 
     /**
      * @param directory who a phone belongs to
@@ -38,9 +46,15 @@ public class AuthController {
      * @param tokens    makes the token
      * @param limiter   counts code requests
      * @param limits    how many codes a number, and an address, may ask for in an hour
+     * @param credentials passwords and linked Google accounts
+     * @param google    checks Google's ID tokens
+     * @param triesPerAccount password tries one account may get in an hour
+     * @param triesPerAddress password tries one address may make in an hour
      */
     public AuthController(PhoneDirectory directory, OtpStore codes, OtpSender sender, TokenIssuer tokens,
-                          CodeLimiter limiter, CodeLimits limits) {
+                          CodeLimiter limiter, CodeLimits limits, Credentials credentials, GoogleSignIn google,
+                          @Value("${medidispatch.security.password-tries-per-account-hour}") int triesPerAccount,
+                          @Value("${medidispatch.security.password-tries-per-address-hour}") int triesPerAddress) {
         this.directory = directory;
         this.codes = codes;
         this.sender = sender;
@@ -48,6 +62,10 @@ public class AuthController {
         this.limiter = limiter;
         this.perPhone = limits.perPhone();
         this.perAddress = limits.perAddress();
+        this.credentials = credentials;
+        this.google = google;
+        this.triesPerAccount = triesPerAccount;
+        this.triesPerAddress = triesPerAddress;
     }
 
     /**
@@ -62,10 +80,28 @@ public class AuthController {
     public record CodeRequest(String phone) {}
 
     /**
-     * @param phone the number the code was sent to
-     * @param code  the 6 digits
+     * @param phone    the number the code was sent to
+     * @param code     the 6 digits
+     * @param remember keep me signed in, or null
+     * @param google   a Google ID token to link to this phone once the code is right, or null
      */
-    public record TokenRequest(String phone, String code) {}
+    public record TokenRequest(String phone, String code, Boolean remember, String google) {}
+
+    /**
+     * @param identifier a username, email or phone
+     * @param password   the password
+     * @param remember   keep me signed in, or null
+     */
+    public record PasswordRequest(String identifier, String password, Boolean remember) {}
+
+    /**
+     * @param credential the ID token from Google's button
+     * @param remember   keep me signed in, or null
+     */
+    public record GoogleRequest(String credential, Boolean remember) {}
+
+    /** @param googleClientId what the Google button needs, or null when Google sign-in is off */
+    public record Config(String googleClientId) {}
 
     /**
      * {@code POST /api/auth/code {"phone": "..."}}: sends a login code to any 10-digit number. Always 202, the same
@@ -95,7 +131,8 @@ public class AuthController {
 
     /**
      * {@code POST /api/auth/token {"phone": "...", "code": "123456"}}: the token for a right code; 401 for a wrong,
-     * used or expired code (the same answer for all of them). A number with no account gets a NEWCOMER token.
+     * used or expired code (the same answer for all of them). A number with no account gets a NEWCOMER token. With
+     * {@code google}, that Google account is linked to the phone: both are proved by now.
      *
      * @param request the phone and the code
      * @return the token, the role, the hospital or unit, and the expiry
@@ -103,9 +140,66 @@ public class AuthController {
     @PostMapping("/token")
     public TokenIssuer.Token token(@RequestBody TokenRequest request) {
         String phone = Phones.normalise(request.phone());
+        // checked before the code, so a bad Google token does not use the code up
+        String sub = request.google() == null ? null : google.subject(request.google());
         if (phone.length() != 10 || !codes.verify(phone, request.code())) {
             throw new BadCredentialsException("Wrong or expired code");
         }
-        return tokens.issue(directory.find(phone).orElse(Identity.newcomer(phone)));
+        if (sub != null) {
+            credentials.link(phone, sub);
+        }
+        return signedIn(phone, request.remember(), "code");
+    }
+
+    /**
+     * {@code POST /api/auth/password}: the token for a right username, email or phone and password. 401 with the same
+     * words for an unknown account and a wrong password; 429 after too many tries from one address or on one account
+     * (a code still works then).
+     *
+     * @param request who, and the password
+     * @param http    the request, for the caller's address
+     * @return the token
+     */
+    @PostMapping("/password")
+    public TokenIssuer.Token password(@RequestBody PasswordRequest request, HttpServletRequest http) {
+        Optional<String> phone = credentials.phoneFor(request.identifier());
+        String account = phone.orElse(String.valueOf(request.identifier()).strip().toLowerCase(Locale.ROOT));
+        if (!limiter.allow("pw-ip:" + http.getRemoteAddr(), triesPerAddress)
+                || !limiter.allow("pw:" + account, triesPerAccount)) {
+            throw new TooFastException("Too many tries. Wait an hour, or use a code instead.");
+        }
+        if (!credentials.matches(phone.orElse(null), request.password())) {
+            throw new BadCredentialsException("Wrong sign-in details");
+        }
+        return signedIn(phone.orElseThrow(), request.remember(), "password");
+    }
+
+    /**
+     * {@code POST /api/auth/google}: the token for a linked Google account. 401 for a bad ID token; 409 for a good one
+     * that is not linked yet, which the person links by signing in once with a phone code.
+     *
+     * @param request the ID token
+     * @return the token
+     */
+    @PostMapping("/google")
+    public TokenIssuer.Token google(@RequestBody GoogleRequest request) {
+        String phone = credentials.phoneForGoogle(google.subject(request.credential()))
+                .orElseThrow(() -> new IllegalStateException(
+                        "This Google account isn't linked yet. Sign in with a phone code once and we'll link it."));
+        return signedIn(phone, request.remember(), "google");
+    }
+
+    /**
+     * {@code GET /api/auth/config}: what the sign-in page needs to know.
+     *
+     * @return the Google client id, if any
+     */
+    @GetMapping("/config")
+    public Config config() {
+        return new Config(google.clientId());
+    }
+
+    private TokenIssuer.Token signedIn(String phone, Boolean remember, String via) {
+        return tokens.issue(directory.find(phone).orElse(Identity.newcomer(phone)), Boolean.TRUE.equals(remember), via);
     }
 }

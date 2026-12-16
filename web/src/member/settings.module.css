@@ -4,7 +4,7 @@
 .avatar { display: grid; place-items: center; width: 60px; height: 60px; flex: none; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 20px; }
 .me > div, .row > span { display: grid; gap: 2px; min-width: 0; }
 .me b { font-size: 20px; }
-.me span, .row small { font-size: 15px; color: var(--text-2); }
+.me > div span, .row small { font-size: 15px; color: var(--text-2); }
 .list { overflow: hidden; }
 .row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: var(--s4); min-height: 60px; padding: var(--s2) var(--s4); color: var(--text-1); text-decoration: none; }
 .row + .row { border-top: 1px solid var(--line); }
@@ -22,3 +22,7 @@
 .record > div + div { border-top: 1px solid var(--line); }
 .record dt { color: var(--text-2); }
 .record dd { margin: 0; font-weight: 600; text-align: right; }
+.install { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+
+/* one medicine to a line */
+.record dd { white-space: pre-line; }

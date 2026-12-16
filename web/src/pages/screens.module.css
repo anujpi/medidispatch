@@ -1,4 +1,4 @@
-/* The patient file, the hospital arrivals board and the two phone screens (crew, patient). */
+/* The patient file, the two phone screens (crew, patient). */
 
 /* ---- patient file ---- */
 .banner {
@@ -139,214 +139,6 @@
   font-size: var(--fs-sm);
 }
 
-/* ---- hospital arrivals ---- */
-.titleRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--s4) var(--s6);
-}
-
-.switchBox {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--s4);
-  padding: var(--s3) var(--s4);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.switchBoxOff {
-  border-color: color-mix(in srgb, var(--high) 45%, var(--line));
-}
-
-.switchText {
-  display: flex;
-  flex-direction: column;
-  max-width: 300px;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-
-.switchText strong {
-  color: var(--ok-ink);
-  font-size: var(--fs-md);
-}
-
-.switchBoxOff .switchText strong {
-  color: var(--high-ink);
-}
-
-.switchProblem {
-  color: var(--critical-ink);
-  font-weight: 500;
-}
-
-/* "Go on diversion?": a small card under the switch, the yes solid, cancel quiet */
-.switchBox { position: relative; }
-.confirm {
-  position: absolute;
-  top: calc(100% + var(--s2));
-  right: 0;
-  z-index: 5;
-  width: 300px;
-  display: grid;
-  gap: var(--s1);
-  padding: var(--s4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  animation: confirmIn 150ms ease-out;
-}
-.confirm strong { color: var(--text); font-size: var(--fs-md); }
-.confirmButtons { display: flex; gap: var(--s2); margin-top: var(--s2); }
-.confirmYes, .confirmNo {
-  height: var(--control);
-  padding: 0 var(--s3);
-  border-radius: var(--radius-sm);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-.confirmYes { border: none; background: var(--text); color: var(--bg); }
-.confirmNo { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); }
-.confirmYes:focus-visible, .confirmNo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@keyframes confirmIn { from { opacity: 0; transform: translateY(-4px); } }
-
-/* "Patient received" at the foot of an arrival card; its question opens in place, not as a floating card */
-.receivedRow { display: grid; justify-items: start; gap: var(--s2); padding: 0 var(--s5) var(--s4); }
-.receivedRow .confirm { position: static; width: auto; max-width: 420px; }
-.receivedDone { padding: 0 var(--s5) var(--s4); color: var(--ok-ink); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .confirm { animation: none; } }
-
-/* the switch: a 46×26 track, the knob slides right when on */
-.switch {
-  width: 46px;
-  height: 26px;
-  flex: none;
-  padding: 3px;
-  display: flex;
-  justify-content: flex-start;
-  border: none;
-  border-radius: 13px;
-  background: var(--line-strong);
-  cursor: pointer;
-}
-
-.switch[aria-checked="true"] {
-  justify-content: flex-end;
-  background: var(--ok);
-}
-
-.switch:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.knob {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-}
-
-.arrivals {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-
-.sectionHead {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
-
-.sectionHead h2 {
-  font-size: var(--fs-lg);
-}
-
-.arrival {
-  display: flex;
-  flex-wrap: wrap;
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.arrivalCritical {
-  box-shadow: inset 4px 0 0 var(--critical), var(--shadow);
-}
-
-.eta {
-  flex: 0 0 156px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: var(--s4) var(--s3);
-  border-right: 1px solid var(--line);
-}
-
-.arrivalCritical .eta {
-  background: color-mix(in srgb, var(--critical) 7%, var(--surface));
-}
-
-.etaLabel {
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-
-.etaValue {
-  font-size: 64px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-.etaValue small { margin-left: 3px; font-size: var(--fs-md); font-weight: 600; letter-spacing: 0; color: var(--text-2); }
-
-.arrivalBody {
-  flex: 1 1 420px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.arrivalWho {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s3);
-  padding: var(--s4) var(--s5) var(--s1);
-}
-
-.arrivalWho h3 {
-  font-size: var(--fs-lg);
-}
-
-.arrivalUnit {
-  margin-left: auto;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
-
-.arrivalNeeds {
-  margin: 0;
-  padding: 0 var(--s5) var(--s3);
-  font-weight: 600;
-}
-
 /* ---- phone screens: one centred column ---- */
 .phone {
   display: flex;
@@ -483,7 +275,6 @@
 
 /* the medical record, between who the patient is and their vitals */
 .patientRecord { padding: 0 var(--s4) var(--s4); }
-.arrivalRecord { padding: 0 var(--s5) var(--s4); }
 
 .nextStep {
   display: flex;
@@ -717,7 +508,6 @@
 
 .needsHint { flex-basis: 100%; margin: 0 0 var(--s1); color: var(--text-2); font-size: var(--fs-sm); }
 
-.arrivalNoNeeds { margin: 0; padding: 0 var(--s5) var(--s3); color: var(--muted); font-size: var(--fs-sm); }
 
 /* "Accept the call" waits a moment so a wrong tap can be taken back; the line under it runs out with the wait */
 .undoRow {

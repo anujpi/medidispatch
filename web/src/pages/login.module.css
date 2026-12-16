@@ -108,6 +108,22 @@
   cursor: pointer;
 }
 .note { margin: 0; text-align: center; font-size: 15px; color: var(--text-2); }
+.secondary {
+  min-height: 48px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .12s;
+}
+.secondary:active { transform: scale(.97); }
+.keep { display: flex; align-items: flex-start; gap: var(--s3); min-height: 44px; font-weight: 600; cursor: pointer; }
+.keep input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
+.keep span { display: grid; gap: 2px; }
+.keep small { font-size: 13px; font-weight: 500; color: var(--muted); }
 .link {
   align-self: flex-start;
   min-height: 32px;

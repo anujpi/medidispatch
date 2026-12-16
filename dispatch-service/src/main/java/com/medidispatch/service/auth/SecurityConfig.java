@@ -160,6 +160,23 @@ public class SecurityConfig {
         return new AuthController.CodeLimits(perPhone, perAddress);
     }
 
+    /**
+     * Google's keys are fetched on the first Google sign-in, not at startup. Not a JwtDecoder bean on purpose: the one
+     * above is for our own tokens.
+     *
+     * @param clientId our Google OAuth client id, or blank for no Google sign-in
+     * @return checks Google's ID tokens
+     */
+    @Bean
+    GoogleSignIn googleSignIn(@Value("${medidispatch.security.google-client-id}") String clientId) {
+        if (clientId.isBlank()) {
+            return new GoogleSignIn(null, null);
+        }
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri("https://www.googleapis.com/oauth2/v3/certs").build();
+        decoder.setJwtValidator(GoogleSignIn.validator(clientId));
+        return new GoogleSignIn(clientId, decoder);
+    }
+
     /** @return how codes reach phones: the log, for now */
     @Bean
     OtpSender otpSender() {
