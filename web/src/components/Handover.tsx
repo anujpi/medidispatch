@@ -34,20 +34,29 @@ const load = (tripId: string) =>
 /**
  * The crew writes the handover on scene or on the way in; saving again replaces it, so it can be added to as the
  * ride goes on. Only the situation is required. The hospital sees it on its arrivals board.
+ *
+ * @param onEdit  the crew typed something that is not saved yet
+ * @param onSaved the service kept it, at this time
  */
-export function HandoverForm({ tripId }: { tripId: string }) {
-  const saved = usePolling(`handover|${tripId}`, () => load(tripId), 60_000)
+export function HandoverForm({ tripId, onEdit, onSaved }: {
+  tripId: string; onEdit?: () => void; onSaved?: (writtenAt: string) => void
+}) {
+  // wrapped, so "nothing written yet" (an answer) is told apart from "never answered"
+  const saved = usePolling(`handover|${tripId}`, () => load(tripId).then((h) => ({ h })), 60_000)
   const [draft, setDraft] = useState<Fields | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   // what this phone saved last (the poll may not have caught up with it yet)
   const [mine, setMine] = useState<Handover | null>(null)
-  const kept = mine ?? saved.data
+  const kept = mine ?? saved.data?.h
   // what is on screen: the crew's own edits, else what was saved before
   const fields: Fields = draft ?? (kept ? { ...kept } : EMPTY)
 
   // not shown until the saved one is in: typing into empty fields first would overwrite it on save
-  if (saved.loading && !kept) return null
+  // (nor after a failed ask: empty fields saved over an unseen handover would wipe it)
+  if (!saved.data && !mine) {
+    return saved.error ? <p className={css.none}>Can't load the handover yet. Trying again.</p> : null
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -58,6 +67,7 @@ export function HandoverForm({ tripId }: { tripId: string }) {
         setBusy(false)
         setMine(h)
         setDraft(null)
+        onSaved?.(h.writtenAt)
       },
       (err: unknown) => {
         setBusy(false)
@@ -75,7 +85,7 @@ export function HandoverForm({ tripId }: { tripId: string }) {
           <span>{p.label}{p.key === 'situation' && <em> (needed)</em>}</span>
           <textarea rows={p.key === 'situation' ? 2 : 3} maxLength={p.max} required={p.key === 'situation'}
                     placeholder={p.hint} value={fields[p.key]}
-                    onChange={(e) => setDraft({ ...fields, [p.key]: e.target.value })} />
+                    onChange={(e) => { setDraft({ ...fields, [p.key]: e.target.value }); onEdit?.() }} />
         </label>
       ))}
       {problem && <p role="alert" className={css.problem}>{problem}</p>}

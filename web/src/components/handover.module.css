@@ -3,11 +3,6 @@
 .form {
   display: grid;
   gap: var(--s3);
-  padding: var(--s4) var(--s5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
 .form h2 { font-size: var(--fs-lg); }
@@ -25,7 +20,7 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: var(--fs-md);
+  font-size: 17px;
   font-weight: 400;
   resize: vertical;
 }
@@ -38,10 +33,11 @@
 .row { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 
 .save {
-  min-height: 44px;
+  flex: 1 1 100%;
+  min-height: 64px;
   padding: 0 var(--s5);
   border: none;
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
   font: inherit;

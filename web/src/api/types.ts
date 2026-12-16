@@ -47,9 +47,9 @@ export interface CaseInfo {
   patientName: string | null
   age: number | null
   sex: Sex | null
-  /** the home address as written at sign-up; null when not on record (live feed only) */
+  /** the home address as written at sign-up; null when not on record (live feed, or one case for its crew) */
   address: string | null
-  /** the patient's own number; null when not on record (live feed only) */
+  /** the patient's own number; null when not on record (same places as the address) */
   phone: string | null
   /** the patient pressed the help button */
   askedForHelp: boolean

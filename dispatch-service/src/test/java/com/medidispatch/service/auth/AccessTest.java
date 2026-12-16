@@ -165,6 +165,39 @@ class AccessTest {
     }
 
     @Test
+    void onlyTheCrewOnTheWayAndTheControlRoomGetTheAddressAndPhone() throws Exception {
+        City c = city();
+        jdbc.sql("UPDATE patients SET address_text = ? WHERE id = ?").params("12 Test Road", c.p1()).update();
+        String crew = token(Role.CREW, null, c.u1());
+
+        for (String allowed : List.of(crew, token(Role.OPERATOR, null, null))) {
+            as(allowed, get("/api/cases/" + c.caseId()), null)
+                    .andExpect(jsonPath("$.address").value("12 Test Road"))
+                    .andExpect(jsonPath("$.phone").value(org.hamcrest.Matchers.startsWith("+91")));
+        }
+        for (String other : List.of(token(Role.HOSPITAL, c.h1(), null), patientToken(c.p1()))) {
+            as(other, get("/api/cases/" + c.caseId()), null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.address").isEmpty())
+                    .andExpect(jsonPath("$.phone").isEmpty());
+        }
+        refused(as(token(Role.CREW, null, c.u2()), get("/api/cases/" + c.caseId()), null), "NOT_YOUR_PATIENT");
+
+        as(crew, post("/api/trips/" + c.tripId() + "/complete"), null).andExpect(status().isOk());
+        refused(as(crew, get("/api/cases/" + c.caseId()), null), "NOT_YOUR_PATIENT");
+    }
+
+    @Test
+    void onlyCrewsAndTheControlRoomAskForTheControlRoomNumber() throws Exception {
+        City c = city();
+
+        // none is configured in the tests, so there is no number to hand out
+        as(token(Role.CREW, null, c.u1()), get("/api/control-room"), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").isEmpty());
+        refused(as(token(Role.HOSPITAL, c.h1(), null), get("/api/control-room"), null), "CREW_ONLY");
+        refused(as(patientToken(c.p1()), get("/api/control-room"), null), "CREW_ONLY");
+    }
+
+    @Test
     void aHospitalKeepsReadingAPatientItReceivedFor30Days() throws Exception {
         City c = city();
         String mine = token(Role.HOSPITAL, c.h1(), null);

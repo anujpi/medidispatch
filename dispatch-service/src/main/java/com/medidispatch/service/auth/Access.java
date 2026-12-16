@@ -243,6 +243,31 @@ public class Access {
                 "This chat is for the patient, their people, the crew on the way and the control room.");
     }
 
+    /**
+     * @return true for a crew or the control room
+     * @throws Refused CREW_ONLY otherwise
+     */
+    public boolean crew() {
+        Caller c = Caller.current();
+        if (c.isOperator() || c.role() == Role.CREW) {
+            return true;
+        }
+        throw new Refused("CREW_ONLY", "Only a crew or the control room can see this.");
+    }
+
+    /**
+     * May this caller be told the patient's address and phone number with this case? The control room, or the crew
+     * whose active trip is to this case. Unlike the other questions this one answers false: the case itself is still
+     * readable, only the contact details are left out.
+     *
+     * @param caseId the case
+     * @return true when the contact details may be sent
+     */
+    public boolean seesContact(String caseId) {
+        Caller c = Caller.current();
+        return c.isOperator() || (c.role() == Role.CREW && onCase(caseId, c.unitId()));
+    }
+
     // this unit's active trip is to this case
     private boolean onCase(String caseId, String unitId) {
         if (unitId == null) {

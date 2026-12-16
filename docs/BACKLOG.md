@@ -200,7 +200,9 @@ Ordered roughly by priority inside each group.
       account without receiving a code. Dev only; never set it on a real server.
 - [ ] **Changed number or lost phone for members.** A member who changes number has to make a new account; moving
       the old account over (proved some other way: Google, the emergency contact, or the control room) is to design.
-- [ ] **Google sign-in.** Planned as a learning session on OAuth / OpenID Connect first (user, Dec 5).
+- [x] **Google sign-in.** Done: optional, on when `MEDIDISPATCH_GOOGLE_CLIENT_ID` is set, linked after a code sign-in.
+- [ ] **Password and Google leftovers.** Emails are not verified; changing a password does not end other sessions; the
+      Google ID token has no nonce (replayable for an hour); not tried on a public address.
 - [ ] **Band pairing is a demo.** "Pair this band" stores nothing; real pairing binds a device key (SEC2b) to the
       band model. Bands are approved by hand in the database (band_models.approved); an admin screen later.
 - [ ] **Sign-up asks once.** No screen yet to edit About you, insurance or the emergency contact after sign-up
@@ -250,7 +252,8 @@ Ordered roughly by priority inside each group.
 - [ ] `event/Checks`: messages lack a space (`"caseIdis required"`); use `" is required"`.
 
 ## Open after the makeover (Dec 16)
-- Sign-in lives in sessionStorage, so the installed app asks for a code at every launch (security decision).
+- Installing and offline use are not yet tried on a real phone (a phone needs HTTPS).
+- Staff, and members who do not tick "Keep me signed in", sign in again each time the installed app is reopened.
 - Crew phone screens: designed, not built. Needs a control room phone number and patient address/phone for crews.
 - No push notifications and no offline queue (never queue a help request).
 - Old MONITORING cases never close on their own and there is no bulk close.

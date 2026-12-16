@@ -427,30 +427,89 @@ describe('the crew page', () => {
     '/api/cases/c-critical': [200, snapshot.openCases[1]],
     '/api/patients/p001/vitals?hours=1': [200, [READING]],
     '/api/patients/p001/record': [200, COPD_RECORD],
+    '/api/trips/t-1/complete': [200, {}],
   })
 
-  it('shows where to go, the patient and their vitals, and sends the next step', async () => {
+  const posts = (mock: unknown) =>
+    (mock as { mock: { calls: [string, RequestInit][] } }).mock.calls.filter((c) => c[1]?.method === 'POST')
+
+  it('shows where to go, then the patient and their record, and sends arrival only on a slide', async () => {
     const fetchMock = callFor(snapshot.activeTrips[0])               // EN_ROUTE to Asha Rao
     vi.stubGlobal('fetch', fetchMock)
 
     openAt('/crew/als-1')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Asha Rao' })).toBeInTheDocument()
-    expect(screen.getByText('Go to')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Asha Rao, 68 F' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Patient' }))
     expect(screen.getByText('124')).toBeInTheDocument()
+    expect(await screen.findByText('Penicillin')).toBeInTheDocument()
     const known = within(await screen.findByLabelText('Medical record'))
-    expect(known.getByText('Penicillin')).toBeInTheDocument()                 // allergies first, before anything else
-    expect(known.getAllByRole('term').map((t) => t.textContent)).toEqual(['Allergies', 'Oxygen', 'Conditions', 'Medicines', 'Blood group'])
-    expect(known.getByText('Tiotropium, 18 mcg, once a day')).toBeInTheDocument()
+    expect(known.getAllByRole('term').map((t) => t.textContent)).toEqual(['Oxygen', 'Conditions', 'Medicines', 'Blood group'])
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
     const arrived = screen.getByRole('button', { name: 'Arrived at the patient' })
     fireEvent.click(arrived)                                                  // a tap is not enough: it is a slide
-    expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some((c) => c[1]?.method === 'POST')).toBe(false)
+    expect(posts(fetchMock)).toHaveLength(0)
     fireEvent.keyDown(arrived, { key: 'Enter' })
 
-    await waitFor(() => {
-      const posts = (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter((c) => c[1]?.method === 'POST')
-      expect(posts.map((c) => c[0])).toEqual(['/api/trips/t-1/arrive'])
+    await waitFor(() => expect(posts(fetchMock).map((c) => c[0])).toEqual(['/api/trips/t-1/arrive']))
+  })
+
+  it('shows the address and the numbers to ring, when the service gives them', async () => {
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/units/als-1': [200, snapshot.units[0]],
+      '/api/units/als-1/trip': [200, snapshot.activeTrips[0]],
+      '/api/cases/c-critical': [200, { ...snapshot.openCases[1], address: '12 Test Road', phone: '+917000000001' }],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+      '/api/patients/p001': [200, ASHA_RECORD],
+    }))
+    openAt('/crew/als-1')
+
+    expect(await screen.findByText('12 Test Road')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call Asha' })).toHaveAttribute('href', 'tel:+917000000001')
+    expect(await screen.findByRole('link', { name: 'Call Rohan' })).toHaveAttribute('href', 'tel:+919845177302')
+  })
+
+  it('offers "Ready again" when the unit is off duty', async () => {
+    const fetchMock = fakeFetch({
+      '/api/units/als-1': [200, { ...snapshot.units[0], status: 'OFFLINE' }],
+      '/api/units/als-1/trip': [204, undefined],
+      '/api/units/als-1/back-in-service': [200, snapshot.units[0]],
     })
+    vi.stubGlobal('fetch', fetchMock)
+    openAt('/crew/als-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ready again' }))
+    await waitFor(() => expect(posts(fetchMock).map((c) => c[0])).toEqual(['/api/units/als-1/back-in-service']))
+  })
+
+  it('a nurse on scene is never offered the hospital', async () => {
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/units/als-1': [200, { ...snapshot.units[0], type: 'NURSE' }],
+      '/api/units/als-1/trip': [200, { ...snapshot.activeTrips[0], status: 'ARRIVED', role: 'SUPPORT' }],
+      '/api/cases/c-critical': [200, snapshot.openCases[1]],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+    }))
+    openAt('/crew/als-1')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Stay with them until the ambulance comes' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Take to hospital' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Handover' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the handover closed when the saved one cannot be read, so it is never overwritten', async () => {
+    vi.stubGlobal('fetch', fakeFetch({
+      '/api/units/als-1': [200, snapshot.units[0]],
+      '/api/units/als-1/trip': [200, { ...snapshot.activeTrips[0], status: 'ARRIVED' }],
+      '/api/cases/c-critical': [200, snapshot.openCases[1]],
+      '/api/patients/p001/vitals?hours=1': [200, [READING]],
+      '/api/trips/t-1/handover': [500, { detail: 'boom' }],
+    }))
+    openAt('/crew/als-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Handover' }))
+    expect(await screen.findByText("Can't load the handover yet. Trying again.")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save handover' })).not.toBeInTheDocument()
   })
 
   it('writes the handover for the hospital on the way in', async () => {
@@ -468,6 +527,7 @@ describe('the crew page', () => {
     vi.stubGlobal('fetch', fetchMock)
     openAt('/crew/als-1')
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Handover' }))
     const form = within(await screen.findByRole('form', { name: 'Handover for the hospital' }))
     fireEvent.change(form.getByRole('textbox', { name: /Given in the ambulance/ }), { target: { value: 'Oxygen 2 L' } })
     expect(form.getByText('Not saved yet')).toBeInTheDocument()
@@ -485,17 +545,16 @@ describe('the crew page', () => {
     vi.stubGlobal('fetch', fetchMock)
     openAt('/crew/als-1')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Check them, then choose what they need' })).toBeInTheDocument()
-    expect(screen.getAllByText('Asha Rao')).toHaveLength(1)                 // named once, on the patient card
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Stroke' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check them, then choose' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Take to hospital' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Stroke' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Find the hospital' }))
 
     await waitFor(() => {
       const post = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find((c) => c[1]?.method === 'POST')
       expect(post?.[0]).toBe('/api/trips/t-1/transport')
       expect(JSON.parse(String(post?.[1].body))).toEqual({ needs: ['STROKE'] })
     })
-    expect(screen.getByRole('button', { name: 'Treated here, finish the call' })).toBeInTheDocument()
   })
 
   it('ticks Paediatric already for a child', async () => {
@@ -509,7 +568,8 @@ describe('the crew page', () => {
     vi.stubGlobal('fetch', fetchMock)
     openAt('/crew/als-1')
 
-    expect(await screen.findByRole('checkbox', { name: 'Paediatric' })).toBeChecked()
+    fireEvent.click(await screen.findByRole('button', { name: 'Take to hospital' }))
+    expect(screen.getByRole('checkbox', { name: 'Paediatric' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Stroke' })).not.toBeChecked()
   })
 
@@ -534,6 +594,7 @@ describe('the crew page', () => {
     expect(posts()).toHaveLength(0)
     fireEvent.keyDown(finish, { key: 'Enter' })
     await waitFor(() => expect(posts().map((c) => c[0])).toEqual(['/api/trips/t-1/complete']))
+    expect(await screen.findByRole('heading', { name: 'Call finished' })).toBeInTheDocument()
   })
 
   it('accepts a new call after a short wait that Undo takes back', async () => {
@@ -557,7 +618,7 @@ describe('the crew page', () => {
 
     openAt('/crew/als-1')
 
-    expect(await screen.findByText('No call')).toBeInTheDocument()
+    expect(await screen.findByText('No call right now')).toBeInTheDocument()
     // colours and Sign out sit behind one Menu button on the crew phone, not in its top corner
     expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('popovertarget', 'shell-menu')
     expect(screen.queryByRole('button', { name: 'Colours' })).toBeNull()

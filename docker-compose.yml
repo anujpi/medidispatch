@@ -53,6 +53,8 @@ services:
       # per address than the default 10 an hour. ponytail: read X-Forwarded-For instead before this faces the internet.
       MEDIDISPATCH_SECURITY_CODESPERADDRESSHOUR: "200"
       MEDIDISPATCH_SECURITY_PASSWORDTRIESPERADDRESSHOUR: "200"
+      # the number crews can call the control room on; empty = no call button
+      MEDIDISPATCH_CONTROL_ROOM_PHONE: ${MEDIDISPATCH_CONTROL_ROOM_PHONE:-}
       # empty = no Google button
       MEDIDISPATCH_GOOGLE_CLIENT_ID: ${MEDIDISPATCH_GOOGLE_CLIENT_ID:-}
     ports:

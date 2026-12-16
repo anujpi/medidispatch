@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type PointerEvent } from 'react'
 import { ChevronsRight } from 'lucide-react'
-import css from './screens.module.css'
+import css from './crew.module.css'
 
 /** How far along the track (0 to 1) the handle must be let go for the step to count. */
 const ENOUGH = 0.85
@@ -21,7 +21,7 @@ export function SwipeToFinish({ label, busy, onDone }: { label: string; busy: bo
   const [dragging, setDragging] = useState(false)
   const hint = useId()
 
-  const room = (handle: HTMLElement) => (track.current?.clientWidth ?? 0) - handle.offsetWidth - 8
+  const room = (handle: HTMLElement) => (track.current?.clientWidth ?? 0) - handle.offsetWidth - 12
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     if (busy) return
     e.currentTarget.setPointerCapture(e.pointerId)

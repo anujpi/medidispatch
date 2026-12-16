@@ -640,6 +640,26 @@ public class DispatchService {
     }
 
     /**
+     * Adds the patient's typed address and phone number to a case. Ask {@code Access.seesContact} first: only the
+     * control room and the crew on the way may have them.
+     *
+     * @param found the case
+     * @return a copy with address and phone filled in ({@code null} where not on record)
+     */
+    public synchronized CaseInfo withContact(CaseInfo found) {
+        return tx.execute(status -> jdbc.sql("SELECT address_text, phone FROM patients WHERE id = ?")
+                .param(found.patientId())
+                .query((rs, row) -> found.withContactFields(rs.getString("address_text"),
+                        telNumber(rs.getString("phone")), false))
+                .single());
+    }
+
+    // stored as the last 10 digits; every member is in India
+    private static String telNumber(String stored) {
+        return stored == null ? null : "+91" + stored;
+    }
+
+    /**
      * A patient's medical record.
      *
      * @param patientId the patient
@@ -747,7 +767,7 @@ public class DispatchService {
             List<CaseInfo> openCases = new ArrayList<>();
             for (Case c : cases.findOpen()) {
                 ControlRoomFields more = extras.get(c.id());
-                openCases.add(caseInfo(c).withControlRoomFields(more.address(), more.phone(), more.urgentMessage()));
+                openCases.add(caseInfo(c).withContactFields(more.address(), more.phone(), more.urgentMessage()));
             }
             List<TripInfo> trips = new ArrayList<>();
             for (Assignment a : assignments.findActive()) {
@@ -1004,10 +1024,8 @@ public class DispatchService {
                         FROM cases c JOIN patients p ON p.id = c.patient_id
                         WHERE c.status NOT IN ('CLOSED', 'CANCELLED')""")
                 .query((rs) -> {
-                    String phone = rs.getString("phone");
-                    // stored as the last 10 digits; every member is in India
                     byCase.put(rs.getString("id"), new ControlRoomFields(rs.getString("address_text"),
-                            phone == null ? null : "+91" + phone, rs.getBoolean("urgent")));
+                            telNumber(rs.getString("phone")), rs.getBoolean("urgent")));
                 });
         return byCase;
     }

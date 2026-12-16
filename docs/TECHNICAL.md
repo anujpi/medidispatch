@@ -158,8 +158,8 @@ flowchart TB
 | Core | Plain Java, no framework |
 | Service | Spring Boot 4.1 (Spring MVC, scheduling), one modular monolith |
 | Storage | PostgreSQL with PostGIS (nearest unit) and TimescaleDB (vitals history), Flyway migrations |
-| Live data | Server-sent events for live screens; an outbox table for events |
-| Frontend (planned) | React + TypeScript (Vite), installable as a PWA; MapLibre + OpenStreetMap |
+| Live data | Server-sent events for live screens (an outbox for events is designed, not built) |
+| Frontend | React + TypeScript (Vite), Leaflet maps on Esri tiles, installable as a PWA (not yet tried on a real phone) |
 | Containers | Docker Compose |
 | Testing | JUnit 5, Spring Boot test, Testcontainers, MockMvc |
 | If time allows | Web Push, MQTT, Redis (only if measured), Kafka, Kubernetes, Prometheus and Grafana |
@@ -217,7 +217,7 @@ Next to the planned two-hour run there is a **live, endless simulator** (`LiveSi
 
 A JavaFX window (`dispatch-sim-fx`) shows the live city: a map with patients coloured by how ill they are (critical ones pulse), ambulances, nurses and doctors driving to them along dashed lines, broken-down, silent and offline units marked, and a side panel with a day-and-time clock, play/pause and speed controls (10x, 60x, 300x), live counters, a readable log of what the engine just did ("nurse-6 now first responder (p17 got worse)") and a Report button that swaps the log for the statistics so far. The map can be dragged, zoomed with the scroll wheel and reset with a double-click; clicking a unit or patient shows its details; a light and a dark theme are built in. The window never steps the simulation: every frame it just draws the newest snapshot. Closing it stops the threads.
 
-**In progress: the Spring Boot service (`dispatch-service`).** The application starts and builds the whole engine as Spring beans (`EngineConfig`), so the core itself stays free of Spring. It puts one front door in front of the engine, `DispatchService`; everything outside the engine (the REST API, and later the live feed and simulator) goes through it. Through it you can:
+**The Spring Boot service (`dispatch-service`).** The application starts and builds the whole engine as Spring beans (`EngineConfig`), so the core itself stays free of Spring. It puts one front door in front of the engine, `DispatchService`; everything outside the engine (the REST API, the live feed and the simulator over HTTP) goes through it. Through it you can:
 
 - register patients and units;
 - submit readings;
@@ -255,7 +255,11 @@ Web requests arrive on many threads at once, so every method holds one shared lo
 | `POST /api/units/{id}/out-of-service` | the dispatcher takes a unit off duty (`{"reason": "flat tyre"}`); its trip fails and the next unit is sent |
 | `GET /api/patients/{id}/vitals?hours=6` | a patient's readings over the last hours (1 to 72), oldest first: the trend lines |
 | `GET`, `PUT /api/patients/{id}/record` | the medical record: blood group, allergies, conditions, medicines, reports, and whether a clinician lowered the oxygen target |
-| `POST /api/auth/code`, `POST /api/auth/token` | log in: a 6-digit code to a registered phone, then the code for a 12-hour token (`{"phone": "...", "code": "..."}`); the only calls that need no token |
+| `POST /api/auth/code`, `POST /api/auth/token` | sign in by code: a 6-digit code to any 10-digit number (a new number can then sign up), then the code for a token (`{"phone": "...", "code": "..."}`) |
+| `POST /api/auth/password` | sign in with a phone, username or email and a password (`{"identifier": "...", "password": "..."}`) |
+| `POST /api/auth/google`, `GET /api/auth/config` | sign in with a linked Google account (409 if not linked yet); the client id the web app needs. All `/api/auth/**` calls need no token |
+| `GET`, `PUT /api/me/sign-in` | the signed-in person's own username, email and password |
+| `GET /api/control-room` | the control room's phone number, for crews (`null` when none is configured); `GET /api/cases/{id}` also carries the patient's address and phone for the control room and the crew on the way |
 | `GET /api/patients/{id}/news2` | NEWS2 for the newest reading: score, band, every factor, and which SpO2 scale was used |
 | `GET /api/units/{id}/card` | the control room's hover card for a unit: who is on board, the vehicle, its trip, its connecting line, today's trips and its last breakdown |
 | `PUT /api/units/{id}/profile` | the control room sets a unit's vehicle number, staff, equipment and connecting line (409 if another unit has that line) |
@@ -297,17 +301,23 @@ The crews take serious patients to hospital: after their time on scene, an ambul
 
 **Routing has started: Bangalore's real roads as a graph.** Today everything moves and is measured in straight lines, so the nearest ambulance "as the crow flies" can be on the wrong side of a lake. The new `dispatch-routing` module turns OpenStreetMap's road data for Bangalore (about 400,000 road points and 860,000 one-direction road pieces, one-way streets and roundabouts included) into a compact graph stored in arrays, keeps only the part where every point can be driven to and back (98.8% of it), and can snap any address to the nearest road. The fastest route on it works too, with Dijkstra's algorithm and A* written from scratch, minimising travel time rather than distance (a longer main road beats a shorter lane). On the real graph, Koramangala to Jayanagar is 3.5 km as the crow flies but 6.5 km and 8.4 minutes by road, found in about 5 ms; right across the city, Electronic City to Hebbal, takes about 50 ms. A* finds exactly Dijkstra's answer while exploring 1.7 to 2.2 times fewer junctions; a better estimate (landmarks) is planned to cut that much further. Traffic is modelled too: roads slow down by time of day on a Bangalore weekday curve (main roads at 40% of their speed at the 6 pm peak, lanes much less), incidents can jam or close an area, and an ambulance with its siren on moves faster than the traffic but never faster than is safe. Live traffic is paid data, so this is a model the router plugs into the same way. On the real graph the same Koramangala to Jayanagar trip takes 8.4 minutes at 3 am on the main roads, but 15.6 minutes at 9:30 on a different, shorter route through smaller roads (12 minutes for an ambulance), and a closed road is simply driven around. **The engine now decides by road.** The five nearest free units are re-ranked by drive time in the current traffic, so the ambulance that gets there first is sent, not the one closest as the crow flies; the first-responder check, the choice of hospital and the hospital's arrival estimate use drive times too. The engine only asks "how long from here to there?", so it still runs on straight lines in the tests and the simulator, and the service falls back to them (with a warning) if the road graph file is missing. **And the city now drives on the roads too.** The service answers "what is the way from here to there?" (`GET /api/route`), and the simulated crews ask it for every leg, to the patient, to the hospital and home, the way a crew's phone asks for navigation. Each unit drives its route at the route's own pace, so it arrives when the service's estimate said it would. The map draws the road still ahead of each unit, shrinking as it drives. Jams and closures can be added and removed while the city runs (`/api/incidents`); the map shows them as circles, and routes planned from then on go round them (a unit already on its way keeps its route for now).
 
-**The web app has started.** A React + TypeScript app in `web/` has a start page and the four faces: the control room (a summary strip, every open case most urgent first, and the fleet, live every second), a hospital's arriving patients, a crew's current call and a patient's own status. It is calm by design, following control-room display guidance: neutral surfaces, with colour kept for urgency and alarms, so a critical patient waiting for a unit stands out at a glance. It comes in three colour themes.
+**The web app.** A React + TypeScript app in `web/` has a landing page, sign-in, sign-up and four faces: control room, crew, hospital and member. Colour is kept for urgency and alarms, so a critical patient waiting for a unit stands out at a glance. Every face has a dark and a day look (Light, Dark or Same as phone).
 
-**The control room is now a working console.** A live map shows every open case as a dot in its urgency colour, the units on the road and the road each one still has to drive, next to the case list. An alerts panel raises what needs a human: a case turning critical, a critical patient left waiting more than two minutes, a unit going offline, a hospital going on diversion; each stays until someone acknowledges it. Clicking a case opens a card with the patient, every unit on the way with its drive time, and the driver's phone number. And the dispatcher can **override the engine**: cancel a case (a false alarm), send a unit of their own choice instead of the engine's, or take a unit out of service (a flat tyre), in which case the engine sends the next-best unit at once. Every override needs a reason, which goes on the record.
+**The control room.** Five pages share one live feed. **Live** shows the queue, the map and the picked case on one screen, with the recommended unit (the nearest free one of the type the urgency gets) one press away and a reason written for the record. **Cases** puts the queue beside the patient's file, **Fleet** lists every unit with its crew, vehicle and connecting line, **Hospitals** has the diversion switches and who is on the way, and **Roads** adds and removes closures and jams by clicking the map. New critical alerts sound an alarm (mutable), and alerts stay until acknowledged. The keys A, S, C and Esc acknowledge, open send, open cancel and go back; no key ever sends anything by itself. The dispatcher can override the engine (cancel a case, send a different unit, take a unit out of service), each with a reason.
 
-**Every role now has its own screen.** The dispatcher opens a **patient file** with the vital signs now, a six-hour trend line for each, and what has happened in the case; a value outside the normal range is marked in words as well as colour. The **hospital** sees each patient on the way with a large arrival countdown and their latest vitals, and can switch itself to diversion. The **crew's phone** says where to go and how many minutes it is by road, shows the patient's vitals, and has one large button for the next step (accept, arrived, take to hospital with what the patient needs, handed over). The **patient's phone** says whether an ambulance is coming and when, and what to do while waiting. A clickable design of the screens still to come (medical record, handover, beds and teams, sign-in) shows where this is going.
+**Every role has its own screen.** The **patient file** has the vital signs now and their trends, the medical record and what has happened in the case. The **hospital** lists patients on the way, soonest first, with the picked one large: countdown, needs, record, vitals and handover; going on diversion and "Patient received" ask first. The **crew's phone** says where to go and how many minutes it is by road, and shows one next step. The **member's phone** shows how they are, their readings, their people and, during a call, who is coming.
 
-Next: the control room's map, alerts and actions, then security (login, roles, and each hospital seeing only its own patients and units). Other known gaps are listed in [BACKLOG.md](BACKLOG.md).
+Known gaps are listed in [BACKLOG.md](BACKLOG.md).
 
-**Scoring is NEWS2**, the National Early Warning Score 2 of the Royal College of Physicians (2017), the standard UK hospitals use to spot a patient getting worse. Seven measurements (breathing rate, oxygen saturation, being on oxygen, blood pressure, pulse, consciousness, temperature) each get 0 to 3 points by how far they are from normal. A total of 7 or more sends an advanced ambulance, 5 or 6 any ambulance, a single measurement scoring 3 a nurse, and anything lower is watched. A measurement the device did not send scores 0 and is listed as not measured, so a low score is never mistaken for a complete one. **Logging in.** Every call to the service needs a token. A person types their phone number, receives a 6-digit code (written to the service's log in this demo instead of an SMS), and trades it for a signed token that lasts one 12-hour shift. Operators are listed in the configuration; a hospital logs in with its own phone and a crew with its driver's phone. A code works once, for five minutes, and five wrong guesses throw it away; asking for a code looks the same for every number, so nobody can find out which numbers are registered. **Who sees what.** The control room sees the whole city. A hospital sees its own arrivals and can read a patient's file while they are on their way and for 30 days after; MediDispatch keeps the file, and every time a hospital or crew looks at it, that look is written down, so it is always known who has seen a patient's data. A crew sees only its own call. Anything else is refused in plain words ("This patient isn't coming to Jayanagar Heart & Stroke Centre…"), and a screen that belongs to someone else says so with a way back. In the web app, every screen needs a sign-in: the sign-in page asks for the number, then the code, and a little hand-drawn street (a patient waving, an ambulance on its way, a crew at the hospital door) keeps it friendly. The token stays for the browser tab only and goes with every request, the live feed included; when it ends, the app goes back to the sign-in page. Each simulated patient also gets a believable medical record from one of five profiles (generally healthy, high blood pressure and diabetes, heart failure, COPD, asthma). **Patients sign in too.** A patient signs in with their own phone and sees only themselves: whether help is coming, how far away it is and to which hospital, their vitals and their record. A patient's wearable sends readings with its own key, made when it is paired and stored only as a hash, so a lost watch can be switched off at once.
+**Scoring is NEWS2**, the National Early Warning Score 2 of the Royal College of Physicians (2017), the standard UK hospitals use to spot a patient getting worse. Seven measurements (breathing rate, oxygen saturation, being on oxygen, blood pressure, pulse, consciousness, temperature) each get 0 to 3 points by how far they are from normal. A total of 7 or more sends an advanced ambulance, 5 or 6 any ambulance, a single measurement scoring 3 a nurse, and anything lower is watched. A measurement the device did not send scores 0 and is listed as not measured, so a low score is never mistaken for a complete one.
 
-**Anyone can make an account.** MediDispatch is becoming a health app for everyone, especially people who live alone and the family who worry about them, not only an emergency button. There is one kind of account for everyone: type a phone number, enter the code, and a new number goes through three short steps. **About you** asks for the name, date of birth, blood group, allergies, long-term conditions and, if they like, insurance, and the home is taken from the phone's location, because that is where the ambulance will come. **Your band** lists the wearables; only bands we have tested against real medical machines can be paired, the rest say "Being tested" (a demo band shows how pairing will look), and nobody needs one: readings can be typed in. **Your people** sets the emergency contact, who is called the moment help is asked for. There is no password to forget, since every sign-in uses a fresh code, and codes are limited to three an hour per number so nobody can flood a phone. Next come inviting family and friends (each person chooses what they share), the daily health screen, a 10-second countdown before help is sent, and a chat with the crew.
+**Signing in.** Every call outside `/api/auth/` needs a signed token (JWT). There are three ways to get one. A **code**: 6 digits, good once, for five minutes, thrown away after five wrong guesses; any 10-digit number gets the same answer, so nobody can find out which numbers have accounts, and requests are limited per number and per address (in this demo the code goes to the service's log, not SMS). A **password**, with a phone, username or email: at least 8 characters, stored only as a BCrypt hash, with tries limited per account and per address; changing it needs the old one unless you signed in with a code in the last 15 minutes. **Google**, only when `MEDIDISPATCH_GOOGLE_CLIENT_ID` is set: the service checks Google's ID token, and the account is linked after one code sign-in. Email addresses are not verified yet. A token lasts 12 hours; a patient who ticks "Keep me signed in" gets 30 days, kept after the tab closes, while everyone else's stays in the tab. There is no way to revoke a token before it expires.
+
+**Who sees what.** The control room sees the whole city. A hospital sees its own arrivals and can read a patient's file while they are on their way and for 30 days after; MediDispatch keeps the file, and every look by a hospital or crew is written down. A crew sees only its own call. Anything else is refused in plain words. Each simulated patient gets a medical record from one of five profiles (generally healthy, high blood pressure and diabetes, heart failure, COPD, asthma). A patient signs in with their own phone and sees only themselves, plus what their people share. A patient's wearable sends readings with its own key, made when it is paired and stored only as a hash.
+
+**Installable.** `web/public/manifest.webmanifest` and a service worker (`web/src/pwa/sw.js`, built in production only) let the app be added to a home screen and open with no network. The worker never touches `/api`, so no personal data is cached and no call for help is queued; offline, every screen says to call 108. On a phone this needs HTTPS. Installing and offline use have not yet been tried on a real phone.
+
+**Anyone can make an account.** There is one kind of account for everyone: type a phone number, enter the code, and a new number goes through three short steps. **About you** asks for the name, date of birth, blood group, allergies, long-term conditions and, if they like, insurance, and the home is taken from the phone's location, because that is where the ambulance will come. **Your band** lists the wearables; only approved bands can be paired, the rest say "Being tested" (a demo band shows how pairing will look), and nobody needs one: readings can be typed in. **Your people** sets the emergency contact. A password can be set at the end or later in Settings. Codes are limited to three an hour per number.
 
 **Asking for help.** On the member's home screen there is one big button: hold it for a second and a half, and a 10-second countdown starts, with "Cancel, I'm all right" in case it was a mistake. At zero, help is sent to where the phone is (or home, if the phone won't share its location). The case counts as urgent and stays open even if the band's next readings look calm, because the person asked. The "help is coming" screen works like a ride app: the ambulance drives along the map and turns with the road, a box shows the minutes, and a sheet that pulls up and down shows who is coming (the driver's first name and phone, only while they are on the way), a button to call the emergency contact, and a way to cancel until the crew arrives. Once the patient is in the ambulance, the map shows the hospital and the patient's dot rides along. The control room and the patient see the same grey map.
 
@@ -317,7 +327,7 @@ Next: the control room's map, alerts and actions, then security (login, roles, a
 
 **The case chat.** Every call for help gets one shared thread for the patient, their family, the crew on the way and the control room. The app adds its own lines as things happen ("ALS-3 is on its way", "ALS-3 has arrived"), everyone has quick replies, and when the patient taps "I feel worse" the control room sees it in red. A message never sends an ambulance by itself. The thread closes with the case.
 
-**First impressions.** Anyone who opens the site without signing in sees a landing page: a paper map of Bengaluru with ambulances driving its roads and the app on a phone. There are five colour themes, and every vital keeps its own colour everywhere it appears; red is only ever for help.
+**First impressions.** Anyone who opens the site without signing in sees a landing page: the app on a phone with an ambulance on its way, and Bindu, the pixel mascot. Bindu also lives in the member app, where she stays out of the way while help is counting down or coming and when a reading is off.
 
 **Handover to the hospital.** On scene or on the way in, the crew writes a handover in SBAR order (situation,
 background, assessment, recommendation) plus what was given in the ambulance; saving again adds to it during the
@@ -385,7 +395,8 @@ Each patient also has a **medical record**: blood group, allergies, long-term co
 - [x] Children's hospitals take only children; under-16s get paediatric care and are not scored with NEWS2
 - [x] Handover to the hospital (SBAR, written by the crew) and "patient received", which closes the case
 - [ ] Hospital beds and teams
-- [ ] Installable crew app (PWA): GPS from the phone, steps queued while offline
+- [x] Installable web app (manifest, service worker, offline "Call 108" bar); not yet tried on a real phone
+- [ ] Crew phone: GPS from the phone, steps queued while offline
 - [x] Login with a phone code and a signed token (JWT) on the service and the simulator
 - [x] The web sign-in page: phone, then code
 - [x] Patients sign in with their own phone; wearables send readings with their own key
@@ -395,6 +406,8 @@ Each patient also has a **medical record**: blood group, allergies, long-term co
 - [x] On a laptop: a dock and a three-column Home
 - [x] The case chat
 - [x] A landing page, five colour themes and one colour per vital
+- [x] Makeover: the member side redesigned (dark and day) with Bindu; the control room rebuilt as Live, Cases, Fleet, Hospitals and Roads; a new hospital arrivals board
+- [x] Sign-in with a password (phone, username or email), optional Google, "Keep me signed in"
 - [x] Roles and what each may see: each hospital and crew only their own, every look at a patient's file logged
 - [x] Docker Compose for the whole stack: one command runs the database, service, web app and the simulated city
 - [ ] Weak-network testing
@@ -409,10 +422,11 @@ These are worked out but not built yet. Each fits into the code as it stands, wi
   and whether its cath lab and stroke team are on. The destination choice then prefers a hospital that can take the
   patient now, not only one that has the right department. It plugs into `DestinationChooser`, which already ranks
   hospitals by drive time, specialty and diversion.
-- **The installable crew app (PWA).** A web manifest and a service worker so the crew screen installs on a phone and
-  opens offline. The phone reports its own GPS position (today the simulator does), and crew steps taken without a
-  signal are queued and sent when the signal comes back. Every crew step is already safe to repeat, which is what
-  makes such a queue safe.
+- **The crew phone on its own.** The web app already installs and opens offline. Still to do: the phone reports its
+  own GPS position (today the simulator does), and crew steps taken without a signal are queued and sent when it comes
+  back. Every crew step is already safe to repeat, which is what makes such a queue safe. A call for help is never
+  queued.
+- **Push notifications**, so a closed app still hears about an alert.
 - **"No contact".** When a patient's band stops sending, or a member asks for help and then stops answering, the
   control room sees it as its own state, with a call-back button, instead of a case that just stays quiet.
 - **Hardening the Docker stack.** The one-command Compose stack is built (see "Getting started"); for a real server
@@ -424,7 +438,7 @@ These are worked out but not built yet. Each fits into the code as it stands, wi
   another city's system) or the service runs as several copies, events go through an **outbox**: a table written in
   the same transaction, and a small relay that forwards it to a message broker such as Kafka. The `EventPublisher`
   port is where that plugs in; the engine does not change.
-- **Also later:** Google sign-in, real SMS for login codes and invites, pairing real bands once each model has been
+- **Also later:** confirming email addresses, real SMS for login codes and invites, pairing real bands once each model has been
   tested against medical machines, a children's score (PEWS) instead of "no NEWS2 under 16", trend and personal
   baseline scoring, faster routing with landmarks (ALT), and weak-network testing.
 
@@ -586,7 +600,7 @@ medidispatch/
                               TripJpaRepository (JPA); JdbcCaseRepository, JdbcCaseQueue,
                               JdbcVitalsRepository (plain SQL)
     src/main/resources/db/migration/
-                              V1__init.sql (the database schema, applied by Flyway)
+                              V1__init.sql to V16__credentials.sql (the database schema, applied by Flyway)
   web/                        React + TypeScript app (control room, crew, patient, hospital)
 ```
 
@@ -616,7 +630,7 @@ Every component is covered by tests, including:
 
 - role and handover tests with real tokens: each hospital and crew sees only its own, only the crew writes a handover, only the receiving hospital reads it or marks the patient received, and a repeated "received" is harmless; the simulator test drives a small city through the real service with zero errors, and a second run carries on with the same city.
 
-At the time of writing: 747 core, 112 simulator, 22 window, 78 routing and 298 service tests in Java, and 184 web tests, all passing.
+At the last test reports (16 Dec): 748 core, 112 simulator, 22 window, 78 routing and 309 service tests in Java. The web app has its own suite (`npm test`).
 
 Planned: simulator-driven load tests.
 

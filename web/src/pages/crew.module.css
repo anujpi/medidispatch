@@ -1,0 +1,132 @@
+/* The crew phone (design boards Crew*). The dusk and day tokens of styles/patient.css. Big targets (64px for the next
+   step), 17px text, one next step per screen; red only for a critical patient, an allergy and a failure. */
+
+.screen { display: flex; flex-direction: column; gap: 12px; font-size: 17px; }
+.screen h1 { font-size: 28px; font-weight: 800; line-height: 1.2; }
+.screen h2 { font-size: 18px; }
+.screen .hero { font-size: 34px; line-height: 1.15; }
+.screen .name { font-size: 22px; }
+
+.top { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text-2); font-size: 15px; }
+.plate { padding: 4px 10px; border: 2px solid var(--text-2); border-radius: 8px; color: var(--text-1); font-weight: 800; white-space: nowrap; }
+.pill { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-left: auto; padding: 0 12px; border-radius: 999px; background: var(--surface-2); color: var(--text-1); font-weight: 700; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); }
+.pill[data-state="On a trip"] .dot { background: var(--accent); }
+.pill[data-state="Off duty"] .dot { background: var(--text-3); }
+
+.calm { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 0; text-align: center; }
+.lead { color: var(--text-2); }
+.note { color: var(--text-2); font-size: 15px; }
+.or { color: var(--text-2); font-size: 15px; text-align: center; }
+
+.card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 22px; background: var(--surface-1); }
+.facts { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.facts dt { color: var(--text-2); font-size: 15px; font-weight: 600; }
+.facts dd { margin: 2px 0 0; font-weight: 600; }
+.factors { margin: 0; padding-left: 1.2em; color: var(--text-2); font-size: 15px; }
+
+.newCall { display: flex; flex-direction: column; gap: 16px; }
+.band { align-self: flex-start; flex: none; padding: 4px 12px; border: 2px solid var(--line-strong); border-radius: 999px; font-size: 15px; font-weight: 800; }
+.band[data-band="CRITICAL"] { border-color: var(--help); }
+.band[data-band="HIGH"], .band[data-band="MEDIUM"] { border-color: var(--watch); }
+
+.who { display: flex; align-items: center; gap: 12px; }
+.who > :first-child { flex: 1; min-width: 0; }
+.who div > span { display: block; color: var(--text-2); font-size: 15px; }
+.who .band { align-self: center; }
+.who > button { flex: none; }
+
+.eta { display: flex; align-items: baseline; gap: 10px; }
+.eta b { font: 800 72px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.eta span { color: var(--text-2); font-size: 19px; font-weight: 700; }
+
+/* the road, small: the crew glances, the maps app drives. isolation keeps Leaflet's panes under the sticky header */
+.map { position: relative; height: 220px; overflow: hidden; border-radius: 22px; isolation: isolate; }
+
+.allergy { display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 2px solid var(--help); border-radius: 22px; background: var(--surface-1); }
+.allergy span { color: var(--text-2); font-size: 15px; }
+.allergy b { font-size: 22px; }
+
+.primary, .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: transform .15s ease-out;
+}
+.primary { min-height: 64px; border-color: transparent; background: var(--accent); color: var(--on-accent); font-size: 19px; }
+.secondary { background: var(--surface-2); color: var(--text-1); }
+a.primary { color: var(--on-accent); text-decoration: none; }
+a.secondary { color: var(--text-1); text-decoration: none; }
+.primary:active, .secondary:active { transform: scale(.97); }
+.primary:disabled, .secondary:disabled { opacity: .6; cursor: progress; }
+.primary:focus-visible, .secondary:focus-visible, .back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.unread { border: 2px solid var(--mark); }
+
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.row > * { flex: 1 1 0; min-width: 130px; }
+
+/* the next step rides along the bottom, in reach of a thumb */
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -16px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--ground);
+}
+.problem { color: var(--critical-ink); font-size: 15px; font-weight: 600; }
+.saved { display: flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 700; }
+.warn { color: var(--watch); font-weight: 700; }
+
+.undo { display: flex; flex-direction: column; gap: 12px; text-align: center; font-size: 22px; font-weight: 700; }
+.meter { height: 8px; overflow: hidden; border-radius: 99px; background: var(--surface-3); }
+.meter > div { height: 100%; background: var(--accent); transform-origin: left; animation: drain linear both; }
+@keyframes drain { to { transform: scaleX(0); } }
+
+.head { display: flex; align-items: center; gap: 12px; }
+.screen .head h1 { font-size: 22px; }
+.head span { display: block; color: var(--text-2); font-size: 15px; }
+.back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); color: var(--text-1); cursor: pointer; }
+
+.needs { margin: 0; padding: 0; border: 0; }
+.needs legend { padding: 0; margin-bottom: 8px; font: 700 22px/1.25 var(--font-display); }
+.needs div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.needs label { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 16px; border: 2px solid var(--surface-3); border-radius: 20px; background: var(--surface-1); font-size: 18px; font-weight: 700; cursor: pointer; }
+.needs label:has(:checked) { border-color: var(--accent); }
+.needs input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--accent); }
+
+.net { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--watch); border-radius: 22px; background: var(--watch-tint); }
+.net > svg { flex: none; color: var(--watch); }
+
+.chat { height: min(560px, 70dvh); overflow: hidden; border-radius: 22px; }
+
+.skeleton { display: block; border-radius: 22px; background: var(--surface-2); animation: breathe 1.2s ease-in-out infinite alternate; }
+.skeletonTop { width: 60%; height: 32px; }
+.skeletonMap { height: 220px; }
+@keyframes breathe { to { opacity: .55; } }
+
+/* slide to finish: a track with the words, a round handle to drag to the end */
+.swipe { position: relative; flex: none; height: 76px; border: 2px solid var(--mark); border-radius: 999px; background: var(--surface-2); touch-action: pan-y; user-select: none; }
+.swipeText { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16px 0 80px; font-size: 19px; font-weight: 700; line-height: 1.2; text-align: center; }
+.swipeHandle { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 64px; height: 64px; border: none; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: grab; touch-action: none; transition: transform 250ms cubic-bezier(.2, .9, .3, 1.2); }
+.swiping .swipeHandle { transition: none; cursor: grabbing; }
+.swipeHandle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.swipeHandle:disabled { cursor: progress; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .meter > div { animation: none; }
+  .swipeHandle, .primary, .secondary { transition: none; }
+}

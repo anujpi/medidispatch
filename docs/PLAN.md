@@ -4,7 +4,7 @@ A patient-centric emergency dispatch system. Monitored people stream live vitals
 risk score, decides what help each person needs, sends the right unit in priority order, picks the right hospital
 and warns it before the patient arrives.
 
-- **Submission:** second week of December 2026. Feature work ends **Dec 8**; Dec 9 onwards is buffer.
+- **Submission:** first planned for the second week of December 2026 (feature work to end Dec 8), now about **Dec 19-20**.
 - **Goals:** learn LLD, system design and **computer networks** by building a real system; a portfolio piece with a
   clear story: *"Catch deterioration early and send the right help first."*
 
@@ -17,7 +17,12 @@ and warns it before the patient arrives.
 ## 1. Where we are (Nov 20)
 
 **Update Dec 12:** almost everything in section 10 is built; what is left is listed there as "designed, not built"
-and in README.md under "Designed, next". The table below is the starting point on Nov 20.
+and in [TECHNICAL.md](TECHNICAL.md) under "Designed, next". The table below is the starting point on Nov 20.
+
+**Update Dec 16:** since Dec 12, the member side was redesigned (dark and day, the Bindu mascot), the control room rebuilt
+(Live, Cases, Fleet, Hospitals, Roads), a new hospital arrivals board, sign-in with a password (phone, username or
+email) or optional Google with "Keep me signed in", and the web app made installable with an offline "Call 108" bar
+(not yet tried on a real phone). The crew phone redesign is being built.
 
 | Done | What it is |
 |---|---|
@@ -228,10 +233,10 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] screens Step 1 (F): patient file with vitals trends, hospital arrivals with countdown and diversion switch,
       crew phone with working steps, patient phone; design canvas for the rest
 - [ ] crew PWA: manifest, service worker, GPS, offline (F) — TLS on the LAN lesson (L); quick messages are done
-      (the case chat). Designed, not built (README "Designed, next")
+      (the case chat). Designed, not built (TECHNICAL "Designed, next")
 - [x] hospital panel: SBAR handover written by the crew, "patient received" closes the case (Dec 10-12; the
       simulator writes handovers too)
-- [ ] beds and teams: designed, not built (README "Designed, next")
+- [ ] beds and teams: designed, not built (TECHNICAL "Designed, next")
 - [x] children: children-only hospitals, paediatric care and no NEWS2 under 16 (H2b, Dec 10)
 - [x] NEWS2 in the engine (2a)
 - [x] medical record in the engine and the service, SpO2 scale 2, record and NEWS2 endpoints (2b-1, L)
@@ -260,7 +265,8 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 - [x] browser check (Dec 6): member side, control room map and hover cards, crew page, case chat, dock; again after the UI makeover: crew page, hospital and control room (Dec 12)
 - [x] control room hover cards: unit profiles (vehicle, staff, equipment) and a connecting line per unit, personal
       phones never leave the service (V13; Dec 6, the user's idea); a real phone service behind the lines later
-- [ ] Google sign-in (L, OAuth learning session); real SMS; real band pairing
+- [x] password sign-in and optional Google sign-in (Dec 14-16)
+- [ ] real SMS; real band pairing
 - [x] docker-compose for the whole stack (Dec 12): `docker compose up -d --build`, web on :8000
 - [x] design pass (impeccable critique, groups H and I) and README with "Designed, next" (Dec 12); no demo video
       (user, Dec 12)

@@ -18,7 +18,7 @@ const POLL_MS = 2_000
  * when the service has it; if sending fails it goes back into the box with the reason.
  */
 // ponytail: polling every 2 s; a per-case SSE stream would be instant and allow a typing indicator.
-export function ChatPanel({ caseId, as, header, quick, note, off }: {
+export function ChatPanel({ caseId, as, header, quick, note, off, onTheirs }: {
   caseId: string
   as: Writer
   header?: ReactNode
@@ -28,6 +28,8 @@ export function ChatPanel({ caseId, as, header, quick, note, off }: {
   note?: ReactNode
   /** sending is off for now, and this says why (the control room with a stale picture) */
   off?: string
+  /** someone else has written: the newest such seq (for a "new message" mark while the chat is out of sight) */
+  onTheirs?: (seq: number) => void
 }) {
   // the member's own screens (patient.css) show times under bubbles and the mascot; staff screens stay as they were
   const member = as === 'PATIENT' || as === 'CIRCLE'
@@ -46,6 +48,8 @@ export function ChatPanel({ caseId, as, header, quick, note, off }: {
         setOpen(t.open)
         if (t.messages.length === 0) return
         last.current = t.messages[t.messages.length - 1].seq
+        const theirs = t.messages.filter((m) => m.kind === 'TEXT' && !m.mine)
+        if (theirs.length > 0) onTheirs?.(theirs[theirs.length - 1].seq)
         setMessages((before) => {
           const seen = new Set(before.map((m) => m.seq))
           return [...before, ...t.messages.filter((m) => !seen.has(m.seq))]
@@ -58,6 +62,8 @@ export function ChatPanel({ caseId, as, header, quick, note, off }: {
       current = false
       clearInterval(timer)
     }
+    // onTheirs only sets state, so the first one passed stays right for the life of this case
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caseId])
 
   async function send(text: string) {

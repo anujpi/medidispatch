@@ -216,12 +216,15 @@ class CaseChatTest {
         say(patient(c, 1), c, "I feel worse").andExpect(status().isCreated());
         assertTrue(live(c).urgentMessage(), "a new one after the reply");
 
-        // outside the live picture the contact stays empty: a crew (or a device) gets no new personal data
+        // one case: the crew on the way gets the contact too, the patient's own read does not
         as(crew(c, c.u1()), get("/api/cases/" + c.caseId()), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.askedForHelp").value(true))
-                .andExpect(jsonPath("$.address").value(nullValue()))
-                .andExpect(jsonPath("$.phone").value(nullValue()))
+                .andExpect(jsonPath("$.address").value("12 MG Road"))
+                .andExpect(jsonPath("$.phone").value("+91" + phone(c.n(), 1)))
                 .andExpect(jsonPath("$.urgentMessage").value(false));
+        as(patient(c, 1), get("/api/cases/" + c.caseId()), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.address").value(nullValue()))
+                .andExpect(jsonPath("$.phone").value(nullValue()));
     }
 
     private CaseInfo live(City c) {

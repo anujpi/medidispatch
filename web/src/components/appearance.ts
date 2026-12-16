@@ -41,10 +41,10 @@ export function applyAppearance(choice: Appearance) {
 
 /**
  * The screens that wear the dusk and day looks: the landing page, the sign-in, sign-up, the member's pages, the
- * control room and the hospital. Everything else (crew) keeps the staff themes.
+ * control room, the hospital and the crew phone. Everything else keeps the staff themes.
  */
 export function isPatientSide(path: string, signedIn: boolean): boolean {
-  return /^\/(patient|welcome|login|control|hospital)(\/|$)/.test(path) || (path === '/' && !signedIn)
+  return /^\/(patient|welcome|login|control|hospital|crew)(\/|$)/.test(path) || (path === '/' && !signedIn)
 }
 
 /** Dresses the page for whoever it is for, before the first paint. Used once, by the routes. */

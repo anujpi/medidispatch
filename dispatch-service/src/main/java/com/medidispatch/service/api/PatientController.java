@@ -10,6 +10,7 @@ import com.medidispatch.service.NotFoundException;
 import com.medidispatch.service.PatientInfo;
 import com.medidispatch.service.ReadingResult;
 import com.medidispatch.service.SelfReadings;
+import com.medidispatch.service.auth.Access;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,11 +40,15 @@ public class PatientController {
     private final DispatchService service;
     private final SelfReadings readings;
 
+    private final Access access;
+
     /**
      * @param service  the front door to the engine
      * @param readings the readings members type in, and their sleep
+     * @param access   who may also see the contact details with a case
      */
-    public PatientController(DispatchService service, SelfReadings readings) {
+    public PatientController(DispatchService service, SelfReadings readings, Access access) {
+        this.access = access;
         this.service = service;
         this.readings = readings;
     }
@@ -212,7 +217,8 @@ public class PatientController {
     }
 
     /**
-     * {@code GET /api/cases/{id}}: one case. 404 if there is none.
+     * {@code GET /api/cases/{id}}: one case. 404 if there is none. The patient's address and phone are included only
+     * for the control room and the crew whose active trip is this case.
      *
      * @param id the case
      * @return the case
@@ -220,6 +226,11 @@ public class PatientController {
     @PreAuthorize("@access.caseOf(#id)")
     @GetMapping("/cases/{id}")
     public CaseInfo findCase(@PathVariable String id) {
-        return service.findCase(id).orElseThrow(() -> new NotFoundException("Case " + id + " not found"));
+        CaseInfo found = service.findCase(id)
+                .orElseThrow(() -> new NotFoundException("Case " + id + " not found"));
+        if (!access.seesContact(id)) {
+            return found;
+        }
+        return service.withContact(found);
     }
 }
