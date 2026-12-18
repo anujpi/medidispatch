@@ -48,6 +48,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -109,6 +110,11 @@ public class DispatchService {
 
     private static final Logger log = LoggerFactory.getLogger(DispatchService.class);
 
+    /** After start-up the timeout and trip monitors judge nothing for this long (crews need time to reconnect). */
+    public static final Duration STARTUP_GRACE = Duration.ofSeconds(90);
+    private final Instant startedAt;
+    private Duration startupGrace = STARTUP_GRACE;
+
     /**
      * Spring calls this constructor and passes in the engine parts built by {@link EngineConfig}.
      *
@@ -167,6 +173,7 @@ public class DispatchService {
         this.profiles = profiles;
         this.upgrader = upgrader;
         this.jdbc = jdbc;
+        this.startedAt = clock.instant();
     }
 
     /**
@@ -239,13 +246,15 @@ public class DispatchService {
     public synchronized HelpInfo askForHelp(String patientId, Location where) {
         return tx.execute(status -> {
             Patient patient = requirePatient(patientId);
-            if (where != null) {
-                patient.updateLocation(where);
-                patients.save(patient);
+            if (where != null && isFarFromEveryFacility(where)) {
+                // one unservable request would otherwise wait in the queue for ever
+                throw new IllegalArgumentException("That position is outside the area MediDispatch serves. "
+                        + "Please call 108.");
             }
             Optional<Case> open = cases.findOpenByPatientId(patientId);
             RiskBand previousBand = open.isPresent() ? open.get().band() : null;
-            Case c = caseManager.askForHelp(patientId, RiskBand.HIGH);
+            // the phone's position is kept on the case; the patient's saved home is never overwritten
+            Case c = caseManager.askForHelp(patientId, RiskBand.HIGH, where);
             if (previousBand != null) {
                 // the same step a worse band reading takes: a nurse on the way is not enough for HIGH
                 upgrader.upgradeIfWorse(c, previousBand);
@@ -278,9 +287,23 @@ public class DispatchService {
         });
     }
 
+    /** A help request from further than this from every facility is refused (nothing could reach it). */
+    static final double SERVICE_AREA_KM = 100;
+
+    // true only when facilities exist and every one of them is more than SERVICE_AREA_KM from the position
+    private boolean isFarFromEveryFacility(Location where) {
+        List<Facility> all = facilities.findAll();
+        for (Facility f : all) {
+            if (where.distanceKmTo(f.location()) <= SERVICE_AREA_KM) {
+                return false;
+            }
+        }
+        return !all.isEmpty();
+    }
+
     // what the patient sees of their case; the driver's name and phone only while the unit is coming to them
     private HelpInfo helpInfo(Case c, Patient patient) {
-        Location home = patient.location();
+        Location home = c.whereIs(patient);
         Assignment trip = null;
         for (Assignment a : assignments.findActiveByCaseId(c.id())) {
             if (a.role() == AssignmentRole.PRIMARY) {
@@ -877,6 +900,14 @@ public class DispatchService {
     }
 
     /**
+     * @param unitId the unit
+     * @return its driver's phone, or empty if the unit or its driver is not on file (control room use only)
+     */
+    public synchronized Optional<String> driverPhoneOf(String unitId) {
+        return tx.execute(status -> resources.findById(unitId).flatMap(r -> r.driver()).map(d -> d.phone()));
+    }
+
+    /**
      * Finds the unit whose driver signs in with this phone. The phone itself never leaves the service (it is not in
      * {@link UnitInfo}), so the login lookup asks here instead of reading it from the live snapshot.
      *
@@ -929,12 +960,38 @@ public class DispatchService {
      */
     @Scheduled(fixedDelay = 1000)
     public synchronized void tick() {
-        boolean sent = true;
-        while (sent) {
-            sent = dispatchOne();
+        // each step in its own try/catch: a failure in dispatching must not stop the silent-crew and breakdown checks
+        try {
+            boolean sent = true;
+            while (sent) {
+                sent = dispatchOne();
+            }
+        } catch (RuntimeException e) {
+            log.error("Tick: dispatching failed, will retry next tick", e);
         }
-        tx.executeWithoutResult(status -> timeoutMonitor.checkTimeouts());
-        tx.executeWithoutResult(status -> tripMonitor.checkTrips());
+        // after a restart, units that were driving have not had a chance to report yet: judge nothing for a while
+        if (clock.instant().isBefore(startedAt.plus(startupGrace))) {
+            return;
+        }
+        try {
+            tx.executeWithoutResult(status -> timeoutMonitor.checkTimeouts());
+        } catch (RuntimeException e) {
+            log.error("Tick: the acknowledgement check failed, will retry next tick", e);
+        }
+        try {
+            tx.executeWithoutResult(status -> tripMonitor.checkTrips());
+        } catch (RuntimeException e) {
+            log.error("Tick: the trip check failed, will retry next tick", e);
+        }
+    }
+
+    /**
+     * Changes how long after start-up the monitors judge nothing (default {@link #STARTUP_GRACE}). For tests.
+     *
+     * @param grace the quiet period; zero judges from the first tick
+     */
+    void setStartupGrace(Duration grace) {
+        this.startupGrace = grace;
     }
 
     /**

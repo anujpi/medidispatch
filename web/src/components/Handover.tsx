@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Check } from 'lucide-react'
 import { getJson, putJson, problemText } from '../api/client'
 import { usePolling } from '../api/usePolling'
 import { clockTime } from '../labels'
@@ -78,7 +79,7 @@ export function HandoverForm({ tripId, onEdit, onSaved }: {
 
   return (
     <form className={css.form} onSubmit={submit} aria-labelledby="handover-title">
-      <h2 id="handover-title">Handover for the hospital</h2>
+      <h2 id="handover-title">Handover</h2>
       <p className={css.note}>The hospital reads this before you arrive. Save as often as you like.</p>
       {PARTS.map((p) => (
         <label key={p.key} className={css.part}>
@@ -90,9 +91,13 @@ export function HandoverForm({ tripId, onEdit, onSaved }: {
       ))}
       {problem && <p role="alert" className={css.problem}>{problem}</p>}
       <div className={css.row}>
-        <button type="submit" className={css.save} disabled={busy}>{busy ? 'Saving…' : 'Save handover'}</button>
-        {kept && !draft && <span className={css.savedAt} role="status">Saved at {clockTime(kept.writtenAt)}</span>}
+        {kept && !draft && (
+          <span className={css.saved} role="status">
+            <Check size={16} aria-hidden="true" /> Saved at {clockTime(kept.writtenAt)}. The hospital sees it now.
+          </span>
+        )}
         {draft && <span className={css.savedAt}>Not saved yet</span>}
+        <button type="submit" className={css.save} disabled={busy}>{busy ? 'Saving…' : kept && !draft ? 'Save again' : 'Save handover'}</button>
       </div>
     </form>
   )
@@ -100,15 +105,17 @@ export function HandoverForm({ tripId, onEdit, onSaved }: {
 
 /** The handover as the hospital reads it, asked for again every 10 seconds while the patient is on the way. */
 export function HandoverView({ tripId }: { tripId: string }) {
-  const handover = usePolling(`handover|${tripId}`, () => load(tripId), 10_000)
-  const h = handover.data
+  // when it was asked, so "5 min ago" counts from the answer and not from a clock read while drawing
+  const handover = usePolling(`handover-view|${tripId}`, () => load(tripId).then((h) => ({ h, at: Date.now() })), 10_000)
+  const h = handover.data?.h
+  const ago = h && handover.data ? Math.max(0, Math.round((handover.data.at - new Date(h.writtenAt).getTime()) / 60_000)) : 0
   if (!h && handover.loading) return null
   if (!h) {
     return <p className={css.none}>The crew hasn't written a handover yet.</p>
   }
   return (
     <section className={css.view} aria-label="Handover from the crew">
-      <h4>Handover from the crew <span>written {clockTime(h.writtenAt)}</span></h4>
+      <h4>Handover from the crew <span>Written {clockTime(h.writtenAt)}, {ago} min ago</span></h4>
       <dl>
         {PARTS.filter((p) => h[p.key] !== '').map((p) => (
           <div key={p.key}>

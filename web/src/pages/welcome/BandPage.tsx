@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { Check, ChevronLeft, Watch } from 'lucide-react'
+import { Check, ChevronLeft } from 'lucide-react'
 import { currentSession, homeFor } from '../../api/auth'
 import { bands, type BandModel } from '../../api/me'
+import { Bindu } from '../../components/bindu/Bindu'
 import css from './welcome.module.css'
 
 const MEASURE: Record<string, string> = { HEART_RATE: 'Heart rate', SPO2: 'Oxygen', SLEEP: 'Sleep' }
@@ -55,18 +56,23 @@ export function BandPage() {
           <li key={b.id}>
             <button type="button" disabled={!b.approved || pairing !== 'idle'} aria-pressed={picked === b.id}
                     className={picked === b.id ? css.bandOn : css.band} onClick={() => setPicked(b.id)}>
-              <span className={css.cardIcon}><Watch size={22} aria-hidden="true" /></span>
               <span className={css.bandText}>
                 <b>{b.brand} {b.id === 'medidispatch-demo' ? 'band' : b.model}</b>
                 <span className={css.small}>{b.measures.map((m) => MEASURE[m] ?? m).join(', ')}</span>
               </span>
               {b.approved
-                ? picked === b.id && <Check size={20} className={css.tick} aria-hidden="true" />
+                ? picked === b.id && <span className={css.selected}>Selected</span>
                 : <span className={css.badge}>Being tested</span>}
             </button>
           </li>
         ))}
       </ul>
+      {pairing === 'idle' && list !== null && (
+        <p className={css.tip}>
+          <Bindu pose="glasses" size={72} />
+          <span>Switch your band on and hold it close to the phone.</span>
+        </p>
+      )}
       {pairing === 'looking' && (
         <p className={css.pairing} role="status"><span className={css.pulse} aria-hidden="true" />Looking for your band</p>
       )}
@@ -75,8 +81,8 @@ export function BandPage() {
       )}
       <div className={css.footer}>
         {pairing === 'paired'
-          ? <button type="button" className={css.primary} onClick={next}>Done</button>
-          : <button type="button" className={css.primary} disabled={!picked || pairing === 'looking'}
+          ? <button type="button" className={`btn-primary ${css.full}`} onClick={next}>Done</button>
+          : <button type="button" className={`btn-primary ${css.full}`} disabled={!picked || pairing === 'looking'}
                     onClick={() => setPairing('looking')}>Pair this band</button>}
       </div>
     </main>

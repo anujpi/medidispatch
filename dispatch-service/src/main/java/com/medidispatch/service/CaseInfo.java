@@ -45,7 +45,7 @@ public record CaseInfo(String id, String patientId, CaseStatus status, RiskBand 
     static CaseInfo from(Case c, Patient patient) {
         PersonDetails who = patient.details().orElse(null);
         return new CaseInfo(c.id(), c.patientId(), c.status(), c.band(), c.openedAt(),
-                patient.location().latitude(), patient.location().longitude(),
+                c.whereIs(patient).latitude(), c.whereIs(patient).longitude(),
                 who == null ? null : who.name(), who == null ? null : who.age(), who == null ? null : who.sex(),
                 null, null, c.askedForHelp(), false);
     }

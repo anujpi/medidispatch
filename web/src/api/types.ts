@@ -207,6 +207,8 @@ export interface UnitCard {
   vehicleNumber: string | null
   /** the number to call the unit on (a switchboard rings the crew); null until one is given */
   connectLine: string | null
+  /** the number the crew signs in with; only the control room is sent it */
+  driverPhone?: string | null
   /** the people on board; the driver on file when nobody is listed */
   staff: StaffMember[]
   equipment: string[]

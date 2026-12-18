@@ -1,78 +1,68 @@
-/* The crew phone (design boards Crew*). The dusk and day tokens of styles/patient.css. Big targets (64px for the next
-   step), 17px text, one next step per screen; red only for a critical patient, an allergy and a failure. */
+/* The crew phone (boards M2Crew*, "Asphalt and signboard"). Big targets (64px for the one next step), 17px text,
+   one next step per screen. Red only for Critical, a danger reading and a failure; blue only for route and focus. */
 
-.screen { display: flex; flex-direction: column; gap: 12px; font-size: 17px; }
-.screen h1 { font-size: 28px; font-weight: 800; line-height: 1.2; }
-.screen h2 { font-size: 18px; }
-.screen .hero { font-size: 34px; line-height: 1.15; }
-.screen .name { font-size: 22px; }
+.screen { display: flex; flex-direction: column; gap: 12px; font-size: var(--fs-3); padding-bottom: 140px; }
+/* a screen with a sticky step already ends above it: the clearance comes from the step's own place in the flow */
+.screen:has(> .foot) { padding-bottom: 0; }
+.screen h1 { font: 700 var(--fs-5)/1.15 var(--display); }
+.screen h2 { font: 600 var(--fs-4)/1.2 var(--display); }
+.screen .hero { font: 700 var(--fs-6)/1.1 var(--display); }
 
-.top { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text-2); font-size: 15px; }
-.plate { padding: 4px 10px; border: 2px solid var(--text-2); border-radius: 8px; color: var(--text-1); font-weight: 800; white-space: nowrap; }
-.pill { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-left: auto; padding: 0 12px; border-radius: 999px; background: var(--surface-2); color: var(--text-1); font-weight: 700; }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); }
-.pill[data-state="On a trip"] .dot { background: var(--accent); }
+/* the header: plate, what is happening, Bindu small and calm, Chat */
+.top { display: flex; align-items: center; gap: 10px; min-height: 48px; color: var(--text-2); font-size: var(--fs-2); }
+.state { font-weight: 700; color: var(--text-2); white-space: nowrap; }
+.topEnd { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.pill { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: var(--r-pill); background: var(--raised); color: var(--text-1); font-weight: 700; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--low); }
 .pill[data-state="Off duty"] .dot { background: var(--text-3); }
+.chatBtn { min-height: 44px; padding: 0 14px; }
+.unread { box-shadow: inset 0 0 0 2px var(--road); }
 
-.calm { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 0; text-align: center; }
+.device { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs-1); font-weight: 600; }
+
+.group { display: flex; flex-direction: column; gap: 12px; }
+.calm { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 0; text-align: center; }
 .lead { color: var(--text-2); }
-.note { color: var(--text-2); font-size: 15px; }
-.or { color: var(--text-2); font-size: 15px; text-align: center; }
+.note { color: var(--text-2); font-size: var(--fs-2); }
+.small { color: var(--text-2); font-size: var(--fs-1); text-align: center; }
 
-.card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 22px; background: var(--surface-1); }
-.facts { display: flex; flex-direction: column; gap: 12px; margin: 0; }
-.facts dt { color: var(--text-2); font-size: 15px; font-weight: 600; }
-.facts dd { margin: 2px 0 0; font-weight: 600; }
-.factors { margin: 0; padding-left: 1.2em; color: var(--text-2); font-size: 15px; }
+.facts { display: flex; flex-direction: column; margin: 0; border-top: 1px solid var(--line); }
+.facts > div { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.facts dt { flex: none; width: 96px; color: var(--text-2); font-size: var(--fs-2); }
+.facts dd { margin: 0; font-weight: 700; }
+.factors { margin: 0; padding-left: 1.2em; color: var(--text-2); font-size: var(--fs-2); }
+.card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--r-card); background: var(--surface); }
 
-.newCall { display: flex; flex-direction: column; gap: 16px; }
-.band { align-self: flex-start; flex: none; padding: 4px 12px; border: 2px solid var(--line-strong); border-radius: 999px; font-size: 15px; font-weight: 800; }
-.band[data-band="CRITICAL"] { border-color: var(--help); }
-.band[data-band="HIGH"], .band[data-band="MEDIUM"] { border-color: var(--watch); }
-
-.who { display: flex; align-items: center; gap: 12px; }
-.who > :first-child { flex: 1; min-width: 0; }
-.who div > span { display: block; color: var(--text-2); font-size: 15px; }
-.who .band { align-self: center; }
-.who > button { flex: none; }
+/* the patient, first: how sick, who, what they have */
+.triage { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.band { flex: none; padding: 4px 12px; border-radius: var(--r-pill); background: var(--raised); color: var(--text-1); font-size: var(--fs-2); font-weight: 800; }
+.band::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: currentColor; }
+.band[data-band="CRITICAL"] { background: var(--crit-soft); color: var(--crit); }
+.band[data-band="HIGH"] { background: var(--high-soft); color: var(--high); }
+.band[data-band="MEDIUM"] { background: var(--med-soft); color: var(--med); }
+.band[data-band="LOW"] { background: var(--low-soft); color: var(--low); }
+.news { font: 700 var(--fs-5)/1 var(--display); }
+.spo2 { margin-left: auto; font: 700 var(--fs-5)/1 var(--display); }
+.spo2[data-bad="true"] { color: var(--crit); }
+.spo2Words { color: var(--text-2); font-size: var(--fs-2); }
+.spo2Words[data-bad="true"] { color: var(--crit); font-weight: 700; }
+.patientName { font: 700 var(--fs-5)/1.15 var(--display); }
+.conditions { color: var(--text-2); font-size: var(--fs-2); }
+.conditions b { color: var(--text-1); }
 
 .eta { display: flex; align-items: baseline; gap: 10px; }
-.eta b { font: 800 72px/1 var(--font-display); font-variant-numeric: tabular-nums; }
-.eta span { color: var(--text-2); font-size: 19px; font-weight: 700; }
+.eta b { font: 700 var(--fs-7)/1 var(--display); font-variant-numeric: tabular-nums; }
+.eta span { color: var(--text-2); font-size: var(--fs-3); font-weight: 700; }
+.where { color: var(--text-2); font-size: var(--fs-2); }
+.hospital { font: 600 var(--fs-4)/1.2 var(--display); }
 
-/* the road, small: the crew glances, the maps app drives. isolation keeps Leaflet's panes under the sticky header */
-.map { position: relative; height: 220px; overflow: hidden; border-radius: 22px; isolation: isolate; }
+/* the road, small: the crew glances, the maps app drives. isolation keeps Leaflet's panes under the sticky step */
+.map { position: relative; height: 220px; overflow: hidden; border-radius: var(--r-card); isolation: isolate; }
+.map :global(.leaflet-control-attribution) { max-width: 70%; padding: 0 4px; font-size: 9px; line-height: 1.3; opacity: .7; }
 
-.allergy { display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 2px solid var(--help); border-radius: 22px; background: var(--surface-1); }
-.allergy span { color: var(--text-2); font-size: 15px; }
-.allergy b { font-size: 22px; }
-
-.primary, .secondary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 56px;
-  padding: 0 16px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  font: inherit;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-  transition: transform .15s ease-out;
-}
-.primary { min-height: 64px; border-color: transparent; background: var(--accent); color: var(--on-accent); font-size: 19px; }
-.secondary { background: var(--surface-2); color: var(--text-1); }
-a.primary { color: var(--on-accent); text-decoration: none; }
-a.secondary { color: var(--text-1); text-decoration: none; }
-.primary:active, .secondary:active { transform: scale(.97); }
-.primary:disabled, .secondary:disabled { opacity: .6; cursor: progress; }
-.primary:focus-visible, .secondary:focus-visible, .back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.unread { border: 2px solid var(--mark); }
-
+.act { width: 100%; min-height: 64px; font-size: var(--fs-4); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
-.row > * { flex: 1 1 0; min-width: 130px; }
+.row > * { flex: 1 1 0; min-width: 120px; min-height: 52px; padding: 0 12px; }
 
 /* the next step rides along the bottom, in reach of a thumb */
 .foot {
@@ -81,52 +71,59 @@ a.secondary { color: var(--text-1); text-decoration: none; }
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 0 -16px;
-  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  gap: 8px;
+  margin: auto -16px 0;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
   background: var(--ground);
 }
-.problem { color: var(--critical-ink); font-size: 15px; font-weight: 600; }
-.saved { display: flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 700; }
-.warn { color: var(--watch); font-weight: 700; }
+.problem { color: var(--crit); font-size: var(--fs-2); font-weight: 600; }
+.saved { display: flex; align-items: center; gap: 6px; color: var(--low); font-weight: 700; }
+.warn { color: var(--high); font-weight: 700; }
 
-.undo { display: flex; flex-direction: column; gap: 12px; text-align: center; font-size: 22px; font-weight: 700; }
-.meter { height: 8px; overflow: hidden; border-radius: 99px; background: var(--surface-3); }
-.meter > div { height: 100%; background: var(--accent); transform-origin: left; animation: drain linear both; }
+.undo { display: flex; flex-direction: column; gap: 12px; text-align: center; font-size: var(--fs-4); font-weight: 700; }
+.meter { height: 8px; overflow: hidden; border-radius: 99px; background: var(--raised); }
+.meter > div { height: 100%; background: var(--primary); transform-origin: left; animation: drain linear both; }
 @keyframes drain { to { transform: scaleX(0); } }
 
 .head { display: flex; align-items: center; gap: 12px; }
-.screen .head h1 { font-size: 22px; }
-.head span { display: block; color: var(--text-2); font-size: 15px; }
-.back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); color: var(--text-1); cursor: pointer; }
+.screen .head h1 { font-size: var(--fs-4); }
+.head span { display: block; color: var(--text-2); font-size: var(--fs-2); }
+.back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--raised); color: var(--text-1); cursor: pointer; }
 
 .needs { margin: 0; padding: 0; border: 0; }
-.needs legend { padding: 0; margin-bottom: 8px; font: 700 22px/1.25 var(--font-display); }
+.needs legend { padding: 0; margin-bottom: 8px; font: 700 var(--fs-5)/1.25 var(--display); }
 .needs div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.needs label { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 16px; border: 2px solid var(--surface-3); border-radius: 20px; background: var(--surface-1); font-size: 18px; font-weight: 700; cursor: pointer; }
-.needs label:has(:checked) { border-color: var(--accent); }
-.needs input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--accent); }
+.needs label { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: var(--fs-3); font-weight: 700; cursor: pointer; }
+.needs label:has(:checked) { background: var(--road-soft); box-shadow: inset 3px 0 0 var(--road); }
+.needs input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--primary); }
 
-.net { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--watch); border-radius: 22px; background: var(--watch-tint); }
-.net > svg { flex: none; color: var(--watch); }
+.net { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: var(--r-card); background: var(--high-soft); box-shadow: inset 0 0 0 1px var(--high); }
+.net > svg { flex: none; color: var(--high); }
 
-.chat { height: min(560px, 70dvh); overflow: hidden; border-radius: 22px; }
+.chat { height: min(560px, 70dvh); overflow: hidden; border-radius: var(--r-card); }
 
-.skeleton { display: block; border-radius: 22px; background: var(--surface-2); animation: breathe 1.2s ease-in-out infinite alternate; }
+.skeleton { display: block; border-radius: var(--r-card); background: var(--raised); animation: breathe 1.2s ease-in-out infinite alternate; }
 .skeletonTop { width: 60%; height: 32px; }
 .skeletonMap { height: 220px; }
 @keyframes breathe { to { opacity: .55; } }
 
-/* slide to finish: a track with the words, a round handle to drag to the end */
-.swipe { position: relative; flex: none; height: 76px; border: 2px solid var(--mark); border-radius: 999px; background: var(--surface-2); touch-action: pan-y; user-select: none; }
-.swipeText { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16px 0 80px; font-size: 19px; font-weight: 700; line-height: 1.2; text-align: center; }
-.swipeHandle { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 64px; height: 64px; border: none; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: grab; touch-action: none; transition: transform 250ms cubic-bezier(.2, .9, .3, 1.2); }
+/* slide to finish: a light track with the words, a dark handle to drag to the end; a plain button for everyone else */
+.swipe { position: relative; flex: none; height: 68px; border-radius: var(--r-ctl); background: var(--primary); color: var(--on-primary); touch-action: pan-y; user-select: none; }
+.swipeText { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16px 0 72px; font-size: var(--fs-4); font-weight: 700; line-height: 1.2; text-align: center; }
+.swipeHandle { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 8px; background: var(--on-primary); color: var(--primary); cursor: grab; touch-action: none; transition: transform 250ms cubic-bezier(.2, .9, .3, 1.2); }
 .swiping .swipeHandle { transition: none; cursor: grabbing; }
-.swipeHandle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.swipeHandle:disabled { cursor: progress; }
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.swipePlain { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; }
+.swipePlain:focus-visible { inset: 0; width: auto; height: auto; clip-path: none; display: grid; place-items: center; border-radius: var(--r-ctl); background: var(--primary); color: var(--on-primary); font: 700 var(--fs-4)/1 var(--body); outline: 3px solid var(--focus); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton, .meter > div { animation: none; }
-  .swipeHandle, .primary, .secondary { transition: none; }
+  .swipeHandle { transition: none; }
 }
+
+/* what next, and the quiet way out for "no hospital needed": in the page, not on the sticky step */
+.next { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.quietStep { display: flex; flex-direction: column; gap: 10px; }
+.quietStep label { display: flex; flex-direction: column; gap: 6px; color: var(--text-2); font-size: var(--fs-2); }
+.quietStep textarea { padding: 10px 12px; border: 0; border-radius: var(--r-ctl); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--text-1); font: inherit; resize: vertical; }
+.linkBtn { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-2); text-decoration: underline; cursor: pointer; }

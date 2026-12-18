@@ -1,185 +1,118 @@
 /*
-  Design tokens. Every colour, size and font the apps use; components use var(--...) only.
+  Design tokens, Makeover 2 "Asphalt and signboard" (notes/MAKEOVER2-PLAN.md). Two themes only: dark (asphalt, the
+  default) and day (chalk), chosen by data-theme="dark" | "day" on <html> (components/appearance.ts).
 
-  Principles (from control-room HMI practice, ISA-101, and product UI practice):
-  - A NEUTRAL base: surfaces are quiet tones of the theme's base colour. Colour is reserved for what needs
-    attention (urgency, faults), so a critical case stands out even in the corner of the eye.
-  - The ACCENT is only for interaction: the primary button, links, focus, the selected item.
-  - Hierarchy comes from weight and tone first, size second: labels are small and muted, data is solid.
-  - Urgency is always written as well as coloured.
+  Blue (--road) means "you picked this / you are here": selected, route, focus, links. It is never a button.
+  The one action is solid ink (--primary). Red (--help) means only help, Call 108 and Critical.
+  Contrast is measured (canvas/m2-contrast.json): all text 4.5:1+, control edges (--line-strong) 3:1+.
 
-  Five themes (picker, remembered; design board C1, Dec 6): sunrise (warm white, ink, tangerine to pink; the
-  default), mint (teal to blue), lilac (violet to pink), navy (navy, white, hot pink to blue), charcoal (charcoal,
-  sand, electric blue to cyan). Each has a second accent for its one gradient per screen (--grad).
-
-  Colour that means something: every vital has its own colour in every theme (--v-*), used by its tile, chart and
-  chip. Red (--critical) is only for help and danger, never decoration.
-
-  Type: Inter (variable), self-hosted. Tabular numbers everywhere so columns of minutes line up.
+  The old names (--bg, --text, --accent, --mark, --watch, --help-deep, --surface-1, --fs-md ...) stay below as ALIASES
+  of the new ones, so screens not yet migrated already wear the new palette. New code uses the new names.
 */
 :root,
-:root[data-theme="sunrise"] {
-  color-scheme: light;
-  --bg: #fff7ef;
-  --surface: #ffffff;
-  --surface-2: #fbefe2;
-  --hover: #fdf3e8;
-  --line: #f1e6d8;
-  --line-strong: #e6d6c2;
-  --text: #1c1b19;
-  --text-2: #4a463f;
-  --muted: #756d61;
-  --accent: #d2460f;
-  --accent-2: #e11d74;
-  --accent-hover: #c2410c;
-  --on-accent: #ffffff;
-  --link: #c2410c;
-  --focus: #d2460f;
-  --shadow: 0 1px 2px rgba(28, 27, 25, .06), 0 1px 1px rgba(28, 27, 25, .04);
-
-  --critical: #d13438;
-  --high: #d9650b;
-  --medium: #b98900;
-  --low: #756d61;
-  --ok: #2b8a57;
-  --busy: #3867a8;
-
-  /* the status colours as TEXT (labels, tags, readings): darker inks that pass 4.5:1 on every surface and on
-     their own 13% tint; fills and map dots keep the bright colours above. Mint and lilac inherit these. */
-  --critical-ink: #ad2b2e;
-  --high-ink: #9a4808;
-  --medium-ink: #7c5c00;
-  --ok-ink: #25774b;
-}
-
-:root[data-theme="mint"] {
-  color-scheme: light;
-  --bg: #effaf6;
-  --surface: #ffffff;
-  --surface-2: #e3f4ed;
-  --hover: #e9f7f1;
-  --line: #d5ece2;
-  --line-strong: #bfdfd1;
-  --text: #10231d;
-  --text-2: #36504a;
-  --muted: #5b726d;
-  --accent: #0f766e;
-  --accent-2: #2563eb;
-  --accent-hover: #115e59;
-  --on-accent: #ffffff;
-  --link: #0f766e;
-  --focus: #0f766e;
-  --shadow: 0 1px 2px rgba(16, 35, 29, .06), 0 1px 1px rgba(16, 35, 29, .04);
-
-  --critical: #d13438;
-  --high: #d9650b;
-  --medium: #b98900;
-  --low: #5b726d;
-  --ok: #2b8a57;
-  --busy: #3867a8;
-}
-
-:root[data-theme="lilac"] {
-  color-scheme: light;
-  --bg: #f6f3ff;
-  --surface: #ffffff;
-  --surface-2: #ece7fe;
-  --hover: #f1edff;
-  --line: #e4ddfb;
-  --line-strong: #d3c8f7;
-  --text: #1d1838;
-  --text-2: #46406b;
-  --muted: #6b648c;
-  --accent: #6d28d9;
-  --accent-2: #db2777;
-  --accent-hover: #5b21b6;
-  --on-accent: #ffffff;
-  --link: #6d28d9;
-  --focus: #6d28d9;
-  --shadow: 0 1px 2px rgba(29, 24, 56, .06), 0 1px 1px rgba(29, 24, 56, .04);
-
-  --critical: #d13438;
-  --high: #d9650b;
-  --medium: #b98900;
-  --low: #6b648c;
-  --ok: #2b8a57;
-  --busy: #3867a8;
-}
-
-:root[data-theme="navy"] {
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b1222;
-  --surface: #101a2e;
-  --surface-2: #16223b;
-  --hover: #142038;
-  --line: #1e2b47;
-  --line-strong: #2a3a5c;
-  --text: #eef1f8;
-  --text-2: #c3cbdd;
-  --muted: #8592ae;
-  --accent: #ff4fa3;
-  --accent-2: #7aa7ff;
-  --accent-hover: #ff73b6;
-  --on-accent: #1a0b14;
-  --link: #ff85bf;
-  --focus: #ff4fa3;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .3);
-
-  --critical: #ff5c5f;
-  --high: #ff9447;
-  --medium: #f5c542;
-  --low: #8592ae;
-  --ok: #3fcf8e;
-  --busy: #7aa7ff;
-
-  --critical-ink: #ff6b6e;
-  --high-ink: var(--high);
-  --medium-ink: var(--medium);
-  --ok-ink: var(--ok);
-}
-
-:root[data-theme="charcoal"] {
-  color-scheme: dark;
-  --bg: #18191b;
-  --surface: #1f2023;
-  --surface-2: #27292d;
-  --hover: #24262a;
-  --line: #2e3035;
-  --line-strong: #3b3e44;
-  --text: #ece2cf;
-  --text-2: #c9bea9;
-  --muted: #978f81;
-  --accent: #3b82ff;
-  --accent-2: #22d3ee;
-  --accent-hover: #5c97ff;
-  --on-accent: #0b1220;
-  --link: #79a8ff;
-  --focus: #3b82ff;
+  --ground: #131416;
+  --surface: #1b1d20;
+  --raised: #24272b;
+  --line: #31353a;
+  --line-strong: #666c73;
+  --text-1: #f2f0ea;
+  --text-2: #b9bec4;
+  --text-3: #8e949b;
+  --primary: #f2f0ea;
+  --on-primary: #131416;
+  --road: #93aef2;
+  --road-soft: rgba(147, 174, 242, .14);
+  --help: #ff5a4e;
+  --help-fill: #c8231b;
+  --help-soft: rgba(255, 90, 78, .14);
+  --crit: #ff5a4e;
+  --high: #ff8f57;
+  --med: #f2b94b;
+  --low: #6fd39a;
+  --crit-soft: rgba(255, 90, 78, .15);
+  --high-soft: rgba(255, 143, 87, .14);
+  --med-soft: rgba(242, 185, 75, .13);
+  --low-soft: rgba(111, 211, 154, .12);
+  --stale: #8e949b;
+  --companion: #f6c7b0;
+  --companion-ink: #f6c7b0;
+  --plate: #f7f6f2;
+  --plate-ink: #111214;
+  --plate-ind: #1f49a6;
+  --scrim: rgba(8, 9, 10, .62);
   --shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-lift: 0 18px 40px -18px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .3);
 
-  --critical: #ff5c5f;
-  --high: #ff9447;
-  --medium: #f0c445;
-  --low: #978f81;
-  --ok: #46c98a;
-  --busy: #79a8ff;
+  /* one colour per vital (brighter here) */
+  --v-heart: #f08f86;
+  --v-oxy: #9cc6d6;
+  --v-bp: #c3a8d4;
+  --v-temp: #e6aa72;
+  --v-sugar: #d6c784;
+  --v-sleep: #a6aedb;
+}
 
-  --critical-ink: var(--critical);
-  --high-ink: var(--high);
-  --medium-ink: var(--medium);
-  --ok-ink: var(--ok);
+:root[data-theme="day"] {
+  color-scheme: light;
+  --ground: #efeee9;
+  --surface: #ffffff;
+  --raised: #e6e5df;
+  --line: #d9d7cf;
+  --line-strong: #7e848a;
+  --text-1: #15181c;
+  --text-2: #454b52;
+  --text-3: #5c636a;
+  --primary: #15181c;
+  --on-primary: #ffffff;
+  --road: #1f49a6;
+  --road-soft: rgba(31, 73, 166, .10);
+  --help: #c8231b;
+  --help-fill: #c8231b;
+  --help-soft: rgba(200, 35, 27, .09);
+  --crit: #c8231b;
+  --high: #a9430e;
+  --med: #835600;
+  --low: #1d7348;
+  --crit-soft: #fbe7e5;
+  --high-soft: #fbebe1;
+  --med-soft: #f8eed8;
+  --low-soft: #e3f1e8;
+  --stale: #5c636a;
+  --companion-ink: #a8603c;
+  --scrim: rgba(21, 24, 28, .45);
+  --shadow: 0 1px 3px rgba(21, 24, 28, .1);
+  --shadow-lift: 0 10px 24px -16px rgba(21, 24, 28, .45);
+
+  --v-heart: #b8453c;
+  --v-oxy: #2f6c86;
+  --v-bp: #72508c;
+  --v-temp: #874f18;
+  --v-sugar: #7a6416;
+  --v-sleep: #4a55a0;
 }
 
 :root {
-  --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --focus: var(--road);
 
-  /* a tight type scale: labels 12, body 13-14, titles 20-28 */
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-md: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 20px;
-  --fs-2xl: 28px;
+  /* type scale, 8 steps. The countdown numeral (160 px) is the one exception. */
+  --fs-1: 13px;
+  --fs-2: 15px;
+  --fs-3: 17px;
+  --fs-4: 20px;
+  --fs-5: 24px;
+  --fs-6: 32px;
+  --fs-7: 44px;
+  --fs-8: 64px;
+
+  /* radius by role */
+  --r-data: 4px;
+  --r-ctl: 10px;
+  --r-card: 16px;
+  --r-pill: 999px;
 
   --s1: 4px;
   --s2: 8px;
@@ -189,56 +122,55 @@
   --s6: 24px;
   --s7: 32px;
   --s8: 48px;
+  --control: 36px;     /* height of buttons and inputs on dense staff screens */
+  --control-lg: 48px;  /* a comfortable tap target */
 
-  --radius: 8px;
-  --radius-sm: 6px;
-  --control: 32px;    /* height of buttons and inputs */
+  /* ---- old names, as aliases (migrate screens to the new names, then delete these) ---- */
+  --font: var(--body);
+  --font-display: var(--display);
+  --fs-xs: var(--fs-1);
+  --fs-sm: var(--fs-2);
+  --fs-md: var(--fs-3);
+  --fs-lg: var(--fs-4);
+  --fs-xl: var(--fs-5);
+  --fs-2xl: var(--fs-6);
+  --radius: var(--r-ctl);
+  --radius-sm: var(--r-data);
+  --radius-lg: var(--r-card);
+  --radius-xl: var(--r-card);
 
-  /*
-    The warm layer (the human-facing screens: start page, phones, journey strip). Rounder cards, soft tints of the
-    urgency colours instead of flat blocks, and a lifted shadow. The tints are mixed from each theme's own colours,
-    so they work in all three themes without being written out three times.
-  */
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --control-lg: 44px;  /* a comfortable tap target on a phone */
-  --shadow-lift: 0 1px 2px rgba(28, 27, 25, .06), 0 12px 32px rgba(28, 27, 25, .08);
+  --bg: var(--ground);
+  --surface-1: var(--surface);
+  --surface-2: var(--raised);
+  --surface-3: var(--raised);
+  --hover: color-mix(in srgb, var(--text-1) 6%, var(--surface));
+  --text: var(--text-1);
+  --muted: var(--text-3);
+  --accent: var(--primary);
+  --accent-2: var(--primary);
+  --accent-hover: color-mix(in srgb, var(--primary) 85%, var(--ground));
+  --accent-soft: var(--road-soft);
+  --on-accent: var(--on-primary);
+  --mark: var(--road);
+  --link: var(--road);
+  --grad: linear-gradient(var(--primary), var(--primary));
 
-  --critical-soft: color-mix(in srgb, var(--critical) 13%, var(--surface));
-  --high-soft: color-mix(in srgb, var(--high) 14%, var(--surface));
-  --medium-soft: color-mix(in srgb, var(--medium) 16%, var(--surface));
-  --ok-soft: color-mix(in srgb, var(--ok) 14%, var(--surface));
-  --busy-soft: color-mix(in srgb, var(--busy) 14%, var(--surface));
-  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
-
-  /* the theme's gradient: the one card that matters on a screen ("How you are"), your avatar, the landing logo */
-  --grad: linear-gradient(135deg, var(--accent), var(--accent-2));
-
-  /* one colour per vital, the same in every theme */
-  --v-heart: #e8406f;
-  --v-oxygen: #1d8cf0;
-  --v-bp: #7c4dee;
-  --v-temp: #e88a00;
-  --v-sugar: #0e9f6e;
-  --v-sleep: #5458e0;
-}
-
-/* a little brighter on the dark themes, so the lines and labels read on navy and charcoal */
-:root[data-theme="navy"],
-:root[data-theme="charcoal"] {
-  --v-heart: #ff6b93;
-  --v-oxygen: #4fb0ff;
-  --v-bp: #a585ff;
-  --v-temp: #ffad33;
-  --v-sugar: #34d399;
-  --v-sleep: #8b8ff7;
-}
-
-/* the member screens (routes.tsx): notes and labels big enough for an older member to read without glasses */
-.member-type {
-  display: contents;
-  font-size: 17px;
-  --fs-xs: 14px;
-  --fs-sm: 15px;
-  --fs-md: 17px;
+  --critical: var(--crit);
+  --critical-ink: var(--crit);
+  --critical-soft: var(--crit-soft);
+  --high-ink: var(--high);
+  --medium: var(--med);
+  --medium-ink: var(--med);
+  --medium-soft: var(--med-soft);
+  --watch: var(--med);
+  --watch-tint: var(--med-soft);
+  --ok: var(--low);
+  --ok-ink: var(--low);
+  --ok-soft: var(--low-soft);
+  --on-ok: var(--ground);
+  --calm-tint: var(--low-soft);
+  --busy: var(--road);
+  --busy-soft: var(--road-soft);
+  --help-deep: var(--help-fill);
+  --v-oxygen: var(--v-oxy);
 }

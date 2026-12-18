@@ -1,37 +1,23 @@
-/**
- * The colour theme: which of the five palettes in tokens.css is shown. It is an attribute on <html>
- * (data-theme="navy"), so the whole page switches at once, and it is remembered in this browser.
- */
+import { applyAppearance, resolvedTheme, type Appearance } from './appearance'
 
+/**
+ * The colour theme: one dark ("asphalt") and one day ("chalk"), the data-theme attribute on <html>. It is the same
+ * choice as the patient side's appearance (appearance.ts keeps it, and turns old saved values into one of the two).
+ */
 export const THEMES = [
-  { id: 'sunrise', name: 'Sunrise: warm white, tangerine and pink' },
-  { id: 'mint', name: 'Mint: teal and blue' },
-  { id: 'lilac', name: 'Lilac: violet and pink' },
-  { id: 'navy', name: 'Navy, white and hot pink' },
-  { id: 'charcoal', name: 'Charcoal, sand and electric blue' },
+  { id: 'dark', name: 'Dark' },
+  { id: 'day', name: 'Day' },
 ] as const
 
 export type ThemeId = (typeof THEMES)[number]['id']
 
-const KEY = 'medidispatch.theme'
-
-/** @returns the remembered theme, or sunrise (an old 'sunrise' choice becomes sunrise); storage can be blocked (private windows), so it is guarded */
+/** @returns the theme to show now: the remembered choice, or the phone's, or dark */
 export function savedTheme(): ThemeId {
-  try {
-    const value = localStorage.getItem(KEY)
-    const known = THEMES.find((t) => t.id === value)
-    return known ? known.id : 'sunrise'
-  } catch {
-    return 'sunrise'
-  }
+  return resolvedTheme()
 }
 
 /** Shows a theme and remembers it. */
 export function applyTheme(id: ThemeId) {
-  document.documentElement.dataset.theme = id
-  try {
-    localStorage.setItem(KEY, id)
-  } catch {
-    // not remembered, that is all
-  }
+  const choice: Appearance = id === 'day' ? 'light' : 'dark'
+  applyAppearance(choice)
 }

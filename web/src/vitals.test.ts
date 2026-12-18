@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VitalsReading } from './api/types'
-import { VITAL_SIGNS, alertnessAbnormal, outOfRange, signPoints, trend, trendPoints } from './vitals'
+import { CONSCIOUSNESS, VITAL_SIGNS, alertnessAbnormal, outOfRange, signPoints, trend, trendPoints } from './vitals'
 
 const NORMAL: VitalsReading = {
   patientId: 'p1', timeStamp: '2026-11-25T12:00:00Z', heartRate: 75, spo2: 98, systolicBp: 120, diastolicBp: 80,
@@ -36,6 +36,10 @@ describe('vital signs', () => {
 
   it('anything but fully alert is flagged', () => {
     expect(alertnessAbnormal({ ...NORMAL, consciousness: 'CONFUSED' })).toBe(true)
+  })
+
+  it('says "New confusion", the NEWS2 word, for a confused patient', () => {
+    expect(CONSCIOUSNESS.CONFUSED).toBe('New confusion')
   })
 })
 

@@ -85,7 +85,7 @@
   border-radius: 50%;
   border: 2px solid var(--line-strong);
   background: var(--surface);
-  color: var(--muted);
+  color: var(--text-3);
   transition: background .3s ease, color .3s ease, border-color .3s ease, transform .3s ease;
 }
 
@@ -98,7 +98,7 @@
   font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 1.3;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .compact .label {
@@ -124,7 +124,7 @@
 }
 
 .current .label {
-  color: var(--text);
+  color: var(--text-1);
   font-weight: 600;
 }
 

@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Check } from 'lucide-react'
-import { useNavigate } from 'react-router'
 import { getJson } from '../api/client'
 import type { Incident, LiveSnapshot } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { tripsOf } from '../api/trips'
 import { Bindu } from '../components/bindu/Bindu'
-import { UNIT_TYPE, plate } from '../labels'
+import { plate } from '../labels'
 import { LiveMap } from '../map/LiveMap'
 import { areasOf } from './areas'
 import { CaseDetail } from './CaseDetail'
@@ -14,6 +13,7 @@ import { useControl } from './context'
 import css from './control.module.css'
 import { HoverCard } from './HoverCard'
 import { anchorOf, useHoverCard } from './hoverState'
+import { NeedsYouNow } from './NeedsYouNow'
 import { Queue } from './Queue'
 import { candidates } from './recommend'
 import { Waiting } from './Waiting'
@@ -67,7 +67,7 @@ export function LivePage() {
       {selected
         ? <CaseDetail key={selected.id} snapshot={snapshot} openCase={selected} stale={stale} onClose={() => pick(null)} open={open}
                       onPick={pick} chatOnly={chat} setChat={setChat} />
-        : closed ? <Closed snapshot={snapshot} closed={closed} /> : <Ready snapshot={snapshot} />}
+        : closed ? <Closed snapshot={snapshot} closed={closed} /> : <NeedsYouNow snapshot={snapshot} />}
     </div>
   )
 }
@@ -118,43 +118,5 @@ function Quiet() {
         </p>
       </div>
     </section>
-  )
-}
-
-// no case picked: what could be sent and where patients can go
-function Ready({ snapshot }: { snapshot: LiveSnapshot }) {
-  const navigate = useNavigate()
-  const hospitals = snapshot.facilities.filter((f) => f.kind === 'HOSPITAL')
-  const types = [...new Set(snapshot.units.map((u) => u.type))].sort()
-  return (
-    <aside className={`${css.pane} ${css.right}`} aria-labelledby="ready-title">
-      <h2 id="ready-title">Ready right now</h2>
-      <div className={css.scroll}>
-        <h3>Units free</h3>
-        <dl className={css.kv}>
-          {types.map((type) => {
-            const all = snapshot.units.filter((u) => u.type === type)
-            return (
-              <div key={type}>
-                <dt>{UNIT_TYPE[type]}</dt>
-                <dd>{all.filter((u) => u.status === 'AVAILABLE').length} of {all.length}</dd>
-              </div>
-            )
-          })}
-        </dl>
-        <h3>Hospitals</h3>
-        <dl className={css.kv}>
-          {hospitals.map((h) => (
-            <div key={h.id}>
-              <dt>{h.name}</dt>
-              <dd className={h.accepting ? css.ok : css.warn}>{h.accepting ? 'Accepting' : 'On diversion'}</dd>
-            </div>
-          ))}
-        </dl>
-        <button type="button" className={`${css.btn} ${css.sm}`} onClick={() => navigate('/control/roads')}>
-          Road closures and jams
-        </button>
-      </div>
-    </aside>
   )
 }

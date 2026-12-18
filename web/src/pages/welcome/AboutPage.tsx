@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { ChevronLeft, CircleAlert, CircleCheck, Map, MapPin } from 'lucide-react'
+import { ChevronLeft, CircleCheck, Map, MapPin } from 'lucide-react'
 import { ApiError } from '../../api/client'
 import { saveSession } from '../../api/auth'
 import { signUp, type Sex } from '../../api/me'
@@ -103,7 +103,7 @@ export function AboutPage() {
         </div>
         <form className={css.form} onSubmit={(e) => { e.preventDefault(); if (ready) setStep('health') }} noValidate>
         <div className={css.field}>
-          <button type="button" className={css.secondary} onClick={findMe} disabled={gps.state === 'finding'}>
+          <button type="button" className={`btn-secondary ${css.full}`} onClick={findMe} disabled={gps.state === 'finding'}>
             <MapPin size={18} aria-hidden="true" />{gps.state === 'finding' ? 'Finding you' : 'Use my location'}
           </button>
           {gps.state === 'found' && (
@@ -114,8 +114,8 @@ export function AboutPage() {
           )}
           {gps.state === 'failed' && (
             <>
-              <p role="alert" className={css.problem}><CircleAlert size={16} aria-hidden="true" /> {gps.why}</p>
-              <button type="button" className={css.secondary} onClick={() => setPinning(true)}>
+              <p role="alert" className={css.problem}>{gps.why}</p>
+              <button type="button" className={`btn-secondary ${css.full}`} onClick={() => setPinning(true)}>
                 <Map size={18} aria-hidden="true" />Pin my home on a map
               </button>
             </>
@@ -127,7 +127,7 @@ export function AboutPage() {
         </div>
 
           <div className={css.footer}>
-            <button type="submit" className={css.primary} disabled={!ready}>Continue</button>
+            <button type="submit" className={`btn-primary ${css.full}`} disabled={!ready}>Continue</button>
           </div>
         </form>
       </main>
@@ -141,7 +141,7 @@ export function AboutPage() {
         <div className={css.head}>
           <h1>For the crew</h1>
           <p>Add it now. The app can't change these later yet.</p>
-          <Bindu pose="glasses" size={72} />
+          <Bindu pose="glasses" size={72} className={css.headBindu} />
         </div>
         <form className={css.form} onSubmit={(e) => { e.preventDefault(); void save() }} noValidate>
         <fieldset className={css.chips}>
@@ -176,7 +176,7 @@ export function AboutPage() {
           </details>
           <div className={css.footer}>
             {problem && <p role="alert" className={css.problem}>{problem}</p>}
-            <button type="submit" className={css.primary} disabled={busy}>{busy ? 'Saving' : 'Create my account'}</button>
+            <button type="submit" className={`btn-primary ${css.full}`} disabled={busy}>{busy ? 'Saving' : 'Create my account'}</button>
           </div>
         </form>
       </main>
@@ -189,6 +189,7 @@ export function AboutPage() {
       <div className={css.head}>
         <h1>About you</h1>
         <p>The crew and the hospital see this when you need help.</p>
+        <Bindu pose="idle" size={72} className={css.headBindu} />
       </div>
       <form className={css.form} onSubmit={(e) => { e.preventDefault(); if (aboutReady) setStep('where') }} noValidate>
         <div className={css.field}>
@@ -209,7 +210,7 @@ export function AboutPage() {
           ))}
         </fieldset>
         <div className={css.footer}>
-          <button type="submit" className={css.primary} disabled={!aboutReady}>Continue</button>
+          <button type="submit" className={`btn-primary ${css.full}`} disabled={!aboutReady}>Continue</button>
         </div>
       </form>
     </main>

@@ -26,6 +26,13 @@ describe('the API client', () => {
     await expect(getJson('/api/live')).rejects.toMatchObject({ status: 0, unreachable: true })
   })
 
+  it('gives every request a timeout signal', async () => {
+    const fetch = fakeFetch({ '/api/facilities': [200, []] })
+    vi.stubGlobal('fetch', fetch)
+    await getJson('/api/facilities')
+    expect((fetch.mock.calls[0][1] as RequestInit).signal).toBeInstanceOf(AbortSignal)
+  })
+
   it('treats the dev proxy\'s 502 (service down) as unreachable too', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/facilities': [502, undefined] }))
 

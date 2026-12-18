@@ -127,12 +127,15 @@ export function VitalsPage() {
     <MemberShell patientId={patientId} bindu={bindu}>
       <div className={css.listHead}>
         <h1 className={member.title}>Vitals</h1>
-        <Link viewTransition to={`/patient/${id}/vitals/add${show === 'ALL' ? '' : `?k=${ADD_KEYS[show]}`}`} className={css.add}>
-          <Plus size={18} aria-hidden="true" />Add a reading
-        </Link>
+        {!(data && rows.length === 0) && (
+          <Link viewTransition to={`/patient/${id}/vitals/add${show === 'ALL' ? '' : `?k=${ADD_KEYS[show]}`}`} className={css.add}>
+            <Plus size={18} aria-hidden="true" />Add a reading
+          </Link>
+        )}
       </div>
 
       <div className={css.chips} role="group" aria-label="Show">
+        <button type="button" className={css.chip} aria-pressed={show === 'ALL'} onClick={() => setShow('ALL')}>All</button>
         {SHOWS.map((s) => (
           <button key={s.id} type="button" className={css.chip} data-kind={s.id} aria-pressed={s.id === show}
                   onClick={() => setShow(s.id === show ? 'ALL' : s.id)}>
@@ -187,9 +190,13 @@ export function VitalsPage() {
       )}
 
       {data && rows.length === 0 && (
-        <div className={css.card}>
-          <b>Nothing you added yet</b>
-          <span className={css.note}>Readings from your own meter, and how you slept, show here once you add them.</span>
+        <div className={css.empty}>
+          <h2>No readings yet</h2>
+          <p>Add a sugar, blood pressure or sleep reading and it shows here.</p>
+          <Link viewTransition to={`/patient/${id}/vitals/add${show === 'ALL' ? '' : `?k=${ADD_KEYS[show]}`}`} className="btn-primary">
+            <Plus size={18} aria-hidden="true" />Add a reading
+          </Link>
+          {bindu === 'go' && <BinduSpot tab={1} pose="scratch" size={96} label="Bindu scratches her head" />}
         </div>
       )}
 

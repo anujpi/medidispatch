@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, CircleCheck, Info, MapPin, Phone, WifiOff } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { askForHelp } from '../api/me'
 import { Bindu } from '../components/bindu/Bindu'
@@ -8,6 +8,7 @@ import type { PatientInfo } from '../api/types'
 import { EMERGENCY_NUMBER } from './emergency'
 import { Emergency108 } from './Emergency108'
 import css from './help.module.css'
+
 
 /** Seconds to change one's mind before help is sent. */
 export const COUNTDOWN_SECONDS = 10
@@ -29,6 +30,19 @@ type Where = 'finding' | 'here' | 'home'
  */
 export function CountdownPage() {
   const { patientId = '' } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [allowed] = useState(() => (location.state as { hold?: boolean } | null)?.hold === true)
+  // wipe the state once read, so a reload of this address cannot start the countdown again
+  useEffect(() => {
+    if (allowed) navigate(location.pathname, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  if (!allowed) return <Navigate to={`/patient/${encodeURIComponent(patientId)}`} replace />
+  return <Countdown patientId={patientId} />
+}
+
+function Countdown({ patientId }: { patientId: string }) {
   const navigate = useNavigate()
   const home = `/patient/${encodeURIComponent(patientId)}`
   const [left, setLeft] = useState(COUNTDOWN_SECONDS)
@@ -77,18 +91,26 @@ export function CountdownPage() {
     }
   }
 
+  // the count is read from a fixed deadline, not counted down by chained timeouts, so a busy or backgrounded
+  // phone cannot make ten seconds last longer (the ring and the number follow the clock)
+  const deadline = useRef(0)
+  const sender = useRef(send)
+  useEffect(() => {
+    sender.current = send
+  })
   useEffect(() => {
     if (phase !== 'counting') return
-    const timer = window.setTimeout(() => {
-      if (left <= 1) {
-        setLeft(0)
-        void send()
-      } else {
-        setLeft(left - 1)
+    deadline.current = Date.now() + COUNTDOWN_SECONDS * 1000
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000))
+      setLeft(remaining)
+      if (remaining === 0) {
+        window.clearInterval(timer)
+        void sender.current()
       }
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [left, phase])
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [phase])
 
   // a screen reader hears the count at the moments that matter, not every second over the buttons
   const said = phase === 'sending' ? 'Sending help' : SPOKEN.includes(left) ? `${left}` : ''
@@ -112,7 +134,7 @@ export function CountdownPage() {
           <Emergency108 />
           <h1>Sending help in <span>{left}.</span></h1>
           <p className={css.sub} role={online ? undefined : 'alert'}>
-            {online ? 'Do nothing and an ambulance is sent.' : `No connection. Call ${EMERGENCY_NUMBER} for an ambulance.`}
+            {online ? 'An ambulance is sent when this reaches 0.' : `No connection. Call ${EMERGENCY_NUMBER} for an ambulance.`}
           </p>
           <p className={css.hidden} aria-live="assertive" aria-atomic="true">{said}</p>
           <div className={css.timer} role="timer" aria-label={`${left} seconds left`}>
@@ -130,6 +152,8 @@ export function CountdownPage() {
                 : where === 'home' ? <Info size={22} className={css.watchIcon} aria-hidden="true" />
                   : <MapPin size={22} aria-hidden="true" />}
               <div><b>{whereTitle}</b><span>{whereText}</span></div>
+              {/* small and calm, off to the side, away from Send, Cancel and 108 (board M2PatientCountdown) */}
+              <Bindu pose="idle" size={40} className={css.cornerBindu} passive />
             </div>
             {where === 'home' && navigator.geolocation && (
               <button type="button" className={css.quiet} onClick={() => { setWhere('finding'); locate() }}>Try again</button>

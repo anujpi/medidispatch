@@ -1,5 +1,7 @@
 # MediDispatch
 
+[![CI](https://github.com/anujpi/medidispatch/actions/workflows/ci.yml/badge.svg)](https://github.com/anujpi/medidispatch/actions/workflows/ci.yml)
+
 **Help that comes before you call.** MediDispatch watches the vital signs of people at risk, notices when someone is
 getting worse, and sends the right help (a nurse, an ambulance, a specialist hospital) to the person who needs it
 most, first.
@@ -116,7 +118,7 @@ In this demo no real text messages are sent: codes are written to the service's 
 
 - **Your vitals set your place in line**, not how loudly someone shouts down the phone. A case moves up the queue as
   the numbers get worse.
-- **Real roads, real traffic.** We built our own routing on Bangalore's road map (400,000 junctions from
+- **Real roads, real traffic.** We built our own routing on Bangalore's road map (about 400,000 road points from
   OpenStreetMap) with a rush-hour traffic model, so "nearest" means "gets there first".
 - **The right hospital, not just the closest.** A stroke patient goes to a stroke unit, only children go to a
   children's hospital, and no one is sent to a hospital on diversion while another can take them.
@@ -136,7 +138,8 @@ cp .env.example .env        # first time only
 docker compose up -d --build
 ```
 
-Then open **http://localhost:8000**. The first build takes a few minutes; after that it starts in seconds. The
+Then open **http://localhost:8000**. The first build downloads a lot and takes about 5 to 10 minutes; later starts take
+seconds. The
 simulated city starts on its own, so there are ambulances moving and patients falling ill within a minute or two.
 
 To sign in, choose **Use a code instead**, type one of these numbers and then the demo code **246810**. Use a separate
@@ -147,7 +150,21 @@ browser tab for each.
 | Control room | 98450 12345 |
 | A patient (p001) | 70000 00001 |
 | Jayanagar hospital | 80 4100 1002 |
+| An ambulance crew (ALS-1) | 71000 00001 |
 | Yourself, as a new member | any other 10-digit number |
+
+### A two-minute tour
+
+1. Open **http://localhost:8000** in two browser windows. In the first, sign in as **patient p001** (`70000 00001`).
+2. On the patient's home screen, **press and hold** the red help button until the 10-second countdown starts, and let
+   it finish. A "help is coming" map appears.
+3. In the second window sign in as the **control room** (`98450 12345`). The new case is in the queue on the **Live**
+   page; pick it to see which unit was sent and how many minutes away it is.
+4. Open **Fleet**, pick that unit and copy its **Crew sign-in** number. In a third window sign in with it: that is the
+   crew's phone, with the next step, the patient's vitals and a chat. (The simulated crews already drive on their own;
+   this one lets you press the buttons.)
+5. Sign in as **Jayanagar hospital** (`80 4100 1002`) to see the pre-alert for any patient on the way in, with a
+   countdown, vitals and the crew's handover.
 
 The settings live in `.env`:
 
@@ -160,7 +177,17 @@ The settings live in `.env`:
 | `MEDIDISPATCH_JWT_SECRET` | The key that signs sign-ins. Change it for anything but a laptop |
 | `MEDIDISPATCH_GOOGLE_CLIENT_ID` | A Google OAuth client id. Empty means no Google button |
 
-A crew signs in with its driver's phone number, which the control room's Fleet page shows.
+A crew signs in with its driver's phone number. The simulated drivers are numbered in unit order: **71000 00001** is
+ALS-1, up to **71000 00110**, and the control room's Fleet page shows the number of the unit you pick (under
+"Crew sign-in").
+
+**Road routing needs a file.** The road graph (`data/bangalore.graph`, about 16 MB) is built from OpenStreetMap data and
+is **not in the repository** (`data/` is git-ignored). Without it everything still works, but ambulances are timed and
+driven in straight lines, and the service logs a warning. To build it, download Bangalore's roads from the Overpass API
+and run `ImportBangalore`; the steps and the query are in [docs/TECHNICAL.md](docs/TECHNICAL.md) ("Running from the
+source"). Docker Compose mounts `./data` into the service, so putting the file there is enough.
+
+If you ran an older version, run `docker compose down -v` once: the simulated drivers' numbers changed.
 
 To stop it, run `docker compose down`. Your data is kept; add `-v` to wipe it and start a fresh city.
 
@@ -187,7 +214,8 @@ flowchart LR
 | Running it | Docker Compose: database, service, web app and simulator in one command |
 
 **Tested:** more than 1,200 automated tests in Java, plus the web app's own. They include races where 100 threads
-fight over one ambulance, and full runs of the city against the real service.
+fight over one ambulance in memory (and 20 on separate connections against a real database), and full runs of the city
+against the real service.
 
 The full technical guide covers the architecture, every API endpoint, the database, running from the source, and the
 tests. It is in **[docs/TECHNICAL.md](docs/TECHNICAL.md)**.
@@ -203,7 +231,7 @@ tests. It is in **[docs/TECHNICAL.md](docs/TECHNICAL.md)**.
 - **Hospital beds and teams**, so patients go where they can be seen now.
 - A **"no contact" alert** for when a band goes quiet.
 - A children's early-warning score (PEWS).
-- A new name. "MediDispatch" is a working title.
+- A different name, if one is wanted: "MediDispatch" is simply what we called it.
 
 Known gaps are listed in [docs/BACKLOG.md](docs/BACKLOG.md), and the full plan is in [docs/PLAN.md](docs/PLAN.md).
 
@@ -213,3 +241,6 @@ Known gaps are listed in [docs/BACKLOG.md](docs/BACKLOG.md), and the full plan i
 - NEWS2 is from the Royal College of Physicians, *National Early Warning Score 2* (2017).
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL); map tiles by Esri.
 - UI ideas from [21st.dev](https://21st.dev).
+- Parts of the code, tests and docs were written with an AI assistant (Claude) working alongside the authors, who
+  chose the design, reviewed what was written and ran the tests.
+- Released under the [MIT License](LICENSE).

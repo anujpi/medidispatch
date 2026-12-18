@@ -123,7 +123,6 @@ describe("the dispatcher's overrides", () => {
 
     const form = within(screen.getByRole('form', { name: 'Add a closure or jam' }))
     fireEvent.change(form.getByRole('textbox', { name: 'Road or junction' }), { target: { value: 'Silk Board' } })
-    fireEvent.click(form.getByRole('radio', { name: 'Closed' }))
     expect(form.getByRole('button', { name: 'Close this area' })).toBeDisabled()       // no centre yet
     fireEvent.click(container.querySelector('.leaflet-container')!, { clientX: 5, clientY: 5 })
     expect(form.getByRole('button', { name: 'Close this area' })).toBeEnabled()

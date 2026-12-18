@@ -95,16 +95,33 @@ public class SecurityConfig {
     }
 
     /**
+     * Refuses to start on a missing, short or well-known secret: anyone who has read the repository could sign a
+     * token for the control room with it.
+     *
+     * @param secret         the configured secret
+     * @param allowDevSecret true only in tests and local development
+     */
+    static void checkSecret(String secret, boolean allowDevSecret) {
+        boolean weak = secret == null || secret.length() < 32 || DEV_SECRET.equals(secret) || secret.startsWith("replace-me");
+        if (weak && !allowDevSecret) {
+            throw new IllegalStateException("medidispatch.security.jwt-secret (MEDIDISPATCH_JWT_SECRET) must be set to a "
+                    + "random value of at least 32 characters, for example from: openssl rand -hex 32");
+        }
+        if (secret == null || secret.length() < 32) {
+            throw new IllegalStateException("medidispatch.security.jwt-secret must be at least 32 characters");
+        }
+    }
+
+    /**
      * @param secret the signing secret, at least 32 characters (256 bits for HS256)
      * @return the key that signs and checks tokens
      */
     @Bean
-    SecretKey jwtKey(@Value("${medidispatch.security.jwt-secret}") String secret) {
-        if (secret.length() < 32) {
-            throw new IllegalStateException("medidispatch.security.jwt-secret must be at least 32 characters");
-        }
+    SecretKey jwtKey(@Value("${medidispatch.security.jwt-secret:}") String secret,
+                       @Value("${medidispatch.security.allow-dev-secret:false}") boolean allowDevSecret) {
+        checkSecret(secret, allowDevSecret);
         if (DEV_SECRET.equals(secret)) {
-            log.warn("Logins are signed with the DEV secret: set MEDIDISPATCH_JWT_SECRET for anything but a laptop");
+            log.warn("Logins are signed with the DEV secret (allowed by medidispatch.security.allow-dev-secret): never on a server");
         }
         return new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }

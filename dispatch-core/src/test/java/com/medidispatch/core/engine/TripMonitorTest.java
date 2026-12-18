@@ -137,10 +137,12 @@ public class TripMonitorTest {
     // ---------- signal lost ----------
 
     @Test
-    void aUnitThatNeverReportsIsFailedOnceTheSignalTimeoutPasses() {
+    void aUnitThatWentSilentIsFailedOnceTheSignalTimeoutPasses() {
         addUnit("als-1", NEAR);
         Case c = criticalCase("p1");
         Assignment a = enRouteTrip(c);
+        clock.advance(Duration.ofSeconds(1));
+        report("als-1", NEAR);                                        // one report, then silence
 
         clock.advance(Duration.ofSeconds(29));
         assertEquals(0, monitor.checkTrips());
@@ -274,6 +276,8 @@ public class TripMonitorTest {
         addUnit("als-1", NEAR);
         Case c = criticalCase("p1");
         enRouteTrip(c);
+        clock.advance(Duration.ofSeconds(1));
+        report("als-1", NEAR);
         clock.advance(Duration.ofSeconds(31));
 
         assertEquals(1, monitor.checkTrips());
@@ -315,6 +319,8 @@ public class TripMonitorTest {
         Assignment first = enRouteTrip(c);
         assertEquals("als-1", first.resourceId());
 
+        clock.advance(Duration.ofSeconds(1));
+        report("als-1", NEAR);
         clock.advance(Duration.ofSeconds(31));                        // als-1 goes silent
         monitor.checkTrips();
         Assignment second = dispatchAndAssign();
@@ -333,6 +339,8 @@ public class TripMonitorTest {
         addUnit("als-1", NEAR);
         Case c = criticalCase("p1");
         Assignment a = enRouteTrip(c);
+        clock.advance(Duration.ofSeconds(1));
+        report("als-1", NEAR);
         events.clear();
 
         clock.advance(Duration.ofSeconds(31));
@@ -362,6 +370,31 @@ public class TripMonitorTest {
     }
 
     // ---------- bad data and construction ----------
+
+    @Test
+    void aCrewThatNeverReportsAPositionIsNotFailedForSilence() {
+        addUnit("als-1", NEAR);
+        Case c = criticalCase("p1");
+        Assignment trip = enRouteTrip(c);
+
+        clock.advance(Duration.ofMinutes(10));                        // a phone app that never sends GPS
+
+        assertEquals(0, monitor.checkTrips());
+        assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(trip));
+    }
+
+    @Test
+    void aCrewThatReportedOnceAndThenWentSilentIsStillFailed() {
+        addUnit("als-1", NEAR);
+        Case c = criticalCase("p1");
+        Assignment trip = enRouteTrip(c);
+        clock.advance(Duration.ofSeconds(5));
+        report("als-1", FAR);
+        clock.advance(Duration.ofSeconds(31));
+
+        assertEquals(1, monitor.checkTrips());
+        assertEquals(AssignmentStatus.FAILED, tripStatus(trip));
+    }
 
     @Test
     void aTripWhoseUnitIsMissingIsAnError() {

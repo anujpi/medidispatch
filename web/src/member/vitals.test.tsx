@@ -67,7 +67,7 @@ describe('the Vitals tab', () => {
 
   it('invites a first reading when there are none', async () => {
     openVitals([], [])
-    expect(await screen.findByText('Nothing you added yet')).toBeInTheDocument()
+    expect(await screen.findByText('No readings yet')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'From your band' })).toBeNull()
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Add a reading' })).toHaveAttribute('href', '/patient/m-1/vitals/add')
   })

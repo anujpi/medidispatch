@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"medidispatch.security.demo-code=" + SimulatorOverHttpTest.CODE,
+                "medidispatch.security.demo-code-for-staff=true",
                 "medidispatch.security.operators=" + SimulatorOverHttpTest.OPERATOR})
 @Import(TestDatabaseConfig.class)
 class SimulatorOverHttpTest {

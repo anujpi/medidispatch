@@ -221,4 +221,22 @@ public class ResponseUpgraderTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new ResponseUpgrader(assignments, resources, patients, decider, assignmentManager, null));
     }
+
+    @Test
+    void aCrewThatHasArrivedIsNeverDemoted() {
+        addUnit("nurse-1", ResourceType.NURSE, NEAR);
+        addUnit("bls-1", ResourceType.AMBULANCE_BLS, NEAR);
+        openCase(RiskBand.HIGH);
+        Assignment bls = dispatchAndAssign();
+        assignmentManager.onEnRoute(bls.id());
+        assignmentManager.onArrived(bls.id());
+        Case c = becomes(RiskBand.CRITICAL);
+
+        assertFalse(upgrader.upgradeIfWorse(c, RiskBand.HIGH));
+
+        assertEquals(AssignmentRole.PRIMARY, reload(bls).role());
+        assertEquals(AssignmentStatus.ARRIVED, reload(bls).status());
+        assertEquals(CaseStatus.RESPONDING, cases.findById(c.id()).get().status());
+        assertEquals(0, queue.size());
+    }
 }

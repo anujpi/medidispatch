@@ -3,6 +3,7 @@ import { MessageSquare, Search } from 'lucide-react'
 import type { CaseInfo, LiveSnapshot, RiskBand } from '../api/types'
 import { tripsOf } from '../api/trips'
 import { BAND, ageSex, caseStatus, minutesBetween, plate, waitText } from '../labels'
+import { Plate } from '../components/Plate'
 import { LATE_MINUTES } from './alerts'
 import css from './control.module.css'
 import { Mark } from './Mark'
@@ -114,7 +115,7 @@ export function Queue({ snapshot, stale, picked, onPick }: {
             {!primary && (c.status === 'ALERTED'
               ? <span className={css.hot}>Needs a unit</span>
               : <span>{caseStatus(c, snapshot.activeTrips)}</span>)}
-            {primary && <><b>{plate(primary.unitId)}</b> <span>{doing}</span></>}
+            {primary && <><Plate id={primary.unitId} size="sm" /> <span>{doing}</span></>}
             {own.length > 1 && (
               <span title={`Supported by ${support}`} aria-label={`and ${support} supporting`}> +{own.length - 1}</span>
             )}

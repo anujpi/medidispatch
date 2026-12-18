@@ -535,6 +535,7 @@ class ApiTest {
                 .andExpect(jsonPath("$.staff[0].name").value("Ravi Kumar"))
                 .andExpect(jsonPath("$.staff[0].role").value("DRIVER"))
                 .andExpect(jsonPath("$.staff[0].phone").doesNotExist())
+                .andExpect(jsonPath("$.driverPhone").value("+91 98450 12345"))   // operators only
                 .andExpect(jsonPath("$.connectLine").doesNotExist())
                 .andExpect(jsonPath("$.trip").doesNotExist())
                 .andExpect(jsonPath("$.tripsToday").value(0));

@@ -22,7 +22,8 @@ and in [TECHNICAL.md](TECHNICAL.md) under "Designed, next". The table below is t
 **Update Dec 16:** since Dec 12, the member side was redesigned (dark and day, the Bindu mascot), the control room rebuilt
 (Live, Cases, Fleet, Hospitals, Roads), a new hospital arrivals board, sign-in with a password (phone, username or
 email) or optional Google with "Keep me signed in", and the web app made installable with an offline "Call 108" bar
-(not yet tried on a real phone). The crew phone redesign is being built.
+(not yet tried on a real phone). The crew phone redesign is designed on the canvas but not built; the current crew
+screen works and is the one to use. Crew drivers sign in with +91 71000 00001 onwards (see the README).
 
 | Done | What it is |
 |---|---|

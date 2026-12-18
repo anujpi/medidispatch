@@ -52,6 +52,19 @@ public class BangaloreCityTest {
                 plan.units().size());
     }
 
+    /** A judge can sign in as a crew: driver numbers are +91 71000 00001.. in unit order, all different. */
+    @Test
+    void driversSignInWithPredictableNumbers() {
+        List<Resource> units = BangaloreCity.plan(CONFIG).units();
+        Set<String> phones = new HashSet<>();
+        for (int i = 0; i < units.size(); i++) {
+            String phone = units.get(i).driver().orElseThrow().phone();
+            assertEquals(String.format("+91 71000 %05d", i + 1), phone);
+            assertTrue(phones.add(phone), phone);
+        }
+        assertEquals("+91 71000 00001", units.get(0).driver().orElseThrow().phone());
+    }
+
     /** What the API requires: every patient has details, every facility a phone. */
     @Test
     void everythingTheApiRequiresIsThere() {

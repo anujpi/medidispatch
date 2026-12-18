@@ -2,6 +2,7 @@ package com.medidispatch.core.engine;
 
 import com.medidispatch.core.domain.Assignment;
 import com.medidispatch.core.domain.AssignmentRole;
+import com.medidispatch.core.domain.AssignmentStatus;
 import com.medidispatch.core.domain.Case;
 import com.medidispatch.core.domain.CaseStatus;
 import com.medidispatch.core.domain.Patient;
@@ -95,6 +96,13 @@ public class ResponseUpgrader {
                 .orElseThrow(() -> new IllegalStateException("Patient " + c.patientId() + " not found"));
         Resource unit = resources.findById(unitId)
                 .orElseThrow(() -> new IllegalStateException("Unit " + unitId + " not found"));
+
+        // an ambulance crew that is already with the patient keeps the case: taking its right to transport away
+        // mid-treatment would leave the patient with a unit that cannot carry them (ponytail: asking an ALS to join
+        // as extra support is not built)
+        if (unit.type().canCarryPatient() && primary.status() == AssignmentStatus.ARRIVED) {
+            return false;
+        }
 
         ResponsePlan plan = decider.decide(c, patient);
         if (plan.primaryTypes().contains(unit.type())) {

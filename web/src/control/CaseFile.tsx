@@ -65,7 +65,7 @@ export function CaseFile({ patientId, snapshot, stale, open }: {
           {c && (
             <span className={css.stripEnd}>
               {canSend(c) && (
-                <button type="button" className={css.btn} disabled={stale} onClick={() => open({ kind: 'send', caseId: c.id })}>
+                <button type="button" className={`${css.btn} ${css.primary}`} disabled={stale} onClick={() => open({ kind: 'send', caseId: c.id })}>
                   {primary ? 'Send a different unit' : 'Send a unit'}<kbd aria-hidden="true">S</kbd>
                 </button>
               )}

@@ -99,4 +99,60 @@ class OtpStoreTest {
         assertFalse(store.verify("9111111111", "123456"));                // never asked for a code
         clock.advance(Duration.ofSeconds(1));
     }
+
+    @Test
+    void parallelGuessesCannotBeatTheTryLimit() throws Exception {
+        String code = store.issue(PHONE).orElseThrow();
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        int threads = 50;
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var results = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+        for (int i = 0; i < threads; i++) {
+            // half guess wrong, half type the right code: the right ones may only win while tries are left
+            String guess = i % 2 == 0 ? wrong : code;
+            results.add(pool.submit(() -> {
+                start.await();
+                return store.verify(PHONE, guess);
+            }));
+        }
+        start.countDown();
+        int wins = 0;
+        for (var f : results) {
+            if (f.get()) {
+                wins++;
+            }
+        }
+        pool.shutdown();
+        assertTrue(wins <= 1, "a code works once, even in parallel: " + wins);
+    }
+
+    @Test
+    void parallelWrongGuessesStillThrowTheCodeAway() throws Exception {
+        String code = store.issue(PHONE).orElseThrow();
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(40);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var results = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+        for (int i = 0; i < 40; i++) {
+            results.add(pool.submit(() -> {
+                start.await();
+                return store.verify(PHONE, wrong);
+            }));
+        }
+        start.countDown();
+        for (var f : results) {
+            f.get();
+        }
+        pool.shutdown();
+        assertFalse(store.verify(PHONE, code), "after 5 wrong tries the right code is gone too");
+    }
+
+    @Test
+    void theDemoCodeCanBeRefusedForStaff() {
+        OtpStore withDemo = new OtpStore(clock, "246810");
+
+        assertTrue(withDemo.verify(PHONE, "246810", true));
+        assertFalse(withDemo.verify(PHONE, "246810", false));
+    }
 }

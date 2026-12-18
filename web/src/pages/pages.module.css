@@ -2,7 +2,7 @@
    something needs attention. */
 
 .muted {
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 /* ---- page header: title, then one line of facts ---- */
@@ -12,7 +12,7 @@
 }
 
 .subtitle {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-md);
 }
 
@@ -32,7 +32,7 @@
 }
 
 .factIcon {
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 /* a status pill: a dot and a word */
@@ -58,8 +58,8 @@
 }
 
 .pillBusy::before { background: var(--busy); }
-.pillOff::before { background: var(--muted); }
-.pillWarn { border-color: color-mix(in srgb, var(--high) 40%, var(--line)); color: var(--high-ink); }
+.pillOff::before { background: var(--text-3); }
+.pillWarn { border-color: color-mix(in srgb, var(--high) 40%, var(--line)); color: var(--high); }
 .pillWarn::before { background: var(--high); }
 
 /* neutral chips (specialties) */
@@ -71,7 +71,7 @@
 
 /* "NEWS2 9" beside the triage tag: neutral, the number in the weight that carries it */
 .news2 { gap: 4px; font-size: var(--fs-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.news2 b { color: var(--text); font-weight: 700; }
+.news2 b { color: var(--text-1); font-weight: 700; }
 
 /* the queue's first cell: the triage tag and its NEWS2 side by side */
 .priority { display: inline-flex; align-items: center; gap: 6px; }
@@ -83,14 +83,14 @@
   height: 30px;
   padding: 0 var(--s3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-ctl);
   background: var(--surface);
-  color: var(--text);
+  color: var(--text-1);
   font: inherit;
   font-size: var(--fs-sm);
 }
 .panelMeta + .search { margin-left: var(--s3); }
-.search::placeholder { color: var(--muted); }
+.search::placeholder { color: var(--text-3); }
 .search:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 .chip {
@@ -98,8 +98,8 @@
   display: inline-flex;
   align-items: center;
   padding: 0 var(--s2);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  border-radius: var(--r-ctl);
+  background: var(--raised);
   color: var(--text-2);
   font-size: var(--fs-xs);
   font-weight: 500;
@@ -113,7 +113,7 @@
 }
 
 .summary [data-alarm] {
-  color: var(--critical-ink);
+  color: var(--crit);
   font-weight: 600;
 }
 
@@ -143,8 +143,8 @@
 
 .filters button:hover { background: var(--hover); }
 .filters button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.filters button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--surface); }
-.filters button[data-band="CRITICAL"][aria-pressed="true"] { border-color: var(--critical); background: var(--critical); color: #fff; }
+.filters button[aria-pressed="true"] { border-color: var(--text-1); background: var(--text-1); color: var(--surface); }
+.filters button[data-band="CRITICAL"][aria-pressed="true"] { border-color: var(--crit); background: var(--crit); color: #fff; }
 
 .panelMeta kbd {
   padding: 0 4px;
@@ -172,8 +172,7 @@
   scroll-margin-top: 68px;       /* a jump from the header's sections lands below the sticky header */
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border-radius: var(--r-card);
   overflow-x: auto;              /* a wide table scrolls sideways on a phone instead of being cut off */
 }
 
@@ -197,7 +196,7 @@
   display: inline-grid;
   place-items: center;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--raised);
   color: var(--text-2);
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -205,7 +204,7 @@
 
 .panelMeta {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-xs);
 }
 
@@ -261,12 +260,12 @@
 .table th {
   height: 36px;
   padding: 0 var(--s5);
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-sm);
   font-weight: 500;
   text-align: left;
   white-space: nowrap;
-  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  background: color-mix(in srgb, var(--raised) 45%, var(--surface));
   border-bottom: 1px solid var(--line);
 }
 
@@ -323,11 +322,11 @@
 
 /* the picked case: a tint and an ink edge on the left */
 .table tbody tr.selectedRow td {
-  background: var(--surface-2);
+  background: var(--raised);
 }
 
 .table tbody tr.selectedRow td:first-child {
-  box-shadow: inset 3px 0 0 var(--text);
+  box-shadow: inset 3px 0 0 var(--text-1);
 }
 
 /* the patient's name is the row's button, so the list works from the keyboard too */
@@ -342,36 +341,36 @@
 
 /* a critical row carries a thin red edge: the one strong mark on the screen */
 .critical td:first-child {
-  box-shadow: inset 2px 0 0 var(--critical);
+  box-shadow: inset 2px 0 0 var(--crit);
 }
 
 .strong {
-  color: var(--text);
+  color: var(--text-1);
   font-weight: 500;
   white-space: nowrap;           /* an id or a name never breaks mid-word ("nurse-" / "2") */
 }
 
 .detail {
   margin-left: 6px;
-  color: var(--muted);
+  color: var(--text-3);
   white-space: nowrap;
 }
 
 .time {
   font-variant-numeric: tabular-nums;     /* equal-width digits: minutes line up in a column */
-  color: var(--text);
+  color: var(--text-1);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .timeUnit {
   margin-left: 3px;
-  color: var(--muted);
+  color: var(--text-3);
   font-weight: 400;
 }
 
 .late {
-  color: var(--critical-ink);
+  color: var(--crit);
 }
 
 .dotCell {
@@ -388,7 +387,7 @@
 }
 
 .dotBusy { background: var(--busy); }
-.dotOff { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.dotOff { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-3); }
 
 /* the queue's Status mostly repeats its triage tag: it gives way so Waiting is never cut off */
 @media (max-width: 1600px) {
@@ -416,7 +415,7 @@
 }
 
 .emptyIcon {
-  color: var(--muted);
+  color: var(--text-3);
   margin-bottom: var(--s1);
 }
 
@@ -426,7 +425,7 @@
 
 .empty span {
   max-width: 44ch;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-sm);
 }
 
@@ -446,11 +445,11 @@
 }
 
 .details dt {
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .details dd {
-  color: var(--text);
+  color: var(--text-1);
 }
 
 .details dt:last-of-type,
@@ -474,7 +473,7 @@
   height: var(--control);
   padding: 0 var(--s3);
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-ctl);
   background: var(--accent);
   color: var(--on-accent);
   font: inherit;
@@ -491,7 +490,7 @@
 .buttonQuiet {
   background: var(--surface);
   border-color: var(--line-strong);
-  color: var(--text);
+  color: var(--text-1);
 }
 
 .buttonQuiet:hover {
@@ -503,8 +502,8 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--critical) 12%, var(--surface));
-  color: var(--critical-ink);
+  background: color-mix(in srgb, var(--crit) 12%, var(--surface));
+  color: var(--crit);
   font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -518,8 +517,8 @@
   padding: 8px var(--s3);
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--raised);
+  color: var(--text-1);
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -528,9 +527,9 @@
   animation: freshIn .2s ease-out;
 }
 .freshCases[data-critical] {
-  border-color: color-mix(in srgb, var(--critical) 40%, transparent);
-  background: color-mix(in srgb, var(--critical) 10%, var(--surface));
-  color: var(--critical-ink);
+  border-color: color-mix(in srgb, var(--crit) 40%, transparent);
+  background: color-mix(in srgb, var(--crit) 10%, var(--surface));
+  color: var(--crit);
 }
 .freshCases:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @keyframes freshIn { from { opacity: 0; transform: translateY(-4px); } }

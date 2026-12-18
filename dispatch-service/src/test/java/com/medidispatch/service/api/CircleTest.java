@@ -43,6 +43,9 @@ class CircleTest {
     @Autowired
     private JdbcClient jdbc;
 
+    @Autowired
+    private com.medidispatch.service.DispatchService service;
+
     private record Member(String phone, String token, String id) {}
 
     private static String newPhone() {
@@ -202,6 +205,12 @@ class CircleTest {
     }
 
     // a case as a band reading would leave it; written straight in, so the dispatch loop (not queued) leaves it alone
+    // help is refused when no facility is within 100 km, and other tests leave Delhi ones behind
+    private void nearbyClinic() {
+        service.registerFacility(com.medidispatch.core.domain.Facility.clinic("bl-" + java.util.UUID.randomUUID(), "Clinic",
+                new com.medidispatch.core.domain.Location(12.96, 77.6)));
+    }
+
     private void openCase(Member m, String status, String band) {
         jdbc.sql("INSERT INTO cases (id, patient_id, status, band, opened_at) VALUES (?, ?, ?, ?, now())")
                 .params("c-" + m.id(), m.id(), status, band).update();
@@ -209,6 +218,7 @@ class CircleTest {
 
     @Test
     void aPersonSeesYourCallForHelpAndWhereItWasSent() throws Exception {
+        nearbyClinic();
         Member asha = member("Asha Rao");
         Member ravi = member("Ravi Kumar");
         accept(ravi, invite(asha, ravi.phone(), false));

@@ -25,8 +25,8 @@ export function NotYourScreen({ session }: { session: Session }) {
           Your own screen is one tap away.
         </p>
         <div className={css.actions}>
-          <Link to={homeFor(session)} className={css.primary}>Go to my screen</Link>
-          <button type="button" className={css.secondary} onClick={switchUser}>Sign in as someone else</button>
+          <Link to={homeFor(session)} className="btn-primary">Go to my screen</Link>
+          <button type="button" className="btn-secondary" onClick={switchUser}>Sign in as someone else</button>
         </div>
       </div>
     </main>

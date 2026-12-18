@@ -298,4 +298,33 @@ public class VitalsProcessorTest {
                 () -> new VitalsProcessor(patients, cases, vitals, scorer, caseManager, upgrader, clock,
                         Duration.ofMinutes(-1)));
     }
+
+    @Test
+    void aSingleHeartRateReadingNeverStandsDownAnOpenCriticalCase() {
+        registerPatient("p1");
+        processor.process(critical("p1", START));
+        clock.advance(Duration.ofSeconds(60));
+        // a sensor that reports only the pulse: every other measurement is missing, so NEWS2 would say LOW
+        VitalsReading partial = new VitalsReading("p1", clock.instant(), 75, null, null, null, null, null,
+                Consciousness.ALERT);
+
+        ProcessingResult result = processor.process(partial);
+
+        assertEquals(Outcome.ACCEPTED, result.outcome());
+        assertEquals(RiskBand.CRITICAL, result.currentCase().get().band());
+        assertEquals(CaseStatus.ALERTED, result.currentCase().get().status());
+        assertEquals(1, queue.size());
+    }
+
+    @Test
+    void aCompleteCalmReadingStillStandsAWaitingCaseDown() {
+        registerPatient("p1");
+        processor.process(medium("p1", START));
+        clock.advance(Duration.ofSeconds(60));
+
+        ProcessingResult result = processor.process(healthy("p1", clock.instant()));
+
+        assertEquals(CaseStatus.MONITORING, result.currentCase().get().status());
+        assertEquals(0, queue.size());
+    }
 }

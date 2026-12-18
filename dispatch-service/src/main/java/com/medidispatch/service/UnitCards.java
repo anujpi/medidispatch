@@ -81,7 +81,7 @@ public class UnitCards {
         return Optional.of(new UnitCard(u.id(), u.type(), u.status(), u.latitude(), u.longitude(), u.lastSeenAt(),
                 u.baseId(), baseName, profile.vehicleNumber(), profile.connectLine(), staff, profile.equipment(),
                 tripOf(unitId), history.tripsSince(unitId, midnight),
-                history.lastProblemSince(unitId, now.minus(PROBLEM_WINDOW)).orElse(null)));
+                history.lastProblemSince(unitId, now.minus(PROBLEM_WINDOW)).orElse(null), null));
     }
 
     /**

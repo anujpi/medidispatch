@@ -25,7 +25,7 @@ import java.util.Optional;
  */
 public class JdbcCaseRepository implements CaseRepository {
 
-    private static final String COLUMNS = "id, patient_id, status, band, opened_at, asked_for_help";
+    private static final String COLUMNS = "id, patient_id, status, band, opened_at, asked_for_help, help_lat, help_lon";
 
     private final JdbcClient jdbc;
 
@@ -49,11 +49,12 @@ public class JdbcCaseRepository implements CaseRepository {
             throw new IllegalArgumentException("case is required");
         }
         jdbc.sql("""
-                INSERT INTO cases (id, patient_id, status, band, opened_at, asked_for_help)
-                VALUES (:id, :patientId, :status, :band, :openedAt, :askedForHelp)
+                INSERT INTO cases (id, patient_id, status, band, opened_at, asked_for_help, help_lat, help_lon)
+                VALUES (:id, :patientId, :status, :band, :openedAt, :askedForHelp, :helpLat, :helpLon)
                 ON CONFLICT (id) DO UPDATE SET
                     patient_id = excluded.patient_id, status = excluded.status, band = excluded.band,
-                    opened_at = excluded.opened_at, asked_for_help = excluded.asked_for_help
+                    opened_at = excluded.opened_at, asked_for_help = excluded.asked_for_help,
+                    help_lat = excluded.help_lat, help_lon = excluded.help_lon
                 """)
                 .param("id", c.id())
                 .param("patientId", c.patientId())
@@ -61,6 +62,8 @@ public class JdbcCaseRepository implements CaseRepository {
                 .param("band", c.band().name())
                 .param("openedAt", DbTime.toDb(c.openedAt()))
                 .param("askedForHelp", c.askedForHelp())
+                .param("helpLat", c.helpLocation().isPresent() ? c.helpLocation().get().latitude() : null, java.sql.Types.DOUBLE)
+                .param("helpLon", c.helpLocation().isPresent() ? c.helpLocation().get().longitude() : null, java.sql.Types.DOUBLE)
                 .update();
     }
 
@@ -111,12 +114,15 @@ public class JdbcCaseRepository implements CaseRepository {
      * reads the same columns.
      */
     static Case toCase(ResultSet rs) throws SQLException {
+        Double lat = rs.getObject("help_lat", Double.class);
+        Double lon = rs.getObject("help_lon", Double.class);
         return Case.restore(
                 rs.getString("id"),
                 rs.getString("patient_id"),
                 CaseStatus.valueOf(rs.getString("status")),
                 RiskBand.valueOf(rs.getString("band")),
                 DbTime.fromDb(rs, "opened_at"),
-                rs.getBoolean("asked_for_help"));
+                rs.getBoolean("asked_for_help"),
+                lat == null || lon == null ? null : new com.medidispatch.core.domain.Location(lat, lon));
     }
 }

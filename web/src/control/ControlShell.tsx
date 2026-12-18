@@ -131,12 +131,14 @@ export function ControlShell() {
       <nav className={css.rail} aria-label="Main">
         <span className={css.logo} title="MediDispatch"><Logo size={30} /></span>
         {PAGES.map(({ to, label, Icon }) => (
-          <Link key={to} to={to} className={css.navItem} aria-current={title === label ? 'page' : undefined}>
+          <Link key={to} to={to} className={`${css.navItem} ${title === label ? 'is-selected' : ''}`}
+                aria-current={title === label ? 'page' : undefined}>
             <Icon size={22} aria-hidden="true" /><span>{label}</span>
           </Link>
         ))}
+        {/* glasses on a working shift, the nightcap when the city is quiet; still while anyone is waiting */}
         <span className={`${css.mascot} ${still ? css.still : ''}`}>
-          {!panel && title !== 'Cases' && snapshot && snapshot.openCases.length > 0 && <Bindu pose="headset" size={64} />}
+          {!panel && snapshot && <Bindu pose={railPose(title, snapshot)} size={56} />}
         </span>
         <button type="button" className={css.me} popoverTarget="control-me" aria-label="Appearance and sign out">CR</button>
         <Me />
@@ -151,10 +153,13 @@ export function ControlShell() {
           )}
           <Summary snapshot={snapshot} stale={stale} />
           <div className={css.end}>
-            <button type="button" className={css.btn} aria-pressed={!alarm.muted} onClick={alarm.toggle}
+            <button type="button" className={`${css.btn} ${css.alarmToggle}`} aria-pressed={!alarm.muted} onClick={alarm.toggle}
+                    aria-label={alarm.muted ? 'Alarm sound off' : 'Alarm sound on'}
                     title="Alarm sound for new critical alerts">
               {alarm.muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-              <span className={css.wideOnly}>{alarm.muted ? 'Sound off' : 'Sound on'}</span>
+              <span className={css.wideOnly}>Alarm sound</span>
+              <i aria-hidden="true" />
+              <span className={css.wideOnly}>{alarm.muted ? 'Off' : 'On'}</span>
             </button>
             <button type="button" className={css.btn} aria-pressed={panel?.kind === 'alerts'}
                     onClick={() => setPanel(panel?.kind === 'alerts' ? null : { kind: 'alerts' })}>
@@ -166,7 +171,7 @@ export function ControlShell() {
             <span className={css.live} role="status">
               <i data-state={stale || failed ? 'off' : connected ? 'on' : 'wait'} aria-hidden="true" />
               {stale ? 'Not live' : connected ? 'Live' : failed ? 'Not connected' : 'Connecting'}
-              {snapshot && !stale && <span className={css.wideOnly}>, {clockSeconds(snapshot.at)}</span>}
+              {snapshot && !stale && <span className={css.wideOnly}>{clockSeconds(snapshot.at)}</span>}
             </span>
           </div>
         </header>
@@ -203,6 +208,14 @@ export function ControlShell() {
       </div>
     </div>
   )
+}
+
+// her costume follows the page: wheel on Cases, doctor on Hospitals, wrench on Fleet while a unit is offline
+function railPose(title: string, s: LiveSnapshot) {
+  if (title === 'Cases') return 'steer'
+  if (title === 'Hospitals') return 'doctor'
+  if (title === 'Fleet') return s.units.some((u) => u.status === 'OFFLINE') ? 'wrench' : 'driver'
+  return s.openCases.length > 0 ? 'glasses' : 'night'
 }
 
 // whole seconds since the last picture arrived (or since the screen opened, before the first one)

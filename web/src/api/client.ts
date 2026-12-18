@@ -40,7 +40,10 @@ export function problemText(e: unknown): string {
  * @throws ApiError for any answer that is not 2xx (with the ProblemDetail's "detail" as the message), or with status
  *         0 when the service cannot be reached
  */
-async function request<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
+/** No request waits longer than this: a hung connection becomes "unreachable" instead of a spinner for ever. */
+export const REQUEST_TIMEOUT_MS = 20_000
+
+async function request<T>(method: string, path: string, body?: unknown, timeoutMs: number = REQUEST_TIMEOUT_MS): Promise<T> {
   let response: Response
   try {
     const headers: Record<string, string> = { Accept: 'application/json' }
@@ -53,7 +56,7 @@ async function request<T>(method: string, path: string, body?: unknown, timeoutM
       method,
       headers,
       body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
-      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
     throw new ApiError(0, UNREACHABLE)
@@ -66,7 +69,7 @@ async function request<T>(method: string, path: string, body?: unknown, timeoutM
     signedOut()
     throw new ApiError(401, 'Your sign-in has ended. Sign in again.')
   }
-  const text = await response.text()
+  const text = await response.text().catch(() => { throw new ApiError(0, UNREACHABLE) })
   if (!response.ok) {
     const problem = readProblem(text)
     throw new ApiError(response.status, problem.detail ?? problem.title ?? `The service answered ${response.status}`,

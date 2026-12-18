@@ -1,53 +1,32 @@
 /* The patient file. */
 
-/* ---- patient file ---- */
+/* ---- patient file: a title line, two panels, the emergency contact and a note; hairlines, not shadows ---- */
 .banner {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s2) var(--s4);
+}
+.banner h1 { font: 700 var(--fs-7)/1.05 var(--display); }
+.facts { display: inline-flex; flex-wrap: wrap; gap: var(--s3); color: var(--text-2); font-size: var(--fs-3); }
+.pid { color: var(--text-3); font-size: var(--fs-1); }
+
+.contactCard {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s4) var(--s7);
-  padding: var(--s5) var(--s6);
-  background: var(--surface);
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border-radius: var(--r-card);
+  background: var(--surface);
 }
+.contactCard > div { display: flex; flex-direction: column; gap: 2px; color: var(--text-2); font-size: var(--fs-1); }
+.contactCard strong { color: var(--text-1); font: 700 var(--fs-4)/1.2 var(--display); }
+.contactCard a { font-variant-numeric: tabular-nums; }
 
-.avatar {
-  width: 52px;
-  height: 52px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: var(--fs-lg);
-  font-weight: 600;
-}
-
-.who {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  color: var(--text-2);
-}
-
-.contact {
-  margin-left: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
-
-.contact a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-}
+.careNote { margin: 0; padding: var(--s4) var(--s5); border: 1px solid var(--line); border-radius: var(--r-card); color: var(--text-2); font-size: var(--fs-1); }
 
 .caseBar {
   display: flex;
@@ -57,17 +36,17 @@
   padding: var(--s3) var(--s6);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--r-card);
   color: var(--text-2);
 }
 
 .caseBar strong {
-  color: var(--text);
+  color: var(--text-1);
 }
 
 .caseCritical {
-  background: color-mix(in srgb, var(--critical) 7%, var(--surface));
-  border-color: color-mix(in srgb, var(--critical) 30%, var(--line));
+  background: color-mix(in srgb, var(--crit) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--crit) 30%, var(--line));
 }
 
 .noCase {
@@ -128,7 +107,7 @@
 
 .timelineSub {
   display: block;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-xs);
 }
 

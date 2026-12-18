@@ -22,7 +22,7 @@ describe('the profile menu', () => {
     expect(within(menu).getByRole('button', { name: 'Raise the menu' })).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(within(menu).getByRole('button', { name: 'Raise the menu' }))
 
-    fireEvent.click(within(menu).getByRole('radio', { name: 'Light' }))
+    fireEvent.click(within(menu).getByRole('radio', { name: 'Day' }))
     expect(document.documentElement.dataset.theme).toBe('day')
     expect(localStorage.getItem('medidispatch.appearance')).toBe('light')
 
@@ -41,6 +41,6 @@ describe('the profile menu', () => {
 
     render(<MemoryRouter initialEntries={['/nowhere']}><AppRoutes /></MemoryRouter>)
     expect(document.documentElement.dataset.side).toBeUndefined()
-    expect(document.documentElement.dataset.theme).toBe('sunrise')
+    expect(document.documentElement.dataset.theme).toBe('dark')
   })
 })

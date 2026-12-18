@@ -1,127 +1,160 @@
 /*
-  The hospital's arrivals board, in the control room's look: the dusk and day tokens of styles/patient.css. Red only
-  for urgency (a critical patient, a bad reading, a failure).
+  The hospital's arrivals board ("Asphalt and signboard"): hairlines and whitespace, a panel only for the crew's
+  note. Red only for Critical; blue for focus and the picked row; ONE ink button (Confirm patient received).
+  Desk: who and vitals on the left, the handover and the action on the right. Tablet (1024): the same in a grid.
 */
-.muted { color: var(--muted); }
-.meta { margin: 0 0 var(--s2); color: var(--muted); font-size: var(--fs-sm); }
+.muted { color: var(--text-3); }
+.meta { margin: 0 0 var(--s2); color: var(--text-2); font-size: var(--fs-1); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); }
-.sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s2); color: var(--text-2); font-variant-numeric: tabular-nums; }
-.phone { display: inline-flex; align-items: center; gap: 6px; }
+.top h1 { font: 700 var(--fs-6)/1.1 var(--display); }
+.sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s2); color: var(--text-2); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.phone { display: inline-flex; align-items: center; gap: 6px; color: var(--road); }
 
-.tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.tag { padding: 2px 12px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.tag { padding: 2px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); font-size: var(--fs-1); font-weight: 600; }
 
-.switchBox { position: relative; display: flex; align-items: center; gap: var(--s4); margin-left: auto; padding: var(--s3) var(--s4); border: 2px solid var(--line-strong); border-radius: 24px; background: var(--surface); }
-.off { border-color: var(--watch); background: var(--watch-tint); }
-.switchText { display: flex; flex-direction: column; max-width: 300px; color: var(--text-2); font-size: var(--fs-xs); }
-.switchText strong { color: var(--text); font-size: var(--fs-md); }
-.off .switchText strong { color: var(--watch); }
-.switch { display: flex; justify-content: flex-start; flex: none; width: 52px; height: 30px; padding: 4px; border: none; border-radius: 999px; background: var(--muted); cursor: pointer; }
-.switch[aria-checked="true"] { justify-content: flex-end; background: var(--ok); }
+.switchBox { position: relative; display: flex; align-items: center; gap: var(--s4); margin-left: auto; padding: var(--s2) 0; }
+.off .switchText strong { color: var(--med); }
+.switchText { display: flex; flex-direction: column; max-width: 300px; color: var(--text-2); font-size: var(--fs-1); }
+.switchText strong { color: var(--text-1); font-size: var(--fs-3); }
+.switch { display: flex; justify-content: flex-start; flex: none; width: 52px; height: 30px; padding: 4px; border: none; border-radius: var(--r-pill); background: var(--text-3); cursor: pointer; }
+.switch[aria-checked="true"] { justify-content: flex-end; background: var(--low); }
 .switch:disabled { opacity: 0.6; cursor: progress; }
-.knob { width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+.knob { width: 22px; height: 22px; border-radius: 50%; background: var(--ground); }
+.switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-.ask { position: absolute; top: calc(100% + var(--s2)); right: 0; z-index: 5; display: grid; gap: var(--s2); width: min(360px, 80vw); padding: var(--s4); border: 2px solid var(--accent); border-radius: 20px; background: var(--hover); box-shadow: var(--shadow-lift, var(--shadow)); color: var(--text-2); }
-.ask strong { color: var(--text); font-size: var(--fs-lg); }
+.ask { position: absolute; top: calc(100% + var(--s2)); right: 0; z-index: 5; display: grid; gap: var(--s2); width: min(360px, 80vw); padding: var(--s4); border: 1px solid var(--line-strong); border-radius: var(--r-card); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / .3); color: var(--text-2); }
+.ask strong { color: var(--text-1); font-size: var(--fs-4); }
 .confirmButtons { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
-.banner { margin: 0; padding: var(--s3) var(--s5); border: 2px solid var(--watch); border-radius: 20px; background: var(--watch-tint); }
-.banner b { color: var(--watch); }
+.banner { margin: 0; padding: var(--s3) var(--s4); border-left: 3px solid var(--med); background: var(--surface); }
+.banner b { color: var(--med); }
 
-/* list and own units on the left, the picked patient on the right */
+/* with 2 or more on the way: the list on the left, the picked patient on the right */
 .board {
   display: grid;
   grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   grid-template-areas: "list detail" "units detail";
   align-items: start;
-  gap: var(--s3);
+  gap: var(--s4) var(--s6);
 }
-.list { grid-area: list; display: flex; flex-direction: column; gap: var(--s2); }
+/* one patient: no list, they fill the page and the units sit under them */
+.solo { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "detail" "units"; }
+/* nobody: the units on the left, the quiet message in the middle */
+.none { grid-template-areas: "units detail"; grid-template-rows: none; }
+.list { grid-area: list; display: flex; flex-direction: column; gap: var(--s1); }
 .detail { grid-area: detail; min-width: 0; align-self: stretch; display: flex; flex-direction: column; }
-.units { grid-area: units; }
+.units { grid-area: units; padding-top: var(--s3); border-top: 1px solid var(--line); }
 
-.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s3); padding: 0 var(--s1); }
-.head h2 { font-size: var(--fs-lg); }
-.head span { color: var(--text-2); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s3); }
+.head h2 { font: 700 var(--fs-4)/1.2 var(--display); }
+.head span { color: var(--text-2); font-size: var(--fs-2); }
 
-.row { display: flex; align-items: center; gap: var(--s4); width: 100%; padding: var(--s3) var(--s4); border: 2px solid transparent; border-radius: 20px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.row:hover { background: var(--hover); }
-.row[aria-current="true"] { border-color: var(--accent); background: var(--hover); }
-.row:focus-visible, .btn:focus-visible, .switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.row { display: flex; align-items: center; gap: var(--s4); width: 100%; padding: var(--s3) var(--s4); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text-1); font: inherit; text-align: left; cursor: pointer; }
+.row:hover { background: var(--surface); }
+.row[aria-current="true"] { background: var(--road-soft); box-shadow: inset 3px 0 0 var(--road); }
+.row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .when { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 92px; }
-.min { font: 800 56px/1 var(--font-display, inherit); font-variant-numeric: tabular-nums; }
-.when small { color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.min { font: 700 var(--fs-8)/1 var(--display); font-variant-numeric: tabular-nums; }
+.when small { color: var(--text-2); font-size: var(--fs-1); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .name { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); }
-.name b { font-size: var(--fs-lg); }
+.name b { font: 700 var(--fs-4)/1.2 var(--display); }
 .name span { color: var(--text-2); }
-.needs { font-weight: 600; }
+.needs { font-weight: 700; }
 
-.panel { border-radius: 20px; background: var(--surface); padding: var(--s4) var(--s5); }
-.arrival { display: flex; flex-direction: column; gap: var(--s3); }
-.hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s5); border: 2px solid transparent; }
-.critical { border-color: var(--critical); }
-.hero .when { min-width: 180px; }
-.hero .min { font-size: 128px; }
-.hero h2 { margin-bottom: var(--s2); font-size: 36px; line-height: 1.1; }
-.facts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-top: var(--s2); color: var(--text-2); }
+/* the picked patient: two columns on a desk */
+.arrival { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s6); align-items: start; }
+.colL, .colR { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
+.hero { display: flex; flex-direction: column; gap: var(--s3); padding-left: var(--s3); border-left: 3px solid transparent; }
+.critical { border-left-color: var(--crit); }
+.heroEta { display: flex; flex-direction: column; }
+.arrives { color: var(--text-2); font-size: var(--fs-3); }
+.heroEta .min { font-size: var(--fs-8); }
+.minUnit { font-size: var(--fs-6); }
+.at { color: var(--text-2); font-size: var(--fs-5); font-weight: 600; }
+.hero h2 { font: 700 var(--fs-6)/1.1 var(--display); }
+.hero h2 span::before { content: ", "; }
+.facts { color: var(--text-2); }
 
-.record dl { font-size: var(--fs-md); }
+.record { padding-top: var(--s4); border-top: 1px solid var(--line); }
+.record dl { font-size: var(--fs-2); }
 /* an allergy is a warning, not an emergency: amber */
-.record li b { color: var(--watch); }
-.record li:has(b) { color: var(--text); background: var(--watch-tint); }
+.record li b { color: var(--med); }
 
-.vitals dl { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s2); background: none; }
-.vitals dl > div { border-radius: 14px; }
+.vitals { padding-top: var(--s4); border-top: 1px solid var(--line); }
+.vitalsHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s2); }
+.vitalsHead h3 { font: 700 var(--fs-4)/1.2 var(--display); }
+.vitalsHead span { color: var(--text-2); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.vitals dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3) var(--s4); background: none; }
+.vitals dl > div { padding: 0; background: none; }
+.vitals dl dd:first-of-type { font: 700 var(--fs-5)/1.1 var(--display); }
 
-/* the handover's own side padding is for a card without any */
+/* the crew's note is the one real object here: a panel, wide lines capped by the handover itself */
+.handover { padding: var(--s4) var(--s5); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
 .handover > section, .handover > p { padding: 0; }
 
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
-.foot .primary { margin-left: auto; min-height: 56px; padding: 0 var(--s7); }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--s5); border: 1px solid var(--line-strong); border-radius: 999px; background: var(--hover); color: var(--text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-.btn:hover { text-decoration: none; }
-.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
-.primary:hover { background: var(--accent-hover); }
-.btn:disabled { opacity: 0.6; cursor: progress; }
-.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); padding: var(--s4) var(--s5); border: 2px solid var(--accent); border-radius: 20px; background: var(--hover); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.receive { min-height: 56px; padding: 0 var(--s7); }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); padding: var(--s4) var(--s5); border: 1px solid var(--line-strong); border-radius: var(--r-card); background: var(--raised); }
 .confirm > div { flex: 1 1 260px; }
 .confirm p { margin: 0; color: var(--text-2); }
-.confirm strong { font-size: var(--fs-lg); }
-.done { margin: 0; color: var(--ok); font-weight: 600; }
-.problem { margin: 0; color: var(--critical-ink); font-weight: 500; }
+.confirm strong { font-size: var(--fs-4); }
+.done { margin: 0; color: var(--low); font-weight: 700; }
+.problem { margin: 0; color: var(--crit); font-weight: 500; }
 
-.units ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s5); margin: var(--s2) 0 0; padding: 0; list-style: none; }
-.units li { display: flex; justify-content: space-between; gap: var(--s2); padding: 6px 0; border-bottom: 1px solid var(--line-strong); }
-.units li span { color: var(--text-2); }
-.units li span.free { color: var(--ok); font-weight: 700; }
+.units ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2) var(--s4); margin: var(--s3) 0 0; padding: 0; list-style: none; }
+.units li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.units li span { color: var(--text-2); font-size: var(--fs-1); }
+.units li span.free { color: var(--low); font-weight: 700; }
+.none .units ul { grid-template-columns: repeat(3, max-content); }
 
-.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); min-height: 420px; text-align: center; }
-.empty h2 { font-size: 36px; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); min-height: 360px; text-align: center; }
+.empty h2 { font: 700 var(--fs-5)/1.2 var(--display); }
 .empty p { max-width: 460px; margin: 0; color: var(--text-2); }
 
-/* tablet */
+/* Bindu: a nurse at the foot of the page, a doctor in the empty state; the joke she tells is only for the eyes */
+.friend { display: flex; margin-top: auto; padding-top: var(--s4); }
+.friendBox { display: inline-flex; flex-direction: column; align-items: center; gap: var(--s2); }
+.friend .friendBox { flex-direction: row; gap: var(--s3); }
+.friendTap { display: inline-flex; cursor: pointer; }
+.joke { max-width: 44ch; color: var(--text-3); font-size: var(--fs-1); text-align: left; }
+.empty .joke { text-align: center; }
+
+/* tablet: who and when beside the vitals, the handover across, the action at the bottom right */
 @media (max-width: 1100px) {
-  .board { grid-template-columns: 320px minmax(0, 1fr); }
-  .row { gap: var(--s2); padding: var(--s2) var(--s3); }
+  .board { grid-template-columns: 320px minmax(0, 1fr); gap: var(--s4); }
+  .row { gap: var(--s3); padding: var(--s2) var(--s3); }
   .when { min-width: 80px; }
-  .min { font-size: 44px; }
-  .hero { gap: var(--s4); }
-  .hero .when { min-width: 120px; }
-  .hero .min { font-size: 88px; }
-  .hero h2 { font-size: 28px; }
-  .vitals dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .units ul { grid-template-columns: 1fr; }
+  .when .min { font-size: var(--fs-7); }
+  .arrival { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5); }
+  .colL, .colR { display: contents; }
+  .hero { grid-column: 1; grid-row: 1; }
+  .record { grid-column: 1; grid-row: 2; }
+  .vitals { grid-column: 2; grid-row: 1 / span 2; padding-top: 0; border-top: 0; }
+  .handover { grid-column: 1 / -1; grid-row: 3; }
+  .arrival > .colR > :last-child { grid-column: 1 / -1; grid-row: 4; }
+  .units ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .solo { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* phone: arrivals, then the picked patient, then the units */
 @media (max-width: 720px) {
-  .board { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "list" "detail" "units"; }
+  .board, .solo, .none { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "list" "detail" "units"; }
+  .none { grid-template-areas: "units" "detail"; }
+  .solo { grid-template-areas: "detail" "units"; }
+  .arrival { display: flex; flex-direction: column; }
+  .colL, .colR { display: flex; }
   .switchBox { margin-left: 0; width: 100%; justify-content: space-between; }
   .ask { left: 0; right: auto; }
-  .foot .primary { margin-left: 0; width: 100%; }
+  .receive { width: 100%; }
   .empty { min-height: 0; }
+  .vitals dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .units ul, .none .units ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

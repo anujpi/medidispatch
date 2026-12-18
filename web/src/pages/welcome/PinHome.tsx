@@ -46,7 +46,7 @@ export function PinHome({ onPick, onBack }: {
         <MapPin size={40} className={css.pinMark} aria-hidden="true" />
       </div>
       <p className={css.small}>Tap or drag the map until the pin is on your home.</p>
-      <button type="button" className={css.primary} onClick={use}>Use this spot</button>
+      <button type="button" className={`btn-primary ${css.full}`} onClick={use}>Use this spot</button>
     </main>
   )
 }

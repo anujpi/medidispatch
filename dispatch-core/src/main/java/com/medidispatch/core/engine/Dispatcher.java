@@ -35,6 +35,9 @@ public class Dispatcher {
     /** How many of a ring's nearest units are re-ranked by travel time (each costs a route). */
     static final int RANKED_BY_TRAVEL_TIME = 5;
 
+    /** How many waiting cases one call looks at before giving up (the rest are tried on the next call). */
+    static final int MAX_CASES_TRIED = 50;
+
     private final CaseQueue queue;
     private final PatientRepository patients;
     private final ResourceRepository resources;
@@ -121,41 +124,65 @@ public class Dispatcher {
      * On success the unit is claimed and ASSIGNED, a new PRIMARY trip is saved and a {@link UnitAssigned}
      * event is published. The caller should then tell the case manager ({@code CaseManager.onAssigned}).
      *
-     * @return the new trip, or empty if the queue is empty or no unit could be claimed (the case is put back)
+     * @return the new trip, or empty if the queue is empty or no unit could be claimed for any waiting case (every
+     *         case not served is put back; a case nobody can serve does not block the ones behind it)
      * @throws IllegalStateException if the case's patient is missing or its plan sends no unit;
      *                               the case is put back in the queue first
      */
     public Optional<Assignment> dispatchNext() {
-        // 1. the most urgent case, if any
-        Optional<Case> next = queue.pollNext();
-        if (next.isEmpty()) {
+        // the most urgent case first; a case nobody can serve is set aside (not lost) and the next one is tried, so
+        // one unservable case (a position far outside the service area) never blocks the cases behind it
+        List<Case> unserved = new ArrayList<>();
+        Case current = null;
+        try {
+            for (int tried = 0; tried < MAX_CASES_TRIED; tried++) {
+                Optional<Case> next = queue.pollNext();
+                if (next.isEmpty()) {
+                    break;
+                }
+                current = next.get();
+                Optional<Assignment> sent = trySend(current);
+                if (sent.isPresent()) {
+                    current = null;
+                    return sent;
+                }
+                unserved.add(current);
+                current = null;
+            }
             return Optional.empty();
+        } finally {
+            // everything not sent goes back, also when something threw; the queue's own ranking restores the order
+            if (current != null) {
+                unserved.add(current);
+            }
+            for (Case c : unserved) {
+                queue.enqueue(c);
+            }
         }
-        Case c = next.get();
+    }
 
-        // 2. where is the patient? a missing patient is a data error
+    // one case: its patient, its plan, then each unit type in the plan's order
+    private Optional<Assignment> trySend(Case c) {
+        // where is the patient? a missing patient is a data error
         Optional<Patient> patient = patients.findById(c.patientId());
         if (patient.isEmpty()) {
-            queue.enqueue(c);
             throw new IllegalStateException("Patient " + c.patientId() + " not found for case " + c.id());
         }
 
-        // 3. what response does this case need? a queued case that needs no unit is a data error
+        // what response does this case need? a queued case that needs no unit is a data error
         ResponsePlan plan = decider.decide(c, patient.get());
         if (!plan.needsUnit()) {
-            queue.enqueue(c);
             throw new IllegalStateException("Case " + c.id() + " is waiting but its plan sends no unit");
         }
 
-        // 4. try each unit type in the plan's order; a later type is only tried if no earlier one can be had
-        Location where = patient.get().location();
+        // try each unit type in the plan's order; a later type is only tried if no earlier one can be had
+        Location where = c.whereIs(patient.get());
         for (ResourceType type : plan.primaryTypes()) {
             Optional<Assignment> sent = tryTypeInRings(c, where, type);
             if (sent.isPresent()) {
                 return sent;
             }
         }
-        queue.enqueue(c);                                     // nobody could be claimed: the case waits
         return Optional.empty();
     }
 

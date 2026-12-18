@@ -1,5 +1,5 @@
 import { Ambulance, ChevronRight, Droplet, Gauge, Heart, Phone, Plus, Thermometer, TriangleAlert, Users, Watch } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { helpOrNone } from '../api/me'
@@ -11,7 +11,7 @@ import type { HelpInfo, PatientInfo, VitalsReading } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { Bindu } from '../components/bindu/Bindu'
 import { ErrorPanel } from '../components/ErrorPanel'
-import { EMERGENCY_NUMBER } from '../member/emergency'
+import { EMERGENCY_NUMBER, FROM_HOLD } from '../member/emergency'
 import { verdict, type Level } from '../member/readingVerdict'
 import { SleepWeek } from '../member/VitalsPage'
 import { helperWords } from '../member/helperWords'
@@ -27,7 +27,8 @@ import member from '../member/member.module.css'
 import { outOfRange, signPoints, VITAL_SIGNS, type VitalSign } from '../vitals'
 import styles from './pages.module.css'
 import css from '../member/home.module.css'
-import { clockTime } from '../labels'
+import { clockTime, plate } from '../labels'
+import { Plate } from '../components/Plate'
 
 /**
  * The member's Home (design screen 6): the date and a greeting, how they are (or, with an open case, what help is
@@ -42,15 +43,11 @@ export function PatientPage() {
   // just signed up: she has her party hat on
   const welcomed = useLocation().state?.welcome === true
   const id = encodeURIComponent(patientId)
-  const { data, error, loading } = usePolling(
-    patientId,
-    () => Promise.all([
-      getJson<PatientInfo>(`/api/patients/${id}`),
-      helpOrNone(patientId),
-      getJson<VitalsReading[]>(`/api/patients/${id}/vitals?hours=1`),
-    ]),
-    5_000,
-  )
+  // three separate calls, so a slow or failing one never hides the help button (or the others)
+  const { data: patient, error, loading } = usePolling(patientId, () => getJson<PatientInfo>(`/api/patients/${id}`), 5_000)
+  const { data: help } = usePolling(`${patientId}:help`, () => helpOrNone(patientId), 5_000)
+  const { data: hour } = usePolling(`${patientId}:hour`, () => getJson<VitalsReading[]>(`/api/patients/${id}/vitals?hours=1`), 5_000)
+  const vitals = hour ?? []
   // six hours of the band, once a minute, only to name a rough patch that is over (Home's tiles use the last hour)
   const { data: six } = usePolling(`${patientId}:six`, () => getJson<VitalsReading[]>(`/api/patients/${id}/vitals?hours=6`), 60_000)
   // answering an invite changes the key, so the list is read again at once
@@ -64,22 +61,32 @@ export function PatientPage() {
     getJson<PersonRecord>(`/api/patients/${id}/record`),
   ]), 60_000)
   const [readings, sleep, record] = week ?? [[], [], null]
-  const [patient, help, vitals] = data ?? [null, null, []]
-  const latest = vitals.length > 0 ? vitals[vitals.length - 1] : null
+  const newest = vitals.length > 0 ? vitals[vitals.length - 1] : null
+  // a reading older than ten minutes is not "how you are": the band has gone quiet (shown grey, with its time)
+  const now = useNow()
+  const latest = newest && now - Date.parse(newest.timeStamp) <= STALE_MS ? newest : null
+  const quiet = latest ? null : newest
 
   const typed = readings.filter((r) => new Date(r.takenAt).toDateString() === new Date().toDateString())
-  const last = six?.at(-1) ?? null
+  const last = quiet ?? six?.at(-1) ?? null
   const calm = !help && latest !== null
   // Bindu keeps away from anything urgent: help, someone's call for help, a reading off or dangerous, a silent band
   const alarm = help !== null || (circle?.some((p) => p.alarm) ?? false)
     || (latest ? VITAL_SIGNS.some((s) => outOfRange(s, latest)) : last !== null)
     || typed.some((r) => verdict(r.kind, r.value, r.second ?? undefined, r.timing ?? undefined).level === 'danger')
-  const bindu = !data || !circle ? 'wait' : alarm ? 'off' : 'go'
+  const bindu = !patient || !circle ? 'wait' : alarm ? 'off' : 'go'
 
   return (
     <MemberShell patientId={patientId} bindu={bindu}>
       {error && <ErrorPanel error={error} home="/" />}
-      {loading && !data && !error && <p className={styles.muted}>Loading</p>}
+      {loading && !patient && !error && <p className={styles.muted}>Loading</p>}
+      {/* the way to get help never waits for the rest of the page to load */}
+      {!patient && (
+        <div className={css.holdSlot}>
+          <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true, state: FROM_HOLD })} />
+          <Call108 />
+        </div>
+      )}
       {patient && (
         <>
           <div className={member.top}>
@@ -96,7 +103,7 @@ export function PatientPage() {
             <div className={css.main}>
               {help ? <HelpStatus help={help} latest={latest} patientId={patientId} />
                 : latest ? <HowYouAre latest={latest} earlier={six ?? []} patientId={patientId} />
-                : last ? <Silent since={last.timeStamp} />
+                : last ? <Silent last={last} patientId={patientId} />
                 : <GetSetUp patientId={patientId} typed={readings.length > 0} invited={(circle?.length ?? 0) + (waiting?.sent.length ?? 0) > 0}
                             party={welcomed && !alarm} />}
               {calm && <Link viewTransition className={css.what} to={`/patient/${id}/vitals`}>What do these mean?</Link>}
@@ -104,7 +111,9 @@ export function PatientPage() {
               {/* while a case is only watched, no unit coming, the member can still ask for one */}
               {(!help || help.unitId === null) && (
                 <div className={css.holdSlot}>
-                  <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true })} />
+                  <HoldButton onHeld={() => navigate(`/patient/${id}/sos`, { viewTransition: true, state: FROM_HOLD })} />
+                  {/* Hold for help and Call 108 are always on Home (the help card has its own 108 link while someone is coming) */}
+                  {(!help || quietCase(help)) && <Call108 />}
                 </div>
               )}
             </div>
@@ -121,6 +130,30 @@ export function PatientPage() {
       )}
     </MemberShell>
   )
+}
+
+/** A reading older than this means the band has gone quiet. */
+const STALE_MS = 10 * 60_000
+
+/** The time now, refreshed every 30 s, so "checked in" can turn into "hasn't checked in" while the page is open. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
+/** Call 108, in the same place and words on every state of Home. */
+function Call108() {
+  return <a className={css.call108} href={`tel:${EMERGENCY_NUMBER}`}><Phone size={18} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
+}
+
+/** The cases Home answers in words with no 108 link of their own: seen already, or only being watched. */
+function quietCase(help: HelpInfo): boolean {
+  const trip = help.tripStatus
+  return (!trip && (help.status === 'MONITORING' || help.band === 'LOW')) || (!trip && help.status === 'STABILISED')
 }
 
 /** Bindu by the greeting, alive: asleep late at night, in her party hat just after sign-up. */
@@ -170,10 +203,13 @@ function roughest(readings: VitalsReading[]): { reading: VitalsReading; sign: Vi
 }
 
 const measuredIn = (r: VitalsReading) => VITAL_SIGNS.filter((s) => s.number(r) != null)
+/** The signs Home shows as tiles; the ring and its sentence count only these, so "All 4" matches the four tiles. */
+const TILE_KEYS: string[] = ['hr', 'spo2', 'bp', 'temp']
+const shownIn = (r: VitalsReading) => measuredIn(r).filter((s) => TILE_KEYS.includes(s.key))
 
 /** A ring filled by the share of readings in their normal range; `children` sits in the middle. */
 function Ring({ reading, ok, children }: { reading: VitalsReading; ok: boolean; children: ReactNode }) {
-  const measured = measuredIn(reading)
+  const measured = shownIn(reading)
   const normal = measured.filter((s) => !outOfRange(s, reading)).length
   const share = measured.length > 0 ? normal / measured.length : 0
   return (
@@ -190,12 +226,16 @@ function Ring({ reading, ok, children }: { reading: VitalsReading; ok: boolean; 
   )
 }
 
+/** How many of the tiles' signs are normal. */
+const normalCount = (r: VitalsReading) => shownIn(r).filter((s) => !outOfRange(s, r)).length
+
 /** How they are, from the band's newest reading: the calm card when all is well, amber when something is or was off. */
 function HowYouAre({ latest, earlier, patientId }: {
   latest: VitalsReading; earlier: VitalsReading[]; patientId: string
 }) {
-  const measured = measuredIn(latest)
-  const off = measured.filter((s) => outOfRange(s, latest)).map((s) => SIGN_WORD[s.key] ?? s.label.toLowerCase())
+  const measured = shownIn(latest)
+  // breathing has no tile but is still named when it is off
+  const off = measuredIn(latest).filter((s) => outOfRange(s, latest)).map((s) => SIGN_WORD[s.key] ?? s.label.toLowerCase())
   const allWell = off.length === 0
   // fine now, but not all afternoon: say so, rather than "all normal" after an oxygen of 84
   const past = allWell ? roughest(earlier) : null
@@ -214,19 +254,28 @@ function HowYouAre({ latest, earlier, patientId }: {
         {past && <Link viewTransition className={css.what} to={`/patient/${encodeURIComponent(patientId)}/vitals`}>See your readings</Link>}
       </div>
       <Ring reading={latest} ok={well}>
-        <b className="display">{measured.length - off.length} of {measured.length}</b>
+        <b className="display">{normalCount(latest)}/{measured.length}</b>
+        <span>readings normal</span>
       </Ring>
     </section>
   )
 }
 
 /** The band has gone quiet: say since when, and that nothing is sent by itself meanwhile. */
-function Silent({ since }: { since: string }) {
+function Silent({ last, patientId }: { last: VitalsReading; patientId: string }) {
+  const known = shownIn(last).map((s) => `${SIGN_WORD[s.key]} ${s.text(last)}`).join(', ')
   return (
-    <section className={css.watch} aria-labelledby="silent-title">
-      <h2 id="silent-title"><TriangleAlert size={22} aria-hidden="true" />Your band hasn't sent a reading since {clockTime(since)}</h2>
-      <p>While your band is silent we can't send help by ourselves. Hold for help still works.</p>
-      <Link viewTransition className={css.primary} to="/welcome/band">Check my band</Link>
+    <section className={css.stale} aria-labelledby="silent-title">
+      <div className={css.staleTop}>
+        <div className={css.staleDisc} aria-hidden="true"><b className="display">{clockTime(last.timeStamp)}</b><span>last seen</span></div>
+        <h2 id="silent-title">Your band hasn't checked in since {clockTime(last.timeStamp)}</h2>
+      </div>
+      <p>The numbers below are from then, so they may be out of date. While your band is silent we can't send help by ourselves; Hold for help still works.</p>
+      {known && <p className={css.lastKnown}>Last known: {known}</p>}
+      <h3>What to try</h3>
+      <p>Check the band is on your wrist and charged. Open the band's app so it can send your readings.</p>
+      <Link viewTransition className="btn-secondary" to={`/patient/${encodeURIComponent(patientId)}/vitals/add`}><Plus size={18} aria-hidden="true" />Type a reading yourself</Link>
+      <Link viewTransition className={css.what} to="/welcome/band">Check my band</Link>
     </section>
   )
 }
@@ -307,7 +356,7 @@ export function Tiles({ patientId, latest, typed = [], stale = false }: {
               {/* the link's ::after covers the tile, so the whole card opens the history */}
               <Link viewTransition className={css.tileLink} to={`/patient/${encodeURIComponent(patientId)}/vitals?k=${t.kind}`}>{t.label}</Link>
             </dt>
-            <dd className={css.tileValue}><b className="display">{value}</b> {t.key !== 'bp' && value !== '–' && <span>{sign.unit}</span>}</dd>
+            <dd className={css.tileValue}><b className="display">{value}</b>{t.key !== 'bp' && value !== '–' && <span>{sign.unit === '%' ? '' : ' '}{sign.unit}</span>}</dd>
             {word && <dd className={css.tileWord}>{off && <TriangleAlert size={14} aria-hidden="true" />}{word}</dd>}
             <dd className={css.tileFrom}>{from}</dd>
           </div>
@@ -384,11 +433,11 @@ function HelpStatus({ help, latest, patientId }: { help: HelpInfo; latest: Vital
   } else if (trip) {
     title = minutes != null ? `${who[0].toUpperCase()}${who.slice(1)} in ${minutes} min` : helperWords(help.unitType ?? undefined).coming
   }
-  const unit = help.unitId?.toUpperCase() ?? null
-  const detail = toHospital ? [help.hospitalName, unit].filter(Boolean).join(', with ')
-    : help.driverName ? `${help.driverName} is driving, ${unit}` : unit
+  const unit = help.unitId ? <Plate id={help.unitId} size="sm" label={`Unit ${plate(help.unitId)}`} /> : null
+  const detail = toHospital ? <>{help.hospitalName}{help.hospitalName && unit && ', with '}{unit}</>
+    : help.driverName ? <>{help.driverName} is driving, {unit}</> : unit
   const open = toHospital ? 'See the ride' : trip === 'ARRIVED' ? (visit ? `See your ${who}` : 'Open') : 'See who is coming'
-  const call = <a className={css.call108} href={`tel:${EMERGENCY_NUMBER}`}><Phone size={18} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
+  const call = <Call108 />
 
   if (visit) {
     const off = latest ? measuredIn(latest).filter((s) => outOfRange(s, latest)) : []
@@ -403,7 +452,7 @@ function HelpStatus({ help, latest, patientId }: { help: HelpInfo; latest: Vital
           {latest && (
             <Ring reading={latest} ok={off.length === 0}>
               {one ? <><b className="display">{one.text(latest)}{one.key === 'spo2' ? '%' : ''}</b><span>{SIGN_WORD[one.key]}</span></>
-                : <b className="display">{measuredIn(latest).length - off.length} of {measuredIn(latest).length}</b>}
+                : <><b className="display">{normalCount(latest)}/{shownIn(latest).length}</b><span>readings normal</span></>}
             </Ring>
           )}
         </div>

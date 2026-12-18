@@ -15,12 +15,12 @@
   gap: 12px;
   padding: 16px;
   border-radius: var(--radius-lg, 22px);
-  background: var(--surface-3, var(--surface-2));
-  color: var(--text-1, var(--text));
+  background: var(--surface-3, var(--raised));
+  color: var(--text-1, var(--text-1));
   text-align: center;
   box-shadow: var(--shadow-lift);
 }
-.holdCard > span { height: 6px; border-radius: 99px; background: var(--ground, var(--bg)); overflow: hidden; }
+.holdCard > span { height: 6px; border-radius: 99px; background: var(--ground, var(--ground)); overflow: hidden; }
 .holdCard > span > span { display: block; height: 100%; background: currentColor; animation: fill var(--hold-ms) linear forwards; }
 
 .hold {
@@ -32,7 +32,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, var(--help, var(--critical)), var(--help-deep, var(--critical)));
+  background: var(--help-fill);
   color: #fff;
   font: inherit;
   font-size: 18px;
@@ -55,7 +55,7 @@
   background: rgba(0, 0, 0, .25);
 }
 
-.holding { transform: scale(.98); outline: 3px solid var(--text-1, var(--text)); outline-offset: 2px; }
+.holding { transform: scale(.98); outline: 3px solid var(--text-1, var(--text-1)); outline-offset: 2px; }
 
 .holding .holdFill {
   transform: scaleX(1);
@@ -79,13 +79,13 @@
   align-self: stretch;
   box-sizing: border-box;
   padding: 8px 16px;
-  background: var(--watch-tint);
+  background: var(--med-soft);
   color: var(--text-1);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
-.bar108 svg { color: var(--watch); flex: none; }
+.bar108 svg { color: var(--med); flex: none; }
 .bar108 b { text-decoration: underline; text-underline-offset: 3px; }
 
 .redBtn, .accentBtn, .outlineBtn, .quiet {
@@ -108,10 +108,10 @@
   cursor: pointer;
   transition: transform .12s;
 }
-.redBtn { background: linear-gradient(180deg, var(--help), var(--help-deep)); color: #fff; border: 0; }
-.accentBtn { background: var(--accent); color: var(--on-accent); border: 0; }
+.redBtn { background: var(--help-fill); color: #fff; border: 0; }
+.accentBtn { background: var(--primary); color: var(--on-primary); border: 0; }
 .outlineBtn { background: transparent; color: var(--text-1); border: 2px solid var(--help); }
-.quiet { background: var(--surface-2); color: var(--text-1); min-height: 52px; font-size: 16px; }
+.quiet { background: var(--raised); color: var(--text-1); min-height: 52px; font-size: 16px; }
 .redBtn:active, .accentBtn:active, .outlineBtn:active, .quiet:active { transform: scale(.97); }
 .redBtn:disabled, .quiet:disabled { opacity: .6; }
 .redBtn:focus-visible, .accentBtn:focus-visible, .outlineBtn:focus-visible, .quiet:focus-visible,
@@ -132,8 +132,8 @@
 .card {
   align-self: stretch;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-1);
+  border-radius: var(--r-card);
+  background: var(--surface);
   text-align: left;
 }
 .card .quiet { margin: 0 6px 6px; width: calc(100% - 12px); min-height: 44px; }
@@ -141,8 +141,8 @@
 .cardRow > svg { flex: none; }
 .cardRow div { display: grid; gap: 2px; }
 .cardRow span { color: var(--text-2); font-size: 15px; line-height: 1.4; }
-.okIcon { color: var(--ok); }
-.watchIcon { color: var(--watch); }
+.okIcon { color: var(--low); }
+.watchIcon { color: var(--med); }
 
 .contact { align-self: stretch; display: flex; align-items: center; gap: 12px; text-align: left; }
 .contact p { flex: 1; margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
@@ -180,7 +180,7 @@
   place-items: center;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: var(--surface-2);
+  background: var(--raised);
   color: var(--text-1);
   cursor: pointer;
 }
@@ -199,8 +199,10 @@
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 72px;
-  font-weight: 800;
+  font-family: var(--display, inherit);
+  font-size: 160px;   /* the named exception to the type scale: the one number on the screen */
+  font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -210,8 +212,8 @@
   stroke-width: 16;
 }
 
-.timerBack { stroke: var(--surface-2); }
-.timerDisc { fill: var(--help-deep); }
+.timerBack { stroke: var(--raised); }
+.timerDisc { fill: var(--help-fill); }
 
 .timerLeft {
   stroke: var(--help);
@@ -226,8 +228,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--ok);
-  color: var(--on-ok);
+  background: var(--low);
+  color: var(--ground);
   animation: pop .3s ease-out;
 }
 
@@ -241,16 +243,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-  background: var(--bg);
-  color: var(--text);
+  background: var(--ground);
+  color: var(--text-1);
 }
 
 /* the map follows the theme like its tiles do (light grey, or dark grey for navy and charcoal): the dot, the road
    and the labels use the theme's ink and surface, so they stand out on either */
 .track {
-  --ink: var(--text);
-  --grey: var(--muted);
-  --soft: var(--surface-2);
+  --ink: var(--text-1);
+  --grey: var(--text-3);
+  --soft: var(--raised);
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -274,7 +276,7 @@
   box-sizing: border-box;
   border-radius: 50%;
   border: 4px solid var(--surface);
-  background: var(--text);
+  background: var(--text-1);
   box-shadow: 0 1px 4px rgba(0, 0, 0, .3), 0 0 0 0 rgba(28, 27, 25, .35);
   animation: breathe 2s ease-out infinite;
 }
@@ -285,8 +287,8 @@
   transition: transform .4s ease-out;
 }
 
-.track .mapHome span { border-color: var(--mark); background: var(--text-1); }
-.track .mapLine { stroke: var(--mark); }
+.track .mapHome span { border-color: var(--road); background: var(--text-1); }
+.track .mapLine { stroke: var(--road); }
 
 /* the destination hospital, once you are picked up */
 .mapHospital span {
@@ -296,15 +298,15 @@
   display: grid;
   place-items: center;
   border-radius: 7px;
-  border: 2px solid var(--critical);
+  border: 2px solid var(--crit);
   background: var(--surface);
-  color: var(--critical);
+  color: var(--crit);
   font: 800 14px/1 Inter, system-ui, sans-serif;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
 }
 
 .mapLine {
-  stroke: var(--text);
+  stroke: var(--text-1);
   stroke-width: 5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -317,7 +319,7 @@
   padding: 6px 8px 5px;
   border: 0;
   border-radius: 10px;
-  background: var(--text);
+  background: var(--text-1);
   color: var(--surface);
   box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
   display: flex;
@@ -327,7 +329,7 @@
 }
 
 .mapLabel b { font-size: 20px; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
-.mapLabel::before { border-top-color: var(--text); }
+.mapLabel::before { border-top-color: var(--text-1); }
 
 .round {
   position: absolute;
@@ -340,7 +342,7 @@
   place-items: center;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: var(--surface-2);
+  background: var(--raised);
   color: var(--text-1);
   box-shadow: var(--shadow);
 }
@@ -363,7 +365,7 @@
   padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
-  background: var(--surface-1);
+  background: var(--surface);
   border-radius: 24px 24px 0 0;
   border-top: 1px solid var(--line);
   box-shadow: var(--shadow-lift);
@@ -380,7 +382,7 @@
   right: 0;
   top: 100%;
   height: 80px;
-  background: var(--surface-1);
+  background: var(--surface);
 }
 
 /* following the finger: no easing, or it lags behind */
@@ -402,7 +404,7 @@
   width: 36px;
   height: 5px;
   border-radius: 99px;
-  background: var(--surface-3);
+  background: var(--raised);
 }
 
 /* the part that shows when the sheet is pulled up */
@@ -436,7 +438,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--companion);
-  color: var(--on-accent);
+  color: var(--on-primary);
   font-size: 18px;
   font-weight: 700;
 }
@@ -454,8 +456,8 @@
 }
 
 .progress { display: flex; gap: 8px; }
-.progress span { flex: 1; height: 6px; border-radius: 99px; background: var(--surface-3); }
-.progress span[data-on] { background: var(--mark); }
+.progress span { flex: 1; height: 6px; border-radius: 99px; background: var(--raised); }
+.progress span[data-on] { background: var(--road); }
 .stages { margin: 8px 0 0; padding: 0; list-style: none; display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; color: var(--text-3); }
 .stages [data-on] { color: var(--text-1); }
 
@@ -470,7 +472,7 @@
   padding: 16px 0 env(safe-area-inset-bottom);
   border: 0;
   border-radius: 24px 24px 0 0;
-  background: var(--surface-1);
+  background: var(--surface);
   color: var(--text-1);
 }
 .cancelSheet::backdrop { background: var(--scrim); }
@@ -480,15 +482,15 @@
 .back {
   align-self: center;
   padding: var(--s2);
-  color: var(--link);
-  font-size: var(--fs-md);
+  color: var(--road);
+  font-size: var(--fs-3);
   font-weight: 600;
 }
 
 .problem {
   margin: 0;
-  color: var(--critical-ink);
-  font-size: var(--fs-sm);
+  color: var(--crit);
+  font-size: var(--fs-2);
   font-weight: 600;
 }
 
@@ -496,7 +498,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 @keyframes fill { from { width: 0; } to { width: 100%; } }
@@ -504,12 +506,12 @@
 @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @keyframes breathe {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mark, var(--text)) 45%, transparent); }
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mark, var(--text-1)) 45%, transparent); }
   to { box-shadow: 0 0 0 18px transparent; }
 }
 
 @keyframes search {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mark) 60%, transparent), 0 0 0 0 color-mix(in srgb, var(--mark) 40%, transparent); }
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--road) 60%, transparent), 0 0 0 0 color-mix(in srgb, var(--road) 40%, transparent); }
   to { box-shadow: 0 0 0 60px transparent, 0 0 0 110px transparent; }
 }
 
@@ -522,7 +524,7 @@
 }
 
 /* the case chat page (ChatPage): full screen, the chat's own header */
-.chatPage { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); z-index: 5; }
+.chatPage { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--ground); z-index: 5; }
 .chatPage > section { flex: 1; min-height: 0; }
 .chatNone { margin: auto; padding: var(--s5); color: var(--text-2); text-align: center; }
 .chatHead {
@@ -534,7 +536,7 @@
 .chatHead span { font-size: 14px; font-weight: 600; color: var(--text-2); }
 .chatBack, .chatCall {
   min-width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
-  border-radius: 24px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-1);
+  border-radius: 24px; border: 1px solid var(--line); background: var(--raised); color: var(--text-1);
   font-size: 15px; font-weight: 700; text-decoration: none;
 }
 .chatCall { padding: 0 14px; height: 48px; }
@@ -542,12 +544,23 @@
 
 /* Help with no case: the way to ask, then 108, never a dead end */
 .page > .bar108 { margin: calc(-1 * var(--s8)) calc(-1 * var(--s5)) 0; }
-.lead { margin: 0; color: var(--text-2); font-size: var(--fs-md); line-height: 1.45; }
+.lead { margin: 0; color: var(--text-2); font-size: var(--fs-3); line-height: 1.45; }
 .noneHold { display: flex; padding: 96px 0 var(--s3); }
 
 .chatPage > .bar108 { padding-top: calc(8px + env(safe-area-inset-top)); }
 
-.sent { display: flex; align-items: center; gap: var(--s2); margin: 0; font-weight: 600; color: var(--text); }
-.lastSaid { display: flex; align-items: center; gap: var(--s3); color: var(--text); text-decoration: none; }
+.sent { display: flex; align-items: center; gap: var(--s2); margin: 0; font-weight: 600; color: var(--text-1); }
+.lastSaid { display: flex; align-items: center; gap: var(--s3); color: var(--text-1); text-decoration: none; }
 .lastSaid > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .lastSaid > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a screen reader's way into help: asked in the page, over everything (HoldConfirm) */
+.holdConfirm {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30;
+  width: min(420px, calc(100% - 32px)); box-sizing: border-box; display: grid; gap: 8px; padding: 16px;
+  border-radius: var(--r-card, 16px); background: var(--raised, var(--raised)); color: var(--text-1, var(--text-1));
+  border: 1px solid var(--line-strong, var(--line)); box-shadow: var(--shadow-lift);
+}
+.holdConfirm > div { display: grid; gap: 8px; }
+.holdConfirm span { color: var(--text-2); }
+.cornerBindu { margin-left: auto; flex: none; pointer-events: none; }

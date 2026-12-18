@@ -123,6 +123,20 @@ public class CaseManager {
      * @throws IllegalArgumentException if an argument is missing
      */
     public Case askForHelp(String patientId, RiskBand band) {
+        return askForHelp(patientId, band, null);
+    }
+
+    /**
+     * Like {@link #askForHelp(String, RiskBand)}, with where the patient is now. The place is kept on the case, so
+     * help goes there and the patient's saved home is left alone.
+     *
+     * @param patientId the patient
+     * @param band      how urgent a request for help is
+     * @param where     where the patient is (the phone's position), or null to use their saved home
+     * @return the patient's case
+     * @throws IllegalArgumentException if the patient or band is missing
+     */
+    public Case askForHelp(String patientId, RiskBand band, Location where) {
         if (patientId == null || patientId.isBlank() || band == null) {
             throw new IllegalArgumentException("patientId and band are required");
         }
@@ -133,11 +147,17 @@ public class CaseManager {
             c = new Case(UUID.randomUUID().toString(), patientId, band, clock.instant());
             changeStatus(c, CaseStatus.ALERTED, events);
             c.markAskedForHelp();
+            if (where != null) {
+                c.setHelpLocation(where);
+            }
             cases.save(c);
             queue.enqueue(c);
         } else {
             c = existing.get();
             c.markAskedForHelp();
+            if (where != null) {
+                c.setHelpLocation(where);
+            }
             if (c.band().compareTo(band) < 0) {
                 changeBand(c, band, events);
             }
@@ -225,6 +245,14 @@ public class CaseManager {
         Case c = cases.findById(caseId).orElseThrow(()-> new IllegalStateException("Case" + caseId + " not found"));
         List<DomainEvent> events  = new ArrayList<>();
         changeStatus(c,CaseStatus.ALERTED,events);
+        if (!needsAlert(c.band()) && !c.askedForHelp()) {
+            // the patient improved while the unit was lost: nobody needs to be sent, so park the case (a queued case
+            // whose plan sends no unit would throw in the dispatch loop)
+            changeStatus(c, CaseStatus.MONITORING, events);
+            cases.save(c);
+            publishAll(events);
+            return;
+        }
         cases.save(c);
         queue.enqueue(c);
         publishAll(events);

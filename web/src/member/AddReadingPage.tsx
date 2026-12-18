@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { addReading, attachPhoto, checkInSleep, shrinkPhoto, type MealTiming, type ReadingKind } from '../api/readings'
 import { Bindu } from '../components/bindu/Bindu'
-import { EMERGENCY_NUMBER } from './emergency'
+import { EMERGENCY_NUMBER, FROM_HOLD } from './emergency'
 import { EyedBindu, Zz } from './AliveBindu'
 import alive from './alive.module.css'
 import { HoldButton } from './HoldButton'
@@ -213,7 +213,7 @@ export function AddReadingPage() {
               <div className={css.danger}>
                 <p>Check the number first. If you feel unwell, get help now.</p>
                 <b>Saving this does not call anyone.</b>
-                <HoldButton onHeld={() => navigate(`${home}/sos`, { viewTransition: true })} />
+                <HoldButton onHeld={() => navigate(`${home}/sos`, { viewTransition: true, state: FROM_HOLD })} />
                 <a className={css.call108} href={`tel:${EMERGENCY_NUMBER}`}>
                   <Phone size={18} aria-hidden="true" />Call {EMERGENCY_NUMBER}
                 </a>

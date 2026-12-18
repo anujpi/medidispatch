@@ -1,0 +1,18 @@
+/* Makeover 2 shared classes: buttons, selected state, focus. Blue (--road) is never a button. */
+.btn-primary, .btn-secondary, .btn-help {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--r-ctl);
+  font: 700 var(--fs-3)/1 var(--body); text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.btn-primary { background: var(--primary); color: var(--on-primary); }
+.btn-secondary { background: transparent; color: var(--text-1); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.btn-help { background: var(--help-fill); color: #fff; }
+.btn-primary:hover, .btn-help:hover { filter: brightness(.94); }
+.btn-primary:active, .btn-secondary:active, .btn-help:active { transform: scale(.97); }
+.btn-primary:disabled, .btn-secondary:disabled, .btn-help:disabled { opacity: .5; cursor: not-allowed; }
+
+/* selected: a tint and a 3 px blue mark, never a fill */
+.is-selected { background: var(--road-soft); color: var(--text-1); box-shadow: inset 3px 0 0 var(--road); }
+.is-selected-bottom { background: var(--road-soft); color: var(--text-1); box-shadow: inset 0 -3px 0 var(--road); }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

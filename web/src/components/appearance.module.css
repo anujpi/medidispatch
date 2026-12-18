@@ -1,10 +1,10 @@
-.picker { display: grid; grid-template-columns: 1fr 1fr 1.7fr; padding: 3px; border-radius: 999px; background: var(--surface-2); }
+.picker { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--surface-2); }
 .picker label { position: relative; cursor: pointer; }
 .picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .picker span {
   display: flex; align-items: center; justify-content: center; height: 44px; border-radius: 999px;
   color: var(--text); font-size: 15px; font-weight: 600; white-space: nowrap; transition: background-color .2s, transform .15s;
 }
-.picker input:checked + span { background: var(--accent); color: var(--on-accent); }
+.picker input:checked + span { background: var(--primary); color: var(--on-primary); }
 .picker input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 .picker label:active span { transform: scale(.97); }

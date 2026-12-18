@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Phone } from 'lucide-react'
 import { useParams } from 'react-router'
 import { getJson } from '../api/client'
@@ -8,7 +9,7 @@ import { ErrorPanel } from '../components/ErrorPanel'
 import { News2Chip } from '../control/News2Chip'
 import { PatientRecord } from '../components/PatientRecord'
 import { VitalsGrid } from '../components/VitalsGrid'
-import { clockTime, telLink, years } from '../labels'
+import { ageSex, clockTime, telLink } from '../labels'
 import styles from './pages.module.css'
 import css from './screens.module.css'
 
@@ -16,8 +17,6 @@ import css from './screens.module.css'
 const TREND_HOURS = 6
 /** How often the vitals are asked for again; a wearable sends a reading every 30 s or so. */
 const VITALS_POLL_MS = 15_000
-
-const SEX: Record<string, string> = { FEMALE: 'female', MALE: 'male', OTHER: 'other' }
 
 /**
  * A hospital's copy of the patient file: who the patient is and how to reach their family, the vital signs with their
@@ -34,6 +33,9 @@ export function PatientFilePage() {
   const patient = record.data
   const history = vitals.data ?? []
   const latest = history.length > 0 ? history[history.length - 1] : null
+  // the age of the reading counts from the answer, not from a clock read while drawing
+  const [now] = useState(() => Date.now())
+  const ago = latest ? Math.max(0, Math.round((now - new Date(latest.timeStamp).getTime()) / 60_000)) : 0
 
   return (
     <AppShell app={record.data?.name ?? 'Patient file'} up={up} wide>
@@ -42,22 +44,12 @@ export function PatientFilePage() {
       {patient && (
         <>
           <section className={css.banner} aria-label="Patient">
-            <span className={css.avatar} aria-hidden="true">{initials(patient.name ?? patient.id)}</span>
-            <div className={css.who}>
-              <h1>{patient.name ?? patient.id}</h1>
-              <span>
-                {patient.age !== null ? `${years(patient.age)}${patient.sex ? ', ' + SEX[patient.sex] : ''}. ` : ''}
-                Patient id {patient.id}
-              </span>
-            </div>
-            {patient.emergencyContact && (
-              <div className={css.contact}>
-                <span>Emergency contact</span>
-                <a href={telLink(patient.emergencyContact.phone)}>
-                  <Phone size={14} aria-hidden="true" /> {patient.emergencyContact.name}, {patient.emergencyContact.phone}
-                </a>
-              </div>
-            )}
+            <h1>{patient.name ?? patient.id}</h1>
+            <span className={css.facts}>
+              {patient.age !== null ? `${ageSex(patient.age, patient.sex)}` : ''}
+              <span className={css.pid}>Patient id {patient.id}</span>
+            </span>
+            <News2Chip patientId={patient.id} />
           </section>
 
           <div className={css.columns}>
@@ -65,16 +57,25 @@ export function PatientFilePage() {
               <section className={styles.panel} aria-labelledby="vitals-title">
                 <div className={styles.panelHead}>
                   <h2 id="vitals-title">Vitals now</h2>
-                  <News2Chip patientId={patient.id} />
                   <span className={styles.panelMeta}>
-                    {latest ? `Last reading ${clockTime(latest.timeStamp)}. Lines show the last ${TREND_HOURS} hours.`
+                    {latest ? `${clockTime(latest.timeStamp)}, ${ago} min ago. Lines show the last ${TREND_HOURS} hours.`
                       : `No readings in the last ${TREND_HOURS} hours`}
                   </span>
                 </div>
                 {vitals.error && <div className={styles.panelBody}><ErrorPanel error={vitals.error} /></div>}
                 <VitalsGrid latest={latest} history={history} patientId={patient.id} />
               </section>
-
+              {patient.emergencyContact && (
+                <section className={css.contactCard} aria-label="Emergency contact">
+                  <div>
+                    <span>Emergency contact</span>
+                    <strong>{patient.emergencyContact.name}</strong>
+                  </div>
+                  <a className="btn-secondary" href={telLink(patient.emergencyContact.phone)}>
+                    <Phone size={16} aria-hidden="true" /> {patient.emergencyContact.phone}
+                  </a>
+                </section>
+              )}
             </div>
 
             <aside className={css.sideColumn}>
@@ -86,15 +87,13 @@ export function PatientFilePage() {
                   <PatientRecord patientId={patient.id} reports />
                 </div>
               </section>
+              <p className={css.careNote}>
+                You can read this file for 30 days after an ambulance brought a patient to you. Every look is logged.
+              </p>
             </aside>
           </div>
         </>
       )}
     </AppShell>
   )
-}
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  return (parts[0].charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase()
 }

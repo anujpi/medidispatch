@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Ambulance, ChevronLeft } from 'lucide-react'
+import { Bindu } from '../../components/bindu/Bindu'
 import { ApiError, getJson } from '../../api/client'
 import type { PatientInfo } from '../../api/types'
 import { usePolling } from '../../api/usePolling'
@@ -60,6 +61,7 @@ export function PeoplePage() {
       <div className={css.head}>
         <h1>Your emergency contact</h1>
         <p>Someone to call if you need help. The crew and the hospital see this.</p>
+        <Bindu pose="hug" size={72} className={css.headBindu} />
       </div>
       {signingUp && <SignInSettings label="Set a password (optional)" />}
       <form className={css.form} onSubmit={save} noValidate>
@@ -82,7 +84,7 @@ export function PeoplePage() {
         )}
         <div className={css.footer}>
           {problem && <p role="alert" className={css.problem}>{problem}</p>}
-          <button type="submit" className={css.primary} disabled={!ready || busy}>{busy ? 'Saving' : signingUp ? 'Save and go to Home' : 'Save'}</button>
+          <button type="submit" className={`btn-primary ${css.full}`} disabled={!ready || busy}>{busy ? 'Saving' : signingUp ? 'Save and go to Home' : 'Save'}</button>
           {signingUp && <button type="button" className={css.link} onClick={done}>Skip the contact</button>}
         </div>
       </form>

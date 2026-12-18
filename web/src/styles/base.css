@@ -1,5 +1,6 @@
 /* Page-wide defaults, built on the tokens. Everything else is in each component's own .module.css. */
-@import "@fontsource-variable/inter";
+@import "./fonts.css";
+@import "./m2.css";
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -13,8 +14,9 @@ html, body, #root {
 body {
   background: var(--bg);
   color: var(--text);
-  font: 400 var(--fs-md)/1.5 var(--font);
-  font-feature-settings: "cv11";            /* Inter's single-storey a, a little friendlier */
+  font: 400 var(--fs-3)/1.5 var(--body);    /* body 17 px; dense staff tables use --fs-2 */
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;       /* columns of minutes line up; plates turn it off */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -23,14 +25,14 @@ h1, h2, h3 {
   margin: 0;
   color: var(--text);
   font-weight: 600;
-  letter-spacing: -0.011em;
+  letter-spacing: 0;
   line-height: 1.25;
   text-wrap: balance;
 }
 
-h1 { font-size: var(--fs-2xl); letter-spacing: -0.021em; }
-h2 { font-size: var(--fs-lg); }
-h3 { font-size: var(--fs-md); }
+h1 { font: 700 var(--fs-6)/1.1 var(--display); }
+h2 { font-size: var(--fs-4); }
+h3 { font-size: var(--fs-3); }
 
 p {
   margin: 0;
@@ -54,7 +56,7 @@ a:hover {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--road) 30%, transparent);
 }
 
 /* moving between pages (links with viewTransition): a quick cross-fade; parts with their own name, such as the

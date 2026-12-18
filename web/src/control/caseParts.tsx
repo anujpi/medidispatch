@@ -2,7 +2,7 @@ import { Copy, MapPin, Phone } from 'lucide-react'
 import { getJson } from '../api/client'
 import type { CaseInfo, MedicalRecordInfo, PatientInfo, UnitCard } from '../api/types'
 import { usePolling } from '../api/usePolling'
-import { plate, telLink } from '../labels'
+import { NO_ALLERGIES, plate, telLink } from '../labels'
 import css from './control.module.css'
 
 /** The address as written, or else the coordinates: either can be copied to a crew. */
@@ -58,7 +58,7 @@ export function Allergy({ patientId }: { patientId: string }) {
   const record = usePolling(`record|${patientId}`,
     () => getJson<MedicalRecordInfo>(`/api/patients/${encodeURIComponent(patientId)}/record`), 60_000)
   const list = record.data?.allergies
-  if (list?.length === 0) return <p className={css.dim}>Allergies not recorded</p>
+  if (list?.length === 0) return <p className={css.dim}>{NO_ALLERGIES}</p>
   return (
     <p className={css.allergy}>
       {list

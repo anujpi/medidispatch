@@ -60,9 +60,11 @@ export function VitalsGrid({ latest, history, size = 'large', flags, patientId }
                 <span className={css.trendScale}>Ranged {line.lowest} to {line.highest}</span>
               </dd>
             )}
+            {/* a lowered target is always said, so "88, Normal" is never read against the usual 94 to 98 */}
             {flags && !child && sign.number(latest) !== null && (
               <dd className={`${css.note} ${off ? css['p' + points] : ''}`}>
                 {!off ? 'Normal' : sign.number(latest)! > band[1] ? 'High' : 'Low'}
+                {sign.key === 'spo2' && scale === 2 && ', target 88–92'}
               </dd>
             )}
             {size === 'large' && (
@@ -78,6 +80,9 @@ export function VitalsGrid({ latest, history, size = 'large', flags, patientId }
         <dd className={`${css.value} ${css.word} ${alertnessAbnormal(latest) && !child ? css.p3 : ''}`}>
           {latest.consciousness ? CONSCIOUSNESS[latest.consciousness] : '–'}
         </dd>
+        {flags && size === 'small' && !child && (
+          <dd className={`${css.note} ${alertnessAbnormal(latest) ? css.p3 : ''}`}>{alertnessAbnormal(latest) ? 'Not fully alert' : 'Alert'}</dd>
+        )}
         {size === 'large' && <dd className={css.note}>{alertnessAbnormal(latest) ? (child ? 'Not fully alert' : 'Not fully alert. 3 NEWS2 points') : 'Fully alert'}</dd>}
       </div>
       {child && size === 'large' && <p className={css.childNote}>{NOT_FOR_CHILDREN} Readings are shown without warning colours.</p>}

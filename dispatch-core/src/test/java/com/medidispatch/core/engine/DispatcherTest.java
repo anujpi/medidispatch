@@ -412,14 +412,22 @@ public class DispatcherTest {
     }
 
     @Test
-    void criticalCaseDoesNotFallBackToABls() {
+    void criticalCaseFallsBackToABlsWhenNoAlsExists() {
         addResource("bls-near", ResourceType.AMBULANCE_BLS, NEAR);
+        addCase("case-1", RiskBand.CRITICAL);
+
+        assertEquals("bls-near", dispatcher.dispatchNext().get().resourceId());
+        assertEquals(0, queue.size());
+    }
+
+    @Test
+    void criticalCaseWithNoAmbulanceAtAllWaits() {
+        addResource("nurse-1", ResourceType.NURSE, NEAR);
         addCase("case-1", RiskBand.CRITICAL);
 
         assertTrue(dispatcher.dispatchNext().isEmpty());
 
-        assertEquals(1, queue.size());                                // it waits (preemption may help it)
-        assertEquals(ResourceStatus.AVAILABLE, resources.findById("bls-near").get().status());
+        assertEquals(1, queue.size());
     }
 
     @Test
@@ -522,5 +530,65 @@ public class DispatcherTest {
     void aMissingTravelTimeIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> new Dispatcher(queue, patients, resources, claimer,
                 assignments, new LadderResponseDecider(), events, clock, 20.0, null));
+    }
+
+    // ---------- the queue never stops behind one case ----------
+
+    @Test
+    void aCaseNobodyCanServeDoesNotBlockTheCasesBehindIt() {
+        patients.save(new Patient("patient-far", new Location(45, 10)));       // thousands of km from every unit
+        queue.enqueue(new Case("far", "patient-far", RiskBand.CRITICAL, OPENED));
+        addCase("ok", RiskBand.HIGH);
+        addResource("bls-1", ResourceType.AMBULANCE_BLS, NEAR);
+
+        Optional<Assignment> sent = dispatcher.dispatchNext();
+
+        assertEquals("ok", sent.get().caseId());
+        assertEquals(1, queue.size());                                          // the far case still waits
+        assertEquals("far", queue.peekNext().get().id());
+    }
+
+    @Test
+    void whenNobodyCanBeServedEveryCaseStaysInTheQueue() {
+        patients.save(new Patient("patient-far", new Location(45, 10)));
+        queue.enqueue(new Case("far", "patient-far", RiskBand.CRITICAL, OPENED));
+        addCase("ok", RiskBand.HIGH);
+
+        assertTrue(dispatcher.dispatchNext().isEmpty());
+
+        assertEquals(2, queue.size());
+        assertEquals("far", queue.peekNext().get().id());                      // order kept: most urgent first
+    }
+
+    // ---------- CRITICAL falls back to BLS ----------
+
+    @Test
+    void aCriticalCaseGetsABlsAmbulanceWhenNoAlsIsFree() {
+        addResource("bls-1", ResourceType.AMBULANCE_BLS, NEAR);
+        addCase("case-1", RiskBand.CRITICAL);
+
+        assertEquals("bls-1", dispatcher.dispatchNext().get().resourceId());
+    }
+
+    @Test
+    void aCriticalCaseStillPrefersAlsOverANearerBls() {
+        addResource("bls-1", ResourceType.AMBULANCE_BLS, NEAR);
+        addResource("als-1", ResourceType.AMBULANCE_ALS, FAR);
+        addCase("case-1", RiskBand.CRITICAL);
+
+        assertEquals("als-1", dispatcher.dispatchNext().get().resourceId());
+    }
+
+    // ---------- help from where the patient is now ----------
+
+    @Test
+    void helpGoesToThePlaceOnTheCaseNotTheSavedHome() {
+        patients.save(new Patient("patient-x", new Location(45, 10)));         // home is far away
+        Case c = new Case("x", "patient-x", RiskBand.HIGH, OPENED);
+        c.setHelpLocation(ORIGIN);                                              // but the phone says: here
+        queue.enqueue(c);
+        addResource("bls-1", ResourceType.AMBULANCE_BLS, NEAR);
+
+        assertEquals("bls-1", dispatcher.dispatchNext().get().resourceId());
     }
 }

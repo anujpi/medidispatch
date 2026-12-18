@@ -13,10 +13,14 @@
   opacity: 0.85;
 }
 
-:global([data-theme="navy"]) .map :global(.leaflet-tile-pane),
-:global([data-theme="charcoal"]) .map :global(.leaflet-tile-pane),
-:global([data-theme="dusk"]) .map :global(.leaflet-tile-pane) {
+:global([data-theme="dark"]) .map :global(.leaflet-tile-pane) {
   opacity: 0.7;
+}
+
+/* Day: the grey canvas is pale, so its roads are drawn stronger and the tint is dropped */
+:global([data-theme="day"]) .map :global(.leaflet-tile-pane) {
+  opacity: 1;
+  filter: contrast(1.45) brightness(0.93);
 }
 
 /* ---- markers ---- */
@@ -52,11 +56,37 @@
   background: var(--surface);
   box-shadow: var(--shadow);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-1);
   font-weight: 700;
-  line-height: 18px;
+  line-height: 20px;
   white-space: nowrap;
 }
+
+/* a unit id on the map is a small number plate: white, ink edge, a blue IND strip */
+.plateLabel {
+  padding: 0 6px 0 22px;
+  border-radius: 4px;
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1.5px var(--plate-ink), 0 0 0 1px var(--line-strong);
+  color: var(--plate-ink);
+  font-family: var(--display);
+  font-size: var(--fs-2);
+  letter-spacing: 0;
+}
+.plateLabel::before {
+  content: "IND";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  display: flex;
+  align-items: flex-end;
+  width: 15px;
+  padding: 0 0 1px 2px;
+  border-radius: 2px 0 0 2px;
+  background: var(--plate-ind);
+  color: #fff;
+  font: 700 7px/1 var(--body);
+}
+.keyPlate { position: relative; left: auto; top: auto; transform: none; }
 
 /* still waiting for a unit: a ring pulses round it */
 .waiting {
@@ -67,15 +97,20 @@
   50% { box-shadow: 0 0 0 7px color-mix(in srgb, currentColor 30%, transparent); }
 }
 
+/* Day: a dark edge keeps the band shape readable on the pale map */
+:global([data-theme="day"]) .case svg { stroke: var(--plate-ink); stroke-width: 2.5; paint-order: stroke; }
+
 .selected svg {
   stroke: var(--text);
 }
+
+:global([data-theme="day"]) .case.selected svg { stroke: var(--road); stroke-width: 3.5; }
 
 /* a unit: a small rounded square, filled while on a trip */
 .unit {
   border-radius: 3px;
   background: var(--surface);
-  border: 2px solid var(--text-2);
+  border: 2px solid var(--text-1);
 }
 
 .busy {
@@ -86,8 +121,8 @@
 
 .offline {
   border-style: dashed;
-  border-color: var(--muted);
-  opacity: 0.7;
+  border-color: var(--text-2);
+  opacity: 0.85;
 }
 
 /* a hospital or clinic: a cross */

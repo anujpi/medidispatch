@@ -12,7 +12,7 @@
 
 .say {
   position: absolute; left: 50%; top: -22px; translate: -50% 0; padding: 4px 10px; border-radius: 12px; white-space: nowrap;
-  background: var(--text); color: var(--bg); font-size: 15px; font-weight: 800; pointer-events: none;
+  background: var(--text-1); color: var(--ground); font-size: 15px; font-weight: 800; pointer-events: none;
 }
 .confetti, .zz, .hearts, .stars { position: absolute; inset: 0; pointer-events: none; }
 .confetti i {
@@ -23,7 +23,7 @@
 .confetti i:nth-child(4n + 3) { background: var(--v-temp); }
 .confetti i:nth-child(4n) { background: var(--v-sugar); }
 @keyframes fall { from { transform: translateY(-16px); opacity: 1; } to { transform: translateY(64px); opacity: 0; } }
-.zz i { position: absolute; left: 70%; top: 0; color: var(--v-sleep); font: 800 16px var(--font); opacity: 0; animation: z 2.4s steps(6, end) infinite; }
+.zz i { position: absolute; left: 70%; top: 0; color: var(--v-sleep); font: 800 16px var(--body); opacity: 0; animation: z 2.4s steps(6, end) infinite; }
 .zz i:nth-child(2) { animation-delay: .8s; }
 .zz i:nth-child(3) { animation-delay: 1.6s; }
 @keyframes z { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(16px, -26px); opacity: 0; } }
@@ -34,7 +34,7 @@
 }
 .hearts i:nth-child(2) { left: 70%; animation-delay: .6s; }
 .hearts i:nth-child(3) { left: 30%; animation-delay: 1.2s; }
-.stars i { position: absolute; left: 50%; top: 8px; width: 6px; height: 6px; background: var(--accent); animation: orbit 1s steps(8, end) infinite; }
+.stars i { position: absolute; left: 50%; top: 8px; width: 6px; height: 6px; background: var(--primary); animation: orbit 1s steps(8, end) infinite; }
 .stars i:nth-child(2) { animation-delay: -.33s; }
 .stars i:nth-child(3) { animation-delay: -.66s; }
 @keyframes orbit { from { transform: rotate(0deg) translateX(26px); } to { transform: rotate(360deg) translateX(26px); } }
@@ -50,8 +50,8 @@
 .streak h2 { margin: 0; font-size: 17px; }
 .streak p { margin: 0; font-size: 14px; color: var(--text-2); }
 .track { position: relative; margin: 0; padding: 52px 0 0; list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
-.dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); font-size: 13px; font-weight: 700; }
-.dotOn { background: var(--ok); color: var(--bg); }
+.dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--raised); font-size: 13px; font-weight: 700; }
+.dotOn { background: var(--low); color: var(--ground); }
 .walker :global(.bindu) { pointer-events: auto; }
 .walker { position: absolute; top: 0; left: var(--to); margin-left: -24px; pointer-events: none; animation: walk 1.6s steps(8, end) both; }
 @keyframes walk { from { left: var(--from); } }

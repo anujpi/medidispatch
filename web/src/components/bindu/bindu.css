@@ -97,3 +97,29 @@
 .mascot--bp-steer .f2{animation:bp-steer-f2 1.6s steps(1,end) infinite}@keyframes bp-steer-f2{0%{opacity:0}50%{opacity:1}75%{opacity:0}100%{opacity:0}}
 .mascot--bp-thermo .f0{animation:bp-thermo-f0 1.6s steps(1,end) infinite}@keyframes bp-thermo-f0{0%{opacity:1}50%{opacity:0}100%{opacity:1}}
 .mascot--bp-thermo .f1{animation:bp-thermo-f1 1.6s steps(1,end) infinite}@keyframes bp-thermo-f1{0%{opacity:0}50%{opacity:1}100%{opacity:0}}
+
+/* Makeover 2 tricks: motion on the drawing only (the bubble stays put). Individual transform properties, so nothing fights. */
+.bt-trip .bindu-art { animation: bt-trip 2.2s ease-out both; transform-origin: 50% 100%; }
+@keyframes bt-trip { 0% { translate: 0 0; rotate: 0deg; } 25% { translate: 10% -8%; rotate: 8deg; } 45% { translate: 24% 10%; rotate: 80deg; } 75% { translate: 24% 10%; rotate: 80deg; } 100% { translate: 0 0; rotate: 0deg; } }
+.bt-sneeze .bindu-art { animation: bt-sneeze 1.8s ease-in-out both; }
+@keyframes bt-sneeze { 0%, 45% { scale: 1; translate: 0 0; } 55% { scale: 1.12 .9; translate: 0 3%; } 62% { scale: .95 1.05; translate: -12% 0; } 70% { translate: 8% 0; } 100% { scale: 1; translate: 0 0; } }
+.bt-spin .bindu-art { animation: bt-spin .8s linear 3 both; }
+@keyframes bt-spin { to { rotate: 360deg; } }
+.bt-juggle .bindu-art { animation: bt-juggle .5s ease-in-out 5 both; }
+@keyframes bt-juggle { 0%, 100% { translate: 0 0; } 50% { translate: 0 -14%; } }
+.bt-breathe .bindu-art { animation: bt-breathe 1.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bt-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.06 1.1; } }
+.bt-tug .bindu-art { animation: bt-tug .35s ease-in-out 5 both; }
+@keyframes bt-tug { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: -6% 0; rotate: -6deg; } }
+.bt-salute .bindu-art { animation: bt-salute 2s ease-in-out both; transform-origin: 50% 100%; }
+@keyframes bt-salute { 0%, 100% { rotate: 0deg; } 15%, 85% { rotate: 8deg; scale: 1.04; } }
+.bt-flag .bindu-art { animation: bt-flag .5s ease-in-out 4 both; transform-origin: 50% 100%; }
+@keyframes bt-flag { 0%, 100% { rotate: -5deg; } 50% { rotate: 5deg; } }
+.bt-hide .bindu-art { animation: bt-hide 2.4s ease-in-out both; transform-origin: 50% 100%; }
+@keyframes bt-hide { 0% { scale: 1; translate: 0 0; } 20%, 75% { scale: .35; translate: 0 45%; } 100% { scale: 1; translate: 0 0; } }
+/* the bubble: wraps, readable on Asphalt (dark) and Chalk (Day) because it flips the page's own text and background */
+.bindu-say { white-space: normal; width: max-content; max-width: 13em; text-align: center; line-height: 1.25; font-size: 15px; }
+.bindu-btn { display: block; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 12px; }
+.bindu-btn:focus-visible { outline: 3px solid var(--link, currentColor); outline-offset: 3px; }
+/* reduced motion: a static pose only */
+@media (prefers-reduced-motion: reduce) { [class*="bt-"] .bindu-art { animation: none !important; } }

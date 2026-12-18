@@ -24,8 +24,8 @@ public class LadderResponseDeciderTest {
     }
 
     @Test
-    void criticalGetsOnlyAnAdvancedAmbulance() {
-        assertEquals(List.of(ResourceType.AMBULANCE_ALS), planFor(RiskBand.CRITICAL).primaryTypes());
+    void criticalTriesAdvancedFirstThenBasic() {
+        assertEquals(List.of(ResourceType.AMBULANCE_ALS, ResourceType.AMBULANCE_BLS), planFor(RiskBand.CRITICAL).primaryTypes());
     }
 
     @Test

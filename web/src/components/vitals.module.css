@@ -43,7 +43,7 @@
 }
 
 .small .label {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-xs);
 }
 
@@ -52,7 +52,7 @@
 }
 
 .value {
-  color: var(--text);
+  color: var(--text-1);
   font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -76,9 +76,9 @@
 
 /* outside the normal range, coloured by its NEWS2 points; the note below (or the hidden text on small cards) says
    it in words too, so colour is never the only sign */
-.p1 { color: var(--medium-ink); }
-.p2 { color: var(--high-ink); }
-.p3 { color: var(--critical-ink); }
+.p1 { color: var(--med); }
+.p2 { color: var(--high); }
+.p3 { color: var(--crit); }
 
 .hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -86,7 +86,7 @@
 
 .unit {
   margin-left: 4px;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-sm);
   font-weight: 500;
   letter-spacing: 0;
@@ -106,7 +106,7 @@
 .trendScale {
   display: block;
   margin-top: 2px;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -121,14 +121,14 @@
 }
 
 .note {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-xs);
 }
 
 .none {
   margin: 0;
   padding: var(--s4) var(--s5);
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-sm);
 }
 

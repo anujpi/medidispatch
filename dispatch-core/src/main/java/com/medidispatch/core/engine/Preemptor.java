@@ -93,10 +93,10 @@ public class Preemptor {
 
         // look close first, widen the ring only while nobody can be taken
         double radius = SearchRings.first(searchRadiusKm);
-        List<Victim> victims = victimsWithin(patient.location(), radius, waiting.band(), allowed);
+        List<Victim> victims = victimsWithin(waiting.whereIs(patient), radius, waiting.band(), allowed);
         while (victims.isEmpty() && radius < searchRadiusKm) {
             radius = SearchRings.next(radius, searchRadiusKm);
-            victims = victimsWithin(patient.location(), radius, waiting.band(), allowed);
+            victims = victimsWithin(waiting.whereIs(patient), radius, waiting.band(), allowed);
         }
         if (victims.isEmpty()) {
             return false;

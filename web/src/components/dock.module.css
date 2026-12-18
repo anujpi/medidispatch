@@ -23,8 +23,8 @@
   border-radius: 26%; display: grid; place-items: center; color: #fff;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 55%),
-    var(--tone, var(--accent));
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--tone, var(--accent)) 35%, transparent),
+    var(--tone, var(--primary));
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--tone, var(--primary)) 35%, transparent),
               inset 0 0 0 1px rgba(255, 255, 255, .18);
   transition: width .12s ease-out, height .12s ease-out;
 }
@@ -33,8 +33,8 @@
 .item:focus-visible .tile { outline: 2px solid var(--focus); outline-offset: 3px; }
 .name { color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; }
 /* the page you are on: its name in full ink */
-.on .name { color: var(--text); font-weight: 700; }
-.sos { --tone: var(--critical); }
+.on .name { color: var(--text-1); font-weight: 700; }
+.sos { --tone: var(--crit); }
 /* held for help: the tile fills from the bottom over the hold */
 .fill { position: absolute; inset: auto 0 0; height: 0; border-radius: inherit; background: rgba(255, 255, 255, .35); }
 .holding .fill { height: 100%; transition: height var(--hold-ms) linear; }
@@ -42,7 +42,7 @@
 .sos .tile svg { position: relative; }
 .badge {
   position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
-  border-radius: 10px; background: var(--critical); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center;
+  border-radius: 10px; background: var(--crit); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center;
   border: 2px solid var(--surface);
 }
 .gap { flex: none; width: 1px; height: 42px; margin: 0 4px 4px; background: var(--line-strong); }

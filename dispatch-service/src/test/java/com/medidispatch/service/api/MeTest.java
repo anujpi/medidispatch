@@ -135,6 +135,8 @@ class MeTest {
 
     @Test
     void aMemberAsksForHelpFromWhereTheyAreAndACalmReadingDoesNotCallItOff() throws Exception {
+        service.registerFacility(com.medidispatch.core.domain.Facility.clinic("bl-" + java.util.UUID.randomUUID(), "Clinic",
+                new com.medidispatch.core.domain.Location(12.96, 77.6)));
         String answer = signUp(tokenFor(newPhone()));
         String token = JsonPath.read(answer, "$.token");
         String id = JsonPath.read(answer, "$.patientId");

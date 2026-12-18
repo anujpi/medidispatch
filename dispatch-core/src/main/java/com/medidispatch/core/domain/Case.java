@@ -19,6 +19,7 @@ public class Case {
     private RiskBand band;
     private final Instant openedAt;
     private boolean askedForHelp;
+    private Location helpLocation;
 
     /**
      * Creates a case in {@link CaseStatus#MONITORING}.
@@ -87,6 +88,19 @@ public class Case {
     }
 
     /**
+     * Like the six-argument restore, with where help was asked from.
+     *
+     * @param helpLocation the place help was asked from, or null for none
+     * @return the rebuilt case
+     */
+    public static Case restore(String id, String patientId, CaseStatus status, RiskBand band, Instant openedAt,
+                               boolean askedForHelp, Location helpLocation) {
+        Case c = restore(id, patientId, status, band, openedAt, askedForHelp);
+        c.helpLocation = helpLocation;
+        return c;
+    }
+
+    /**
      * The patient asked for help for this case (the app's help button). It stays marked until the case ends.
      *
      * @throws IllegalStateException if the case is already closed or cancelled
@@ -138,5 +152,36 @@ public class Case {
     public Instant openedAt()   { return openedAt; }
     /** @return true if the patient asked for help themselves; such a case is never stood down by a reading */
     public boolean askedForHelp() { return askedForHelp; }
+
+    /**
+     * Where help was asked from (the phone's position), if the patient said; empty means the patient's saved home.
+     * Kept on the case, so asking for help never rewrites the patient's home.
+     *
+     * @return the place for this case, or empty
+     */
+    public java.util.Optional<Location> helpLocation() { return java.util.Optional.ofNullable(helpLocation); }
+
+    /**
+     * Sets where help should be sent for this case.
+     *
+     * @param where the place; must not be null
+     * @throws IllegalArgumentException if {@code where} is missing
+     */
+    public void setHelpLocation(Location where) {
+        if (where == null) {
+            throw new IllegalArgumentException("where is required");
+        }
+        helpLocation = where;
+    }
+
+    /**
+     * Where a unit should go for this case: the place help was asked from, else the patient's home.
+     *
+     * @param patient the case's patient
+     * @return the place to send units to
+     */
+    public Location whereIs(Patient patient) {
+        return helpLocation != null ? helpLocation : patient.location();
+    }
 
 }

@@ -9,7 +9,7 @@ export interface PollState<T> {
 }
 
 /**
- * Calls {@code load} now and then every {@code everyMs}, and stops when the component goes away or {@code key}
+ * Calls {@code load} now and then {@code everyMs} after each answer (never two calls at once), and stops when the component goes away or {@code key}
  * changes (for example another hospital id in the address). Answers that come back after that are ignored, so an old
  * hospital's list can never overwrite the new one's.
  *
@@ -27,6 +27,9 @@ export function usePolling<T>(key: string, load: () => Promise<T>, everyMs: numb
 
   useEffect(() => {
     let current = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // self-scheduling: the next ask is planned only after this one has finished, so slow answers never pile up or
+    // arrive out of order (one request in flight at a time)
     const tick = () => {
       load().then(
         (data) => { if (current) setState({ data, error: null, loading: false, key }) },
@@ -34,13 +37,12 @@ export function usePolling<T>(key: string, load: () => Promise<T>, everyMs: numb
           const error = e instanceof ApiError ? e : new ApiError(0, problemText(e))
           if (current) setState((before) => ({ ...before, error, loading: false }))
         },
-      )
+      ).finally(() => { if (current) timer = setTimeout(tick, everyMs) })
     }
     tick()
-    const timer = setInterval(tick, everyMs)
     return () => {
       current = false
-      clearInterval(timer)
+      clearTimeout(timer)
     }
     // `load` is a new function on every render; the key says when it really asks for something else
     // eslint-disable-next-line react-hooks/exhaustive-deps

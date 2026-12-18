@@ -21,11 +21,12 @@ services:
     environment:
       POSTGRES_DB: medidispatch
       POSTGRES_USER: medidispatch
-      # ponytail: plain-text password, fine for a laptop-only database; use secrets in any real deployment.
-      POSTGRES_PASSWORD: medidispatch
+      # from .env (DB_PASSWORD). The fallback is for a laptop-only database that is published on 127.0.0.1 only.
+      # An existing dbdata volume keeps the password it was first created with.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-medidispatch}
     ports:
       # laptop port : container port. 5433 on the laptop, because a Windows Postgres service may already own 5432.
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       # A named volume survives "docker compose down". This image keeps its data here, NOT in
       # /var/lib/postgresql/data like the plain postgres image; the wrong path silently loses data.
@@ -44,21 +45,27 @@ services:
       # inside the compose network the database is reached by its service name, on its own port
       DB_URL: jdbc:postgresql://db:5432/medidispatch
       DB_USERNAME: medidispatch
-      DB_PASSWORD: medidispatch
-      MEDIDISPATCH_JWT_SECRET: ${MEDIDISPATCH_JWT_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}
+      DB_PASSWORD: ${DB_PASSWORD:-medidispatch}
+      # no fallback: the service refuses to start without a real secret (openssl rand -hex 32, put it in .env)
+      MEDIDISPATCH_JWT_SECRET: ${MEDIDISPATCH_JWT_SECRET:?set MEDIDISPATCH_JWT_SECRET in .env (openssl rand -hex 32)}
       MEDIDISPATCH_OPERATORS: ${MEDIDISPATCH_OPERATORS:-+91 98450 12345}
-      # empty = off: codes only in the log. Dev and demo only, never on a real server.
+      # empty = off: codes only in the log. Dev and demo only, never on a real server. It signs in new numbers and
+      # patients only; staff phones (control room, hospital, crew) ignore it unless the next line is true, which only
+      # the simulated city needs (it logs in as the control room).
       MEDIDISPATCH_DEMO_CODE: ${MEDIDISPATCH_DEMO_CODE:-}
-      # every browser now reaches the service through nginx, so they all share nginx's address: allow more codes
-      # per address than the default 10 an hour. ponytail: read X-Forwarded-For instead before this faces the internet.
-      MEDIDISPATCH_SECURITY_CODESPERADDRESSHOUR: "200"
-      MEDIDISPATCH_SECURITY_PASSWORDTRIESPERADDRESSHOUR: "200"
+      MEDIDISPATCH_DEMO_CODE_FOR_STAFF: ${MEDIDISPATCH_DEMO_CODE_FOR_STAFF:-false}
+      # The service reads the browser's address from nginx's X-Forwarded-For. On Docker Desktop every browser can still
+      # look like one gateway address, so allow somewhat more than the defaults (code requests 10, password tries 30,
+      # code tries 60 per address and hour).
+      MEDIDISPATCH_SECURITY_CODESPERADDRESSHOUR: "40"
+      MEDIDISPATCH_SECURITY_PASSWORDTRIESPERADDRESSHOUR: "60"
+      MEDIDISPATCH_SECURITY_TOKENTRIESPERADDRESSHOUR: "120"
       # the number crews can call the control room on; empty = no call button
       MEDIDISPATCH_CONTROL_ROOM_PHONE: ${MEDIDISPATCH_CONTROL_ROOM_PHONE:-}
       # empty = no Google button
       MEDIDISPATCH_GOOGLE_CLIENT_ID: ${MEDIDISPATCH_GOOGLE_CLIENT_ID:-}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       # the road graph from ImportBangalore; if the file is missing the service routes in straight lines
       - ./data:/app/data:ro

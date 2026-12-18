@@ -148,7 +148,9 @@ final class BangaloreCity {
                                  List<Facility> bases, Random dice) {
         for (int i = 1; i <= count; i++) {
             Facility base = bases.get((i - 1) % bases.size());
-            units.add(new Resource(prefix + "-" + i, type, base.location(), base.id(), randomContact(dice)));
+            Contact drawn = randomContact(dice);   // the draw is kept so nothing else shifts; only the number is fixed
+            Contact driver = new Contact(drawn.name(), driverPhone(units.size() + 1));
+            units.add(new Resource(prefix + "-" + i, type, base.location(), base.id(), driver));
         }
     }
 
@@ -169,6 +171,17 @@ final class BangaloreCity {
      */
     static String patientPhone(int n) {
         return String.format("+91 70000 %05d", n);
+    }
+
+    /**
+     * The phone the driver of unit number {@code n} (in plan order: ALS, BLS, nurses, doctors) signs in with: +91
+     * 71000 then n in five digits, so the first ambulance driver is +91 71000 00001.
+     *
+     * @param n the unit's place in the plan, from 1
+     * @return the phone
+     */
+    static String driverPhone(int n) {
+        return String.format("+91 71000 %05d", n);
     }
 
     private static Contact randomContact(Random dice) {

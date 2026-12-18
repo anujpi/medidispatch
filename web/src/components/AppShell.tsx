@@ -25,7 +25,6 @@ export function AppShell({ app, up, headerEnd, wide, narrow, children }: {
   children: ReactNode
 }) {
   const navigate = useNavigate()
-  // the hospital pages wear the dusk and day looks, where the five staff themes do not apply
   const { pathname } = useLocation()
   const picker = isPatientSide(pathname, true) ? <AppearancePicker name="shell-appearance" /> : <ThemePicker />
   const session = currentSession()
@@ -87,7 +86,7 @@ export function AppShell({ app, up, headerEnd, wide, narrow, children }: {
             </>
           ) : (
             <>
-              <button type="button" className={styles.colours} popoverTarget="theme-menu" aria-label="Colours" title="Colours">
+              <button type="button" className={styles.colours} popoverTarget="theme-menu" aria-label="Change colours" title="Change colours">
                 <Palette size={16} aria-hidden="true" />
               </button>
               <div id="theme-menu" popover="auto" className={styles.themeMenu}>

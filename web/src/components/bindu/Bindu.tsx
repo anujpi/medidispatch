@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react'
+import type { HTMLAttributes, PointerEvent } from 'react'
 import body from './bindu-bp-body.svg?raw'
 import dangle from './bindu-bp-dangle.svg?raw'
 import dizzy from './bindu-bp-dizzy.svg?raw'
@@ -34,6 +34,9 @@ import headsetSleep from './bindu-hs-sleep.svg?raw'
 import './bindu.css'
 import './bindu-hs.css'
 import { useTricks } from './useTricks'
+import { calmSize, type Place } from './tricks'
+
+export type { Place } from './tricks'
 
 const POSES = { body, dangle, dizzy, grumble, scratch, steer, thermo, yawn, idle, wave, sleep, saved, curious, worried, celebrate, play, hop, walk, doctor, giggle, hug, love, nooo, wrench, driver, glasses, night, nurse, party, headset, headsetCheer, headsetSleep }
 
@@ -48,6 +51,12 @@ interface Props {
   eyes?: { x: number; y: number }
   /** only draw her: inside something that answers the touch itself, or while she is on the move */
   passive?: boolean
+  /** which screen she is on: only jokes that suit it, and she does one by herself now and then */
+  place?: Place
+  /** an urgent screen: she is small and calm, tells no jokes, answers no tap and does nothing by herself */
+  urgent?: boolean
+  /** makes her a real button (keyboard and screen reader) with this name; leave out where she is decoration */
+  label?: string
 }
 
 /**
@@ -60,7 +69,7 @@ export function Bindu({ passive = false, ...props }: Props) {
   return passive ? <Drawing {...props} /> : <Touchable {...props} />
 }
 
-function Drawing({ pose = 'idle', size = 80, className = '', eyes, say, ...touch }: Props & HTMLAttributes<HTMLSpanElement> & { say?: string }) {
+function Drawing({ pose = 'idle', size = 80, className = '', eyes, say, ...touch }: Omit<Props, 'place' | 'urgent' | 'label' | 'passive'> & HTMLAttributes<HTMLSpanElement> & { say?: string }) {
   return (
     <span aria-hidden="true" className={`bindu ${className}`} style={{ width: size, height: size }} {...touch}>
       <span className="bindu-art" dangerouslySetInnerHTML={{ __html: POSES[pose] }} />
@@ -74,13 +83,19 @@ function Drawing({ pose = 'idle', size = 80, className = '', eyes, say, ...touch
   )
 }
 
-function Touchable({ pose = 'idle', className = '', eyes, ...props }: Props) {
-  const { act, trick, tap, press, letGo } = useTricks(pose)
-  return (
-    <Drawing {...props} pose={act?.pose ?? pose} eyes={act ? undefined : eyes} say={act?.say}
-             className={`bindu-live ${className}`} onClick={tap} onPointerDown={press} onPointerUp={letGo}
-             onPointerCancel={letGo} onPointerLeave={letGo} onContextMenu={(e) => e.preventDefault()}
-             // inside a link or a button a press moves on at once, so a mouse gets its trick on the way in
-             onPointerEnter={(e) => { if (e.pointerType === 'mouse' && e.currentTarget.closest('a, button')) trick() }} />
+function Touchable({ pose = 'idle', className = '', eyes, place, urgent = false, label, size = 80, ...props }: Props) {
+  const { act, trick, tap, press, letGo } = useTricks(pose, { place, calm: urgent, idle: place !== undefined })
+  const shown = urgent ? calmSize(size) : size
+  const touch = { onClick: tap, onPointerDown: press, onPointerUp: letGo, onPointerCancel: letGo, onPointerLeave: letGo, onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() }
+  const drawing = (extra: object) => (
+    <Drawing {...props} size={shown} pose={act?.pose ?? pose} eyes={act ? undefined : eyes} say={act?.say}
+             className={`${label ? '' : 'bindu-live '}${act?.cls ?? ''} ${className}`} {...extra} />
   )
+  // a named Bindu is a real button, so a keyboard and a screen reader reach her; her jokes are never announced
+  if (label) return <button type="button" className="bindu-btn" aria-label={label} aria-live="off" {...touch}>{drawing({})}</button>
+  return drawing({
+    ...touch,
+    // inside a link or a button a press moves on at once, so a mouse gets its trick on the way in
+    onPointerEnter: (e: PointerEvent<HTMLSpanElement>) => { if (e.pointerType === 'mouse' && e.currentTarget.closest('a, button')) trick() },
+  })
 }

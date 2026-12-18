@@ -21,7 +21,8 @@ import java.util.Optional;
  *   <li><b>stalled</b>: reports keep coming but the unit has not really moved for {@code stallTimeout}.</li>
  * </ul>
  * Both are measured from the later of the unit's last report or move and the trip's start, so data from
- * before the trip is ignored. A failed trip goes through {@link ResponseRecovery#onFailed(String)}, by its
+ * before the trip is ignored. A unit that has not reported any position since the trip began is not judged at all
+ * (a crew phone app may never send GPS; that trip is left to the crew and the operator). A failed trip goes through {@link ResponseRecovery#onFailed(String)}, by its
  * assignment id.
  * Only EN_ROUTE trips are checked: ASSIGNED trips are {@link TimeoutMonitor}'s job, and an ARRIVED crew is
  * supposed to stand still.
@@ -77,6 +78,11 @@ public class TripMonitor {
                 continue;
             }
             Resource unit = resource.findById(a.resourceId()).orElseThrow(()-> new IllegalStateException("Unit "+ a.resourceId()+" not found"));
+            // a crew whose app never sends positions is not failed for silence: judging starts once the unit has
+            // reported at least once since the trip began (both checks need a report to measure from)
+            if (unit.lastSeenAt().isEmpty() || !unit.lastSeenAt().get().isAfter(a.assignedAt())) {
+                continue;
+            }
             Instant silentSince = laterOf(unit.lastSeenAt(), a.assignedAt());
             Instant stationarySince = laterOf(unit.lastMovedAt(), a.assignedAt());
 

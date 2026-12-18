@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Phone } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { getJson, postJson, problemText, putJson } from '../api/client'
@@ -7,20 +7,34 @@ import { usePolling } from '../api/usePolling'
 import { AppShell } from '../components/AppShell'
 import { Bindu } from '../components/bindu/Bindu'
 import { ConnectionBadge } from '../components/ConnectionBadge'
+import { Plate } from '../components/Plate'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { HandoverView } from '../components/Handover'
 import { PatientRecord } from '../components/PatientRecord'
 import { TriageTag } from '../components/TriageTag'
 import { VitalsGrid } from '../components/VitalsGrid'
 import { News2Chip } from '../control/News2Chip'
-import { NEED, NEWS2_BANDS, UNIT_TYPE, ageSex, plate, clockSeconds, clockTime, telLink } from '../labels'
+import { NEED, NEWS2_BANDS, UNIT_TYPE, ageSex, naturalCompare, plate, clockSeconds, clockTime, telLink } from '../labels'
 import css from './hospital.module.css'
 
 /** How often the pre-alert is asked for again. */
 const HOSPITAL_POLL_MS = 5_000
 
+/** The board is "Not live" when its newest answer is older than this. */
+export const STALE_MS = 20_000
+
 /** A hospital's own units change less often than its arrivals. */
 const UNITS_POLL_MS = 15_000
+
+const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`
+
+/** Bindu's one-liners at the hospital: a tap on her gives the next one. */
+const JOKES = [
+  'She checks the chart. Twice.',
+  'Her stethoscope is one pixel. It still works.',
+  'Prescribes one hop and a glass of water.',
+  'Not that kind of doctor. Very good at waving, though.',
+]
 
 const UNIT_STATE: Record<UnitStatus, string> = { AVAILABLE: 'Free', ASSIGNED: 'On a trip', OFFLINE: 'Offline' }
 
@@ -32,8 +46,10 @@ const UNIT_STATE: Record<UnitStatus, string> = { AVAILABLE: 'Free', ASSIGNED: 'O
 export function HospitalPage() {
   const { facilityId = '' } = useParams()
   const id = encodeURIComponent(facilityId)
+  // "Try again" asks for another key, which starts the polling over
+  const [attempt, setAttempt] = useState(0)
   const { data, error, loading } = usePolling(
-    facilityId,
+    `${facilityId}|${attempt}`,
     () => Promise.all([
       getJson<FacilityInfo>(`/api/facilities/${id}`),
       getJson<InboundPatient[]>(`/api/facilities/${id}/inbound`),
@@ -49,6 +65,33 @@ export function HospitalPage() {
   // a picked patient who has been handed over drops off the list: back to the soonest
   const shown = inbound.find((p) => p.tripId === picked) ?? inbound[0]
   const fetchedAt = data?.fetchedAt ?? 0
+  // the board says "Live" only while its data is fresh: a frozen one must not look current
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5_000)
+    return () => clearInterval(timer)
+  }, [])
+  const stale = !!data && now - fetchedAt > STALE_MS
+
+  // screen readers: the list in one polite sentence; a patient who turns Critical is said at once (assertive).
+  // The first picture only sets the baseline: what is already there is in the polite sentence.
+  const [seen, setSeen] = useState<string[] | null>(null)
+  const [alertText, setAlertText] = useState('')
+  if (data) {
+    const criticals = inbound.filter((p) => p.band === 'CRITICAL')
+    if (seen === null) {
+      setSeen(criticals.map((p) => p.tripId))
+    } else {
+      const fresh = criticals.filter((p) => !seen.includes(p.tripId))
+      if (fresh.length > 0) {
+        setSeen([...seen, ...fresh.map((p) => p.tripId)])
+        setAlertText(`New critical patient: ${fresh[0].patientName ?? fresh[0].patientId}, arriving in ${minutes(fresh[0].etaMinutes)}`)
+      }
+    }
+  }
+  const first = inbound[0]
+  const summary = !data ? '' : !first ? 'Nobody is on the way'
+    : `${inbound.length} inbound, ${inbound.length > 1 ? 'soonest ' : ''}${first.patientName ?? first.patientId}${first.band === 'CRITICAL' ? ', critical,' : ''} in ${minutes(first.etaMinutes)}`
 
   const pick = (tripId: string) => {
     setPicked(tripId)
@@ -57,8 +100,8 @@ export function HospitalPage() {
 
   return (
     // "Live" while the last ask answered; the time says how old the board is
-    <AppShell app="Hospital" wide headerEnd={<ConnectionBadge connected={!!data && !error} />}>
-      {error && <ErrorPanel error={error} notFound={`No hospital with the id "${facilityId}"`} />}
+    <AppShell app="Hospital" wide headerEnd={<ConnectionBadge connected={!!data && !error && !stale} />}>
+      {error && <ErrorPanel error={error} notFound={`No hospital with the id "${facilityId}"`} onRetry={() => setAttempt((n) => n + 1)} />}
       {loading && !data && !error && <p className={css.muted}>Loading</p>}
       {hospital && (
         <>
@@ -88,8 +131,11 @@ export function HospitalPage() {
             </p>
           )}
 
-          <div className={css.board}>
-            <section className={css.list} aria-labelledby="arrivals-title">
+          <div className={css.srOnly} aria-live="polite">{summary}</div>
+          <div className={css.srOnly} aria-live="assertive">{alertText}</div>
+
+          <div className={`${css.board} ${inbound.length < 2 ? (shown ? css.solo : css.none) : ''}`}>
+            {inbound.length > 1 && <section className={css.list} aria-labelledby="arrivals-title">
               <div className={css.head}>
                 <h2 id="arrivals-title">On the way to you</h2>
                 <span>{inbound.length} {inbound.length === 1 ? 'patient' : 'patients'}, soonest first</span>
@@ -108,14 +154,14 @@ export function HospitalPage() {
                   </span>
                 </button>
               ))}
-            </section>
+            </section>}
 
             <div className={css.detail} ref={detail}>
               {shown ? (
                 <Arrival key={shown.tripId} patient={shown} fetchedAt={fetchedAt} onAsk={() => setPicked(shown.tripId)} />
               ) : (
-                <div className={`${css.panel} ${css.empty}`}>
-                  <Bindu pose="sleep" size={144} />
+                <div className={css.empty}>
+                  <Friend pose="doctor" size={96} />
                   <h2>No patients on the way</h2>
                   <p>When an ambulance sets off towards you, the patient appears here with an arrival time.</p>
                 </div>
@@ -124,18 +170,30 @@ export function HospitalPage() {
 
             {units.data && units.data.length > 0 && <Units units={units.data} />}
           </div>
+          <footer className={css.friend}>{hospital.accepting
+            ? <Friend pose="nurse" size={48} caption />
+            : <Friend pose="night" size={48} caption hint="Tap Bindu: she yawns. Switching back on asks nothing." />}</footer>
         </>
       )}
     </AppShell>
   )
 }
 
-// the countdown; the clock time counts from the fetch
-function Eta({ patient: p, fetchedAt }: { patient: InboundPatient; fetchedAt: number }) {
+// the countdown; the clock time counts from the fetch. "hero" is the big one: Arrives in 3 min (13:22)
+function Eta({ patient: p, fetchedAt, hero }: { patient: InboundPatient; fetchedAt: number; hero?: boolean }) {
+  const at = clockTime(new Date(fetchedAt + p.etaMinutes * 60_000))
+  if (hero) {
+    return (
+      <div className={css.heroEta}>
+        <span className={css.arrives}>Arrives in</span>
+        <span className={css.min}>{p.etaMinutes}<span className={css.minUnit}> min</span> <span className={css.at}>({at})</span></span>
+      </div>
+    )
+  }
   return (
     <span className={css.when}>
       <span className={css.min}>{p.etaMinutes}</span>
-      <small>min, at {clockTime(new Date(fetchedAt + p.etaMinutes * 60_000))}</small>
+      <small>min, at {at}</small>
     </span>
   )
 }
@@ -146,33 +204,57 @@ function Needs({ patient: p }: { patient: InboundPatient }) {
     : <span className={css.muted}>No special care asked for</span>
 }
 
-// the picked patient, large: countdown, who and why, what to know before treating them, vitals, handover
+// Bindu in her scrubs: a tap gives the next joke. Pointer only, like all of her; she never sits beside an action.
+function Friend({ pose, size, caption, hint = 'Tap Bindu: she checks the chart.' }: {
+  pose: 'nurse' | 'doctor' | 'night'; size: 48 | 96; caption?: boolean; hint?: string
+}) {
+  const [turn, setTurn] = useState(-1)
+  return (
+    <span className={css.friendBox}>
+      <span className={css.friendTap} onClick={() => setTurn((t) => (t + 1) % JOKES.length)}>
+        <Bindu pose={pose} size={size} />
+      </span>
+      {caption && (
+        <span className={css.joke} aria-hidden="true">{turn < 0 ? hint : JOKES[turn]}</span>
+      )}
+      {!caption && turn >= 0 && <span className={css.joke} aria-hidden="true">{JOKES[turn]}</span>}
+    </span>
+  )
+}
+
+// the picked patient: who and when, the record and vitals on the left, the crew's handover and the one action on the right
 function Arrival({ patient: p, fetchedAt, onAsk }: { patient: InboundPatient; fetchedAt: number; onAsk: () => void }) {
   const name = p.patientName ?? p.patientId
+  const readAt = p.latestVitals ? new Date(p.latestVitals.timeStamp) : null
+  const ago = readAt ? Math.max(0, Math.round((fetchedAt - readAt.getTime()) / 60_000)) : 0
   return (
     <article className={css.arrival} aria-label={`${name}, arriving in ${p.etaMinutes} minutes`}>
-      <div className={`${css.panel} ${css.hero} ${p.band === 'CRITICAL' ? css.critical : ''}`}>
-        <Eta patient={p} fetchedAt={fetchedAt} />
-        <div>
-          <h2>{name}</h2>
+      <div className={css.colL}>
+        <div className={`${css.hero} ${p.band === 'CRITICAL' ? css.critical : ''}`}>
+          <Eta patient={p} fetchedAt={fetchedAt} hero />
+          <h2>{name}{p.age !== null && <span>{ageSex(p.age, p.sex)}</span>}</h2>
           <div className={css.tags}>
             <TriageTag band={p.band} />
             <News2Chip patientId={p.patientId} />
-            <Needs patient={p} />
+            <Plate id={p.unitId} size="md" label={`Unit ${plate(p.unitId)}`} />
+            <span className={css.facts}>{UNIT_TYPE[p.unitType]}, {p.distanceKm.toFixed(1)} km away</span>
           </div>
-          <div className={css.facts}>
-            {p.age !== null && <span>{ageSex(p.age, p.sex)}</span>}
-            <span>{plate(p.unitId)}, {UNIT_TYPE[p.unitType]}, {p.distanceKm.toFixed(1)} km away</span>
+          <Needs patient={p} />
+        </div>
+        <div className={css.record}><PatientRecord patientId={p.patientId} /></div>
+        <div className={css.vitals}>
+          <div className={css.vitalsHead}>
+            <h3>Latest vitals</h3>
+            {readAt && <span>{clockTime(readAt)}, {ago} min ago</span>}
           </div>
+          {p.latestVitals && <p className={css.meta}>{NEWS2_BANDS}</p>}
+          <VitalsGrid latest={p.latestVitals} size="small" flags patientId={p.patientId} />
         </div>
       </div>
-      <div className={`${css.panel} ${css.record}`}><PatientRecord patientId={p.patientId} /></div>
-      <div className={css.vitals}>
-        {p.latestVitals && <p className={css.meta}>Vitals read {clockTime(p.latestVitals.timeStamp)}. {NEWS2_BANDS}</p>}
-        <VitalsGrid latest={p.latestVitals} size="small" flags patientId={p.patientId} />
+      <div className={css.colR}>
+        <div className={css.handover}><HandoverView tripId={p.tripId} /></div>
+        <Received tripId={p.tripId} patientId={p.patientId} name={name} onAsk={onAsk} />
       </div>
-      <div className={`${css.panel} ${css.handover}`}><HandoverView tripId={p.tripId} /></div>
-      <Received tripId={p.tripId} patientId={p.patientId} name={name} onAsk={onAsk} />
     </article>
   )
 }
@@ -180,15 +262,15 @@ function Arrival({ patient: p, fetchedAt, onAsk }: { patient: InboundPatient; fe
 function Units({ units }: { units: UnitInfo[] }) {
   const free = units.filter((u) => u.status === 'AVAILABLE').length
   return (
-    <section className={`${css.panel} ${css.units}`} aria-labelledby="units-title">
+    <section className={css.units} aria-labelledby="units-title">
       <div className={css.head}>
         <h2 id="units-title">Your units</h2>
         <span>{free} of {units.length} free</span>
       </div>
       <ul>
-        {units.map((u) => (
+        {[...units].sort((a, b) => naturalCompare(a.id, b.id)).map((u) => (
           <li key={u.id}>
-            <b>{plate(u.id)}</b>
+            <Plate id={u.id} size="sm" label={`Unit ${plate(u.id)}`} />
             <span className={u.status === 'AVAILABLE' ? css.free : ''}>{UNIT_STATE[u.status]}</span>
           </li>
         ))}
@@ -220,10 +302,10 @@ function Received({ tripId, patientId, name, onAsk }: {
   if (!asking) {
     return (
       <div className={css.foot}>
-        <Link className={css.btn} to={`patients/${encodeURIComponent(patientId)}`}>Open patient file</Link>
+        <Link className="btn-secondary" to={`patients/${encodeURIComponent(patientId)}`}>Open patient file</Link>
         {/* asking pins this patient, so a new soonest arrival cannot swap the question away */}
-        <button type="button" className={`${css.btn} ${css.primary}`} onClick={() => { onAsk(); setAsking(true) }}>
-          Patient received
+        <button type="button" className={`btn-primary ${css.receive}`} onClick={() => { onAsk(); setAsking(true) }}>
+          Confirm patient received
         </button>
       </div>
     )
@@ -235,8 +317,8 @@ function Received({ tripId, patientId, name, onAsk }: {
         <p>This ends the ambulance's trip, closes the case and frees the crew.</p>
         {problem && <p role="alert" className={css.problem}>{problem}</p>}
       </div>
-      <button type="button" className={css.btn} onClick={() => setAsking(false)}>Cancel</button>
-      <button type="button" className={`${css.btn} ${css.primary}`} disabled={busy} onClick={receive} autoFocus>
+      <button type="button" className="btn-secondary" onClick={() => setAsking(false)}>Cancel</button>
+      <button type="button" className="btn-primary" disabled={busy} onClick={receive} autoFocus>
         {busy ? 'Saving…' : 'Yes, received'}
       </button>
     </div>
@@ -285,8 +367,8 @@ function DiversionSwitch({ hospital, fetched }: { hospital: FacilityInfo; fetche
           <strong>Go on diversion?</strong>
           <span>New ambulances will go to other hospitals until you switch back.</span>
           <div className={css.confirmButtons}>
-            <button type="button" className={`${css.btn} ${css.primary}`} onClick={flip} autoFocus>Yes, go on diversion</button>
-            <button type="button" className={css.btn} onClick={() => setAsking(false)}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={flip} autoFocus>Yes, go on diversion</button>
+            <button type="button" className="btn-secondary" onClick={() => setAsking(false)}>Cancel</button>
           </div>
         </div>
       )}

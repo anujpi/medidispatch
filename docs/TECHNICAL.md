@@ -2,7 +2,7 @@
 
 The full technical write-up: architecture, how the engine decides, the API, running from the source and the tests. For what MediDispatch is and how to try it, see the [README](../README.md).
 
-**Vitals-driven emergency response.** MediDispatch watches a patient's live vital signs, turns them into a continuously updated risk score, and dispatches the right help (a nurse call, a medicine delivery, a basic or advanced ambulance) to the people who need it most, in priority order.
+**Vitals-driven emergency response.** MediDispatch watches a patient's live vital signs, turns them into a continuously updated risk score, and dispatches the right help (a nurse, a doctor, or a basic or advanced ambulance) to the people who need it most, in priority order.
 
 > **Simulation only.** MediDispatch is a learning and research prototype. It runs on **synthetic patients and synthetic vitals**. It is **not a medical device** and must never be used for real clinical or emergency decisions.
 
@@ -40,7 +40,7 @@ Monitor registered, at-risk people continuously and let **their own vitals decid
 
 - Vitals stream in from wearables (simulated in this project).
 - Each patient gets a **risk score**, recalculated whenever new data arrives, using established early-warning methods rather than invented formulas.
-- The score decides whether to do nothing, prompt the patient, call a nurse, send medicine, or send an ambulance.
+- The score decides whether to do nothing, prompt the patient, send a nurse, or send an ambulance (with a nurse and a doctor alongside for the worst cases).
 - Cases wait in a **priority queue** that re-ranks itself as patients get better or worse.
 - A **dispatch engine** matches the most urgent case to the nearest suitable unit, claims it safely so it can never be sent twice, and reacts when things go wrong (a unit that doesn't respond, a worse case appearing).
 
@@ -86,11 +86,9 @@ stateDiagram-v2
 | Risk band | Typical response |
 |---|---|
 | LOW | Keep monitoring |
-| MEDIUM | Prompt the patient / nurse tele-call |
+| MEDIUM | A nurse is sent |
 | HIGH | Basic or advanced life-support ambulance |
 | CRITICAL | Advanced life-support ambulance, highest priority, may preempt lower-priority responses |
-
-Medicine delivery is a response type for patients who need an urgent medicine rather than emergency care.
 
 ## What makes it different
 
@@ -299,7 +297,7 @@ The crews take serious patients to hospital: after their time on scene, an ambul
 
 **A live map.** The simulator also has its own map, a single page served by the service (`map.html`) that shows the city on real OpenStreetMap streets as it runs. It is a demo tool for watching the simulation, not part of the product; it asks for a sign-in like everything else. The control room in the web app is the real map.
 
-**Routing has started: Bangalore's real roads as a graph.** Today everything moves and is measured in straight lines, so the nearest ambulance "as the crow flies" can be on the wrong side of a lake. The new `dispatch-routing` module turns OpenStreetMap's road data for Bangalore (about 400,000 road points and 860,000 one-direction road pieces, one-way streets and roundabouts included) into a compact graph stored in arrays, keeps only the part where every point can be driven to and back (98.8% of it), and can snap any address to the nearest road. The fastest route on it works too, with Dijkstra's algorithm and A* written from scratch, minimising travel time rather than distance (a longer main road beats a shorter lane). On the real graph, Koramangala to Jayanagar is 3.5 km as the crow flies but 6.5 km and 8.4 minutes by road, found in about 5 ms; right across the city, Electronic City to Hebbal, takes about 50 ms. A* finds exactly Dijkstra's answer while exploring 1.7 to 2.2 times fewer junctions; a better estimate (landmarks) is planned to cut that much further. Traffic is modelled too: roads slow down by time of day on a Bangalore weekday curve (main roads at 40% of their speed at the 6 pm peak, lanes much less), incidents can jam or close an area, and an ambulance with its siren on moves faster than the traffic but never faster than is safe. Live traffic is paid data, so this is a model the router plugs into the same way. On the real graph the same Koramangala to Jayanagar trip takes 8.4 minutes at 3 am on the main roads, but 15.6 minutes at 9:30 on a different, shorter route through smaller roads (12 minutes for an ambulance), and a closed road is simply driven around. **The engine now decides by road.** The five nearest free units are re-ranked by drive time in the current traffic, so the ambulance that gets there first is sent, not the one closest as the crow flies; the first-responder check, the choice of hospital and the hospital's arrival estimate use drive times too. The engine only asks "how long from here to there?", so it still runs on straight lines in the tests and the simulator, and the service falls back to them (with a warning) if the road graph file is missing. **And the city now drives on the roads too.** The service answers "what is the way from here to there?" (`GET /api/route`), and the simulated crews ask it for every leg, to the patient, to the hospital and home, the way a crew's phone asks for navigation. Each unit drives its route at the route's own pace, so it arrives when the service's estimate said it would. The map draws the road still ahead of each unit, shrinking as it drives. Jams and closures can be added and removed while the city runs (`/api/incidents`); the map shows them as circles, and routes planned from then on go round them (a unit already on its way keeps its route for now).
+**Routing: Bangalore's real roads as a graph.** Without roads, everything would be measured in straight lines, so the nearest ambulance "as the crow flies" can be on the wrong side of a lake. The `dispatch-routing` module turns OpenStreetMap's road data for Bangalore (about 400,000 road points and 860,000 one-direction road pieces, one-way streets and roundabouts included) into a compact graph stored in arrays, keeps only the part where every point can be driven to and back (98.8% of it), and can snap any address to the nearest road. The fastest route on it works too, with Dijkstra's algorithm and A* written from scratch, minimising travel time rather than distance (a longer main road beats a shorter lane). On the real graph, Koramangala to Jayanagar is 3.5 km as the crow flies but 6.5 km and 8.4 minutes by road, found in about 5 ms; right across the city, Electronic City to Hebbal, takes about 50 ms. A* finds exactly Dijkstra's answer while exploring 1.7 to 2.2 times fewer junctions; a better estimate (landmarks) is planned to cut that much further. Traffic is modelled too: roads slow down by time of day on a Bangalore weekday curve (main roads at 40% of their speed at the 6 pm peak, lanes much less), incidents can jam or close an area, and an ambulance with its siren on moves faster than the traffic but never faster than is safe. Live traffic is paid data, so this is a model the router plugs into the same way. On the real graph the same Koramangala to Jayanagar trip takes 8.4 minutes at 3 am on the main roads, but 15.6 minutes at 9:30 on a different, shorter route through smaller roads (12 minutes for an ambulance), and a closed road is simply driven around. **The engine now decides by road.** The five nearest free units are re-ranked by drive time in the current traffic, so the ambulance that gets there first is sent, not the one closest as the crow flies; the first-responder check, the choice of hospital and the hospital's arrival estimate use drive times too. The engine only asks "how long from here to there?", so it still runs on straight lines in the tests and the simulator, and the service falls back to them (with a warning) if the road graph file is missing. **And the city now drives on the roads too.** The service answers "what is the way from here to there?" (`GET /api/route`), and the simulated crews ask it for every leg, to the patient, to the hospital and home, the way a crew's phone asks for navigation. Each unit drives its route at the route's own pace, so it arrives when the service's estimate said it would. The map draws the road still ahead of each unit, shrinking as it drives. Jams and closures can be added and removed while the city runs (`/api/incidents`); the map shows them as circles, and routes planned from then on go round them (a unit already on its way keeps its route for now).
 
 **The web app.** A React + TypeScript app in `web/` has a landing page, sign-in, sign-up and four faces: control room, crew, hospital and member. Colour is kept for urgency and alarms, so a critical patient waiting for a unit stands out at a glance. Every face has a dark and a day look (Light, Dark or Same as phone).
 
@@ -475,20 +473,25 @@ cd medidispatch
 mvn test
 ```
 
-The service starts with `DispatchServiceApplication` in `dispatch-service` and listens on port 8080, for example:
+The service starts with `DispatchServiceApplication` in `dispatch-service` and listens on port 8080. Every call under `/api` needs a token, so first sign in as the control room (the demo code must be set on the service, for example `MEDIDISPATCH_DEMO_CODE=246810`; see "Logging in" below). A unit also needs a base (a facility that exists) and a driver:
 
 ```bash
-curl -X POST localhost:8080/api/units -H "Content-Type: application/json" \
-     -d '{"id":"u1","type":"NURSE","position":{"latitude":28.62,"longitude":77.21}}'
+curl -X POST localhost:8080/api/auth/code -H "Content-Type: application/json" -d '{"phone":"+91 98450 12345"}'
+TOKEN=$(curl -s -X POST localhost:8080/api/auth/token -H "Content-Type: application/json" \
+     -d '{"phone":"+91 98450 12345","code":"246810"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
+curl -X POST localhost:8080/api/facilities -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"id":"clinic-1","name":"Test Clinic","kind":"CLINIC","position":{"latitude":28.62,"longitude":77.21},"phone":"+91 11 4000 0001"}'
+curl -X POST localhost:8080/api/units -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"id":"u1","type":"NURSE","position":{"latitude":28.62,"longitude":77.21},"baseId":"clinic-1","driver":{"name":"Asha Nair","phone":"+91 98450 11111"}}'
 ```
 
 To watch the live feed, keep this running in a terminal (`-N` prints data as it arrives; on Windows type `curl.exe`, since `curl` in PowerShell is a different command):
 
 ```bash
-curl -N localhost:8080/api/live
+curl -N localhost:8080/api/live -H "Authorization: Bearer $TOKEN"
 ```
 
-A local database (Postgres with PostGIS and TimescaleDB) starts with `docker compose up -d db` (port 5433 on your machine, so it does not clash with a locally installed Postgres on 5432; database, user and password are all `medidispatch`; `docker compose down -v` wipes it). Start it before the service: the service connects at startup and Flyway brings the schema up to date (on a server, set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` instead). Everything is stored there, so the service can be restarted without losing anything. The quickest way to see it work is the live simulator window: run `SimulatorLauncher` in `dispatch-sim-fx` (in IntelliJ, press the run button next to `main`, or `mvn javafx:run` inside `dispatch-sim-fx` after `mvn install` at the root). Run `SimulatorLauncher`, not `SimulatorApp`: starting JavaFX through a plain `main` avoids the "JavaFX runtime components are missing" check.
+A local database (Postgres with PostGIS and TimescaleDB) starts with `docker compose up -d db` (port 5433 on your machine, so it does not clash with a locally installed Postgres on 5432; database, user and password are all `medidispatch`; `docker compose down -v` wipes it). Start it before the service: the service connects at startup and Flyway brings the schema up to date (on a server, set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` instead). Everything is stored there, so the service can be restarted without losing anything. The other way to watch it is the live simulator window (it runs the engine in memory, without the service): run `SimulatorLauncher` in `dispatch-sim-fx` (in IntelliJ, press the run button next to `main`, or `mvn javafx:run` inside `dispatch-sim-fx` after `mvn install` at the root). Run `SimulatorLauncher`, not `SimulatorApp`: starting JavaFX through a plain `main` avoids the "JavaFX runtime components are missing" check.
 
 To run the Bangalore city against the real service: start the database (`docker compose up -d db`), set the same login environment variables on both the service and the simulator (in IntelliJ, Run, Edit Configurations, Environment variables: `MEDIDISPATCH_DEMO_CODE=246810;MEDIDISPATCH_OPERATOR=+91 98450 12345`; any 6 digits will do, as long as both match), start the service (`DispatchServiceApplication`), then run `HttpSimulatorMain` in `dispatch-sim` (optional arguments: the service address, default `http://localhost:8080`, and the speed, default 10). In IntelliJ, reload the Maven projects once first (the simulator uses Jackson), and use the run configuration's Program arguments for the speed (for example `http://localhost:8080 30`). It prints a status line every 10 seconds; at speed 10 the first patient reaches a hospital after about four or five minutes. While it runs, type a command in its console (in IntelliJ, the Run window) and press Enter: a number from 1 to 300 sets the speed, `p` pauses (the service keeps real time, so crews on a trip time out after about 30 seconds), `r` resumes, `s` prints the status and `q` quits. Every API call now needs a login token (see "Logging in" below), so `curl` needs `-H "Authorization: Bearer <token>"`: `curl.exe -N localhost:8080/api/live` shows the live picture, `curl.exe localhost:8080/api/facilities/blr-h-jayanagar/units` a hospital's fleet, and `curl.exe localhost:8080/api/facilities/blr-h-jayanagar/inbound` its pre-alert, with the ETA counting down. Running it again carries on with the same city (fixed seed): nothing is registered twice, cases and readings are kept, units left offline are put back in service and patients left on the way to hospital are handed over. A database holding a different city is refused; to start afresh, `docker compose down -v`, then `docker compose up -d db`, then restart the service. To watch it, open the control room in the web app. To close a road while it runs: `curl.exe -X POST localhost:8080/api/incidents -H "Content-Type: application/json" -d '{\"id\":\"silk-board\",\"position\":{\"latitude\":12.917,\"longitude\":77.623},\"radiusMetres\":300,\"speedFactor\":0}'` (a speed factor between 0 and 1 makes a jam instead; `curl.exe -X DELETE localhost:8080/api/incidents/silk-board` reopens it).
 
@@ -606,11 +609,11 @@ medidispatch/
 
 ## Testing
 
-Every component is covered by tests, including:
+About 1,200 Java test methods (more once parameterised cases are counted) and about 220 web tests; run them with `mvn test` (Docker must be running) and `npm test` in `web/`. Every component is covered, including:
 
 - exhaustive state-machine tables (every legal and illegal transition),
 - boundary and edge cases for validation and scoring,
-- a **concurrency test**: 100 threads race to claim one ambulance, and exactly one wins,
+- **concurrency tests**: 100 threads race to claim one ambulance in memory, and 20 threads on separate connections do the same against a real Postgres; exactly one wins each time,
 - scenario tests for the dispatcher (priority ordering, wrong unit types, units out of range, fallback when a unit is already claimed, retry when none is available),
 - a full-lifecycle test that runs a reading all the way to a closed case and a reused ambulance, and asserts the exact ordered list of events,
 - "nothing happens" tests: repeating an assessment, or attempting an illegal move, changes no state and publishes no events,

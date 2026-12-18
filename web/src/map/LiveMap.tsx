@@ -22,6 +22,8 @@ interface Spot {
   html?: string
   /** words beside the marker, set as text */
   label?: string
+  /** the label is a unit id: drawn like its number plate */
+  plate?: boolean
   z: number
 }
 
@@ -139,7 +141,7 @@ export function LiveMap({ snapshot, selectedCaseId, onSelectCase, onHover, candi
       <button type="button" className={css.city} onClick={() => drawn.current && fitAll(drawn.current)}>
         <Maximize size={14} aria-hidden="true" />City
       </button>
-      <details className={css.key}>
+      <details className={css.key} open={window.matchMedia?.('(min-width: 1100px)').matches || undefined}>
         <summary>Key</summary>
         <ul>
           <li><span className={`${css.facility} ${css.keyCross}`}><svg viewBox="0 0 16 16"><path d="M5.5 1h5v4.5H15v5h-4.5V15h-5v-4.5H1v-5h4.5z" /></svg></span>Hospital</li>
@@ -149,6 +151,8 @@ export function LiveMap({ snapshot, selectedCaseId, onSelectCase, onHover, candi
           <li><span className={`${css.case} ${css.CRITICAL} ${css.keyDot}`}><Shape band="CRITICAL" /></span>Critical patient</li>
           <li><span className={`${css.case} ${css.HIGH} ${css.keyDot}`}><Shape band="HIGH" /></span>High</li>
           <li><span className={`${css.case} ${css.MEDIUM} ${css.keyDot}`}><Shape band="MEDIUM" /></span>Medium</li>
+          <li><span className={`${css.case} ${css.LOW} ${css.keyDot}`}><Shape band="LOW" /></span>Low</li>
+          <li><b className={`${css.label} ${css.plateLabel} ${css.keyPlate}`}>ALS 4</b>Ambulance or crew</li>
           <li><span className={`${css.case} ${css.HIGH} ${css.keyDot} ${css.keyRing}`} />Ring: waiting for a unit</li>
           <li><span className={`${css.keyDot} ${css.keyClosed}`} />Road closed</li>
           <li><span className={`${css.keyDot} ${css.keySlow}`} />Traffic jam</li>
@@ -200,7 +204,7 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
     caseSpots.push({
       id: c.id, at: [c.latitude, c.longitude], size: selected ? 24 : 18,
       html: `<svg viewBox="-12 -12 24 24"><path d="${SHAPE[c.band]}"/></svg>`,
-      label: selected || c.status === 'ALERTED' ? c.patientName ?? c.patientId : undefined,
+      label: selected || c.status === 'ALERTED' ? `${c.patientName ?? c.patientId}, ${BAND[c.band]}` : undefined,
       z: (selected ? 2000 : 1000) + (c.band === 'CRITICAL' ? 100 : 0),
       look: `${css.case} ${css[c.band]} ${c.status === 'ALERTED' ? css.waiting : ''} ${selected ? css.selected : ''}`,
       tip: `${c.patientName ?? c.patientId}, ${BAND[c.band]}`,
@@ -216,7 +220,7 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
     const state = u.status === 'ASSIGNED' ? css.busy : u.status === 'OFFLINE' ? css.offline : ''
     unitSpots.push({
       id: u.id, at: [u.latitude, u.longitude], size: 12, z: 500, look: `${css.unit} ${state}`,
-      label: u.status === 'AVAILABLE' ? undefined : plate(u.id),
+      label: u.status === 'AVAILABLE' ? undefined : plate(u.id), plate: true,
       tip: `${plate(u.id)}, ${UNIT_TYPE[u.type]}`,
     })
   }
@@ -365,7 +369,7 @@ function icon(spot: Spot): L.DivIcon {
   inside.innerHTML = spot.html ?? ''          // our own shapes only
   if (spot.label) {
     const label = document.createElement('b')
-    label.className = css.label
+    label.className = spot.plate ? `${css.label} ${css.plateLabel}` : css.label
     label.textContent = spot.label
     inside.append(label)
   }

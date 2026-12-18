@@ -31,11 +31,22 @@ import java.util.List;
  * @param trip          the trip it is on now, or null if it is free
  * @param tripsToday    how many trips it was given since midnight in Bangalore
  * @param lastProblem   its newest trip in the last 30 days that FAILED or TIMED_OUT, or null
+ * @param driverPhone   the number the crew signs in with; the controller fills it in for the control room only,
+ *                      it is null for everyone else
  */
 public record UnitCard(String id, ResourceType type, ResourceStatus status, double latitude, double longitude,
                        Instant lastSeenAt, String baseId, String baseName, String vehicleNumber, String connectLine,
                        List<UnitProfile.StaffMember> staff, List<String> equipment, Trip trip, int tripsToday,
-                       JdbcUnitHistory.Problem lastProblem) {
+                       JdbcUnitHistory.Problem lastProblem, String driverPhone) {
+
+    /**
+     * @param phone the driver's sign-in number
+     * @return a copy of this card that carries it
+     */
+    public UnitCard withDriverPhone(String phone) {
+        return new UnitCard(id, type, status, latitude, longitude, lastSeenAt, baseId, baseName, vehicleNumber,
+                connectLine, staff, equipment, trip, tripsToday, lastProblem, phone);
+    }
 
     /**
      * The trip the unit is on now.

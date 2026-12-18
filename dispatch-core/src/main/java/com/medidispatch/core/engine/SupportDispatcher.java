@@ -136,7 +136,7 @@ public class SupportDispatcher {
 
         Resource primaryUnit = resources.findById(primary.resourceId())
                 .orElseThrow(() -> new IllegalStateException("Unit " + primary.resourceId() + " not found"));
-        Location where = patient.location();
+        Location where = c.whereIs(patient);
         double primaryKm = where.distanceKmTo(primaryUnit.location());
         double primarySeconds = secondsTo(primaryUnit.location(), where);
         for (ResourceType type : plan.supportTypes()) {

@@ -1,4 +1,5 @@
 import { getJson } from '../api/client'
+import { NO_ALLERGIES } from '../labels'
 import type { MedicalRecordInfo } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import css from './record.module.css'
@@ -38,7 +39,7 @@ export function PatientRecord({ patientId, reports, noAllergies }: {
       {!noAllergies && <>
       <dt>Allergies</dt>
       <dd>
-        {r.allergies.length === 0 && <span className={css.none}>None recorded</span>}
+        {r.allergies.length === 0 && <span className={css.none}>{NO_ALLERGIES}</span>}
         {r.allergies.length > 0 && (
           <ul className={css.allergies}>
             {r.allergies.map((a) => (

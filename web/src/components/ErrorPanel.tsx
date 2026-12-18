@@ -11,7 +11,11 @@ import styles from './components.module.css'
  * @param notFound what to say for a 404, for example 'No hospital with the id "blr-h-x"'
  * @param home on a member screen, their Home: a 404 then reads in plain words with a way back, not about ids
  */
-export function ErrorPanel({ error, notFound, home }: { error: ApiError; notFound?: string; home?: string }) {
+export function ErrorPanel({ error, notFound, home, onRetry }: {
+  error: ApiError; notFound?: string; home?: string
+  /** a Try again button, for a failure that may pass (never for "closed to you" or "not found") */
+  onRetry?: () => void
+}) {
   let title: string
   let detail: string
   if (error.unreachable) {
@@ -27,7 +31,7 @@ export function ErrorPanel({ error, notFound, home }: { error: ApiError; notFoun
     detail = 'It may have been removed, or the link is old.'
   } else if (error.status === 404) {
     title = notFound ?? 'Not found'
-    detail = 'Check the id in the address.'
+    detail = 'It may have been removed, or the link is old.'
   } else {
     title = "That didn't work"
     detail = error.message
@@ -38,6 +42,9 @@ export function ErrorPanel({ error, notFound, home }: { error: ApiError; notFoun
       <div>
         <strong>{title}</strong>
         <p>{detail}</p>
+        {onRetry && (error.unreachable || (error.status !== 403 && error.status !== 404)) && (
+          <button type="button" className={`btn-secondary ${styles.errorRetry}`} onClick={onRetry}>Try again</button>
+        )}
         {home && error.status === 404 && <Link to={home} className={styles.errorHome}>Go to Home</Link>}
       </div>
     </div>

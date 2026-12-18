@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ChevronLeft, CircleAlert, Phone } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ChevronLeft, Phone } from 'lucide-react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, postJson, problemText } from '../api/client'
 import { currentSession, forgetExpired, homeFor, saveSession, sessionExpired, type Session } from '../api/auth'
 import { authConfig, codeSignIn, googleSignIn, passwordSignIn } from '../api/signIn'
-import { Bindu } from '../components/bindu/Bindu'
+import { Bindu, type BinduPose } from '../components/bindu/Bindu'
+import { Plate } from '../components/Plate'
 import { PasswordInput } from '../components/PasswordInput'
 import { EMERGENCY_NUMBER } from '../member/emergency'
 import { GoogleButton } from './GoogleButton'
@@ -74,7 +75,7 @@ export function LoginPage() {
       arrive(await passwordSignIn(identifier.trim(), password, remember))
     } catch (e) {
       setProblem(e instanceof ApiError && e.status === 401
-        ? "Those sign-in details don't match. Try again, or use a code instead."
+        ? "That number and password don't match. Try again, or get a sign-in code."
         : problemText(e))
       setBusy(false)
     }
@@ -128,18 +129,20 @@ export function LoginPage() {
 
   if (expired) {
     return (
-      <main className={css.page}>
+      <Shell pose="driver">
         <div className={css.intro}>
           <h1>You're signed out</h1>
           <p>Sign in again to hold for help. In an emergency you can still call {EMERGENCY_NUMBER}.</p>
         </div>
         <div className={css.bottom}>
-          <a href={`tel:${EMERGENCY_NUMBER}`} className={css.call}><Phone size={22} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
-          <button type="button" className={css.primary} onClick={() => { forgetExpired(); setExpired(false) }}>
+          <a href={`tel:${EMERGENCY_NUMBER}`} className={`btn-help ${css.wide}`}>
+            <Phone size={22} aria-hidden="true" />Call {EMERGENCY_NUMBER}
+          </a>
+          <button type="button" className={`btn-primary ${css.wide}`} onClick={() => { forgetExpired(); setExpired(false) }}>
             Sign in to ask for help here
           </button>
         </div>
-      </main>
+      </Shell>
     )
   }
 
@@ -150,41 +153,37 @@ export function LoginPage() {
     </label>
   )
   const problemLine = problem && (
-    <p id="login-problem" role="alert" className={css.problem}><CircleAlert size={16} aria-hidden="true" />{problem}</p>
+    <p id="login-problem" role="alert" className={css.problem}>{problem}</p>
   )
-  const intro = (
-    <>
-      <Link to="/" className={css.mascot} aria-label="MediDispatch home"><Bindu pose="wave" size={96} /></Link>
-      <h1 className={css.hero}>Help that comes before you call</h1>
-    </>
-  )
+  const intro = <h1 className={css.hero}>Help that comes before you call.</h1>
+  // she scratches her head when something went wrong: small, off to the side, never red
+  const pose: BinduPose = problem ? 'scratch' : 'wave'
 
   return (
-    <main className={css.page}>
+    <Shell pose={pose}>
       {step === 'password' && (
         <form className={`${css.form} ${css.centred}`} onSubmit={withPassword} noValidate>
           {intro}
           <p className={css.lead}>{staff
             ? 'Staff sign in with a password, or with a code sent to the number your hospital or ambulance service gave us.'
-            : "We watch your band's readings. If they turn bad, an ambulance is sent by itself."}</p>
+            : 'If your readings turn dangerous, we send an ambulance and tell you first.'}</p>
           <div className={css.field}>
-            <label htmlFor="identifier">Phone, username or email</label>
+            <label htmlFor="identifier">Phone number or username</label>
             <div className={css.phone}>
               <input id="identifier" autoComplete="username" autoCapitalize="none" spellCheck={false}
                      value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
             </div>
           </div>
           <PasswordInput id="password" label="Password" autoComplete="current-password" value={password}
-                         onChange={setPassword} />
-          {keep}
+                         onChange={setPassword} invalid={problem !== null} describedBy={problem ? 'login-problem' : undefined} />
           {problemLine}
-          <button type="submit" className={css.primary} disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
-          <button type="button" className={css.secondary} onClick={() => toStep('phone')}>Use a code instead</button>
+          <button type="button" className={css.link} onClick={() => toStep('phone')}>Get a sign-in code</button>
+          {keep}
+          <button type="submit" className={`btn-primary ${css.wide}`} disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
           {clientId && <GoogleButton clientId={clientId} onCredential={withGoogle} />}
-          <p className={css.note}>Forgot your password? Sign in with a code, then set a new one in Settings.</p>
           {!staff && (
             <p className={css.note}>
-              New here? <button type="button" className={css.link} onClick={() => toStep('phone', true)}>Create account</button>
+              New here? <button type="button" className={css.link} onClick={() => toStep('phone', true)}>Create an account</button>
             </p>
           )}
         </form>
@@ -208,8 +207,8 @@ export function LoginPage() {
           </div>
           {keep}
           {problemLine}
-          <button type="submit" className={css.primary} disabled={busy}>{busy ? 'Sending' : 'Send me a code'}</button>
-          <button type="button" className={css.secondary} onClick={() => { setLinking(null); toStep('password') }}>
+          <button type="submit" className={`btn-primary ${css.wide}`} disabled={busy}>{busy ? 'Sending' : 'Send me a code'}</button>
+          <button type="button" className={`btn-secondary ${css.wide}`} onClick={() => { setLinking(null); toStep('password') }}>
             Use a password instead
           </button>
           {!staff && <p className={css.note}>New here? The same code makes your account.</p>}
@@ -229,6 +228,39 @@ export function LoginPage() {
       )}
       {/* someone in trouble may land here signed out: the way to help is one tap, on both steps */}
       <a href={`tel:${EMERGENCY_NUMBER}`} className={css.sos}><Phone size={14} aria-hidden="true" />Emergency? Call {EMERGENCY_NUMBER}</a>
+    </Shell>
+  )
+}
+
+/**
+ * The page around every step (boards SignIn and SignInPhone): the wordmark (a link back to the landing page), the step
+ * itself on the left, and on a wide screen the same road scene as the landing page on the right, with Bindu driving ALS 3.
+ */
+function Shell({ pose, children }: { pose: BinduPose; children: ReactNode }) {
+  return (
+    <main className={css.page}>
+      <div className={css.left}>
+        <div className={css.head}>
+          <Link to="/" className={css.brand} aria-label="MediDispatch home">MediDispatch</Link>
+          <Bindu pose={pose} size={64} className={css.corner} />
+        </div>
+        {children}
+      </div>
+      <aside className={css.scene} aria-hidden="true">
+        <div className={css.signboard}>
+          <div className={css.board}>
+            <span>Asha's home</span>
+            <b className="display">6 min</b>
+            <small>ALS 3 is on its way</small>
+          </div>
+          <i className={css.post} />
+        </div>
+        <div className={css.road} />
+        <div className={css.rig}>
+          <Bindu pose={pose === 'wave' ? 'driver' : pose} size={112} />
+          <span className={css.plate}><Plate id="als 3" size="lg" /></span>
+        </div>
+      </aside>
     </main>
   )
 }
@@ -291,7 +323,7 @@ function CodeStep({ phone, busy, problem, onSubmit, onChangeNumber, onResend }: 
           <div className={css.boxes} aria-hidden="true">{boxes}</div>
         </div>
       </div>
-      {problem && <p id="code-problem" role="alert" className={css.problem}><CircleAlert size={16} aria-hidden="true" />{problem}</p>}
+      {problem && <p id="code-problem" role="alert" className={css.problem}>{problem}</p>}
       {left > 0
         ? <span className={css.countdown}>Send a new code in <b>{left} s</b></span>
         : <button type="button" className={css.link} onClick={() => { setLeft(RESEND_SECONDS); setCode(''); onResend() }}>
@@ -306,7 +338,7 @@ function CodeStep({ phone, busy, problem, onSubmit, onChangeNumber, onResend }: 
           <li>Changed your number? Sign in with the new one and make a new account; moving your old one over comes later.</li>
         </ul>
       </details>
-      <button type="submit" className={`${css.primary} ${css.foot}`} disabled={busy || code.length < CODE_LENGTH}>
+      <button type="submit" className={`btn-primary ${css.wide} ${css.foot}`} disabled={busy || code.length < CODE_LENGTH}>
         {busy ? 'Signing in' : 'Continue'}
       </button>
     </form>

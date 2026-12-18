@@ -7,6 +7,7 @@ import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch } from '../test/fakes'
 import { COUNTDOWN_SECONDS } from './CountdownPage'
 import { HOLD_MS } from './useHold'
+import { FROM_HOLD } from './emergency'
 
 const PATIENT = { token: 'pat', role: 'PATIENT', facilityId: null, unitId: null, patientId: 'm-1',
   expiresAt: '2999-01-01T00:00:00Z' } as const
@@ -18,7 +19,7 @@ const COMING: HelpInfo = { caseId: 'c-1', status: 'RESPONDING', band: 'HIGH', as
   connectLine: '+91 80 4700 2031', at: '2026-12-05T20:00:00Z' }
 
 function openAt(path: string) {
-  return render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>)
+  return render(<MemoryRouter initialEntries={[{ pathname: path, state: FROM_HOLD }]}><AppRoutes /></MemoryRouter>)
 }
 
 function noGps() {
@@ -37,6 +38,7 @@ describe('asking for help', () => {
   it('holding the button starts the countdown; letting go early does nothing', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/vitals?hours=1': [200, []] }))
     openAt('/patient/m-1')
+    await screen.findByRole('heading', { level: 1, name: /Asha/ })         // Home has loaded: its own hold button is there
     const [hold] = await screen.findAllByRole('button', { name: 'Hold for help' })     // Home's big one, then the dock's
 
     vi.useFakeTimers()
@@ -49,6 +51,15 @@ describe('asking for help', () => {
     fireEvent.pointerDown(hold)
     act(() => { vi.advanceTimersByTime(HOLD_MS) })
     expect(screen.getByText('Sending help in')).toBeInTheDocument()
+  })
+
+  it('opening /sos without a hold (a typed address, a reload) goes home and sends nothing', async () => {
+    const fetch = fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/vitals?hours=1': [200, []] })
+    vi.stubGlobal('fetch', fetch)
+    render(<MemoryRouter initialEntries={['/patient/m-1/sos']}><AppRoutes /></MemoryRouter>)
+    expect((await screen.findAllByRole('button', { name: 'Hold for help' })).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Sending help in')).not.toBeInTheDocument()
+    expect(fetch.mock.calls.some((c) => String(c[0]) === '/api/me/help')).toBe(false)
   })
 
   it('cancelling the countdown sends nothing', async () => {
@@ -249,5 +260,27 @@ describe('help is coming', () => {
 
     expect(await screen.findByRole('heading', { name: 'The crew is with you' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: "I'm all right, cancel help" })).not.toBeInTheDocument()
+  })
+})
+
+describe('hold for help, without a pointer', () => {
+  it('a screen reader activation opens an in-page confirm, never window.confirm; only Yes counts as held', async () => {
+    const { renderHook, act } = await import('@testing-library/react')
+    const { useHold } = await import('./useHold')
+    const held = vi.fn()
+    const asked = vi.spyOn(window, 'confirm')
+    const { result } = renderHook(() => useHold(held))
+    act(() => result.current.handlers.onClick({ detail: 0 } as never))
+    expect(result.current.confirming).toBe(true)
+    expect(held).not.toHaveBeenCalled()
+    act(() => result.current.dismiss())
+    expect(result.current.confirming).toBe(false)
+    act(() => result.current.handlers.onClick({ detail: 0 } as never))
+    act(() => result.current.confirm())
+    expect(held).toHaveBeenCalledTimes(1)
+    act(() => result.current.handlers.onClick({ detail: 1 } as never))     // a plain tap never counts
+    expect(result.current.confirming).toBe(false)
+    expect(held).toHaveBeenCalledTimes(1)
+    expect(asked).not.toHaveBeenCalled()
   })
 })

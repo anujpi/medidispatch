@@ -4,7 +4,9 @@ import { useSearchParams } from 'react-router'
 import { getJson, postJson } from '../api/client'
 import type { LiveSnapshot, ResourceType, UnitCard, UnitInfo, UnitStatus } from '../api/types'
 import { usePolling } from '../api/usePolling'
-import { STAFF_ROLE, TRIP_STATUS, UNIT_TYPE, clockTime, plate, telLink } from '../labels'
+import { STAFF_ROLE, TRIP_STATUS, UNIT_TYPE, clockTime, naturalCompare, plate, telLink } from '../labels'
+import { Bindu } from '../components/bindu/Bindu'
+import { Plate } from '../components/Plate'
 import { useControl } from './context'
 import css from './control.module.css'
 import { useCall } from './useCall'
@@ -70,7 +72,7 @@ export function FleetPage() {
                 <th scope="col">On now, or waiting at</th></tr>
             </thead>
             {GROUPS.map(([type, title]) => {
-              const rows = shown.filter((u) => u.type === type).sort((a, b) => RANK[a.status] - RANK[b.status])
+              const rows = shown.filter((u) => u.type === type).sort((a, b) => RANK[a.status] - RANK[b.status] || naturalCompare(a.id, b.id))
               if (rows.length === 0) return null
               const all = snapshot.units.filter((u) => u.type === type)
               return (
@@ -83,9 +85,9 @@ export function FleetPage() {
                   </tr>
                   {rows.map((u) => (
                     <tr key={u.id} className={u.id === picked ? css.pickedRow : ''} onClick={() => setPicked(u.id)}>
-                      <td><button type="button" className={css.name} aria-pressed={u.id === picked}>{plate(u.id)}</button></td>
+                      <td><button type="button" className={css.name} aria-pressed={u.id === picked} aria-label={plate(u.id)}><Plate id={u.id} size="sm" /></button></td>
                       <td>{u.driverName}</td>
-                      <td><i className={css.dot} data-status={u.status} aria-hidden="true" />{STATUS[u.status]}</td>
+                      <td className={css.status}><i className={css.dot} data-status={u.status} aria-hidden="true" />{STATUS[u.status]}</td>
                       <td>{onNow(snapshot, u)}</td>
                     </tr>
                   ))}
@@ -98,8 +100,13 @@ export function FleetPage() {
       {unit && !panel
         ? <UnitPane key={unit.id} unit={unit} snapshot={snapshot} stale={stale}
                     onService={() => open({ kind: 'service', unitId: unit.id })} />
-        : <aside className={`${css.pane} ${css.right}`} aria-label="Unit">
-            <p className={css.soft}>Pick a unit to see its crew, vehicle and number.</p>
+        : <aside className={`${css.pane} ${css.right} ${css.emptyDetail}`} aria-label="Unit">
+            <div>
+              <Bindu pose="driver" size={96} />
+              <h2>Pick a unit</h2>
+              <p>Pick a unit to see its crew, vehicle and number, and the trip it is on.</p>
+              <p className={css.hint}>Tap Bindu: she honks the horn.</p>
+            </div>
           </aside>}
     </div>
   )
@@ -128,7 +135,7 @@ function UnitPane({ unit, snapshot, stale, onService }: {
   return (
     <aside className={`${css.pane} ${css.right}`} aria-labelledby="unit-title">
       <div className={css.titleRow}>
-        <h2 id="unit-title">{plate(unit.id)}</h2>
+        <h2 id="unit-title"><Plate id={unit.id} size="lg" label={plate(unit.id)} /></h2>
         <span className={css.plain}>{STATUS[unit.status]}</span>
         <span className={css.soft}>{UNIT_TYPE[unit.type]}</span>
       </div>
@@ -148,6 +155,7 @@ function UnitPane({ unit, snapshot, stale, onService }: {
               <div><dt>Vehicle</dt><dd>{data.vehicleNumber ?? 'Not on record'}</dd></div>
               <div><dt>Based at</dt><dd>{data.baseName ?? 'Not on record'}</dd></div>
               <div><dt>Last seen</dt><dd>{unit.lastSeenAt ? clockTime(unit.lastSeenAt) : 'Never'}</dd></div>
+              {data.driverPhone && <div><dt>Crew sign-in</dt><dd>{data.driverPhone}</dd></div>}
               <div><dt>Trips today</dt><dd>{data.tripsToday}</dd></div>
             </dl>
             <h3>On board</h3>

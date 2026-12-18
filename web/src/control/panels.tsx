@@ -7,6 +7,7 @@ import { usePolling } from '../api/usePolling'
 import { tripsOf } from '../api/trips'
 import { BAND, UNIT_TYPE, ageSex, plate, telLink, waitText } from '../labels'
 import { Address, Calls } from './caseParts'
+import { Plate } from '../components/Plate'
 import css from './control.module.css'
 import { autoReason, candidates, primaryOf, type Candidate } from './recommend'
 import { useCall } from './useCall'
@@ -161,7 +162,7 @@ function Pick({ n, one, openCase, snapshot, on, onPick }: {
              aria-label={`${plate(u.id)}, ${UNIT_TYPE[u.type]}`} />
       <span className={css.pin} aria-hidden="true">{n}</span>
       <span>
-        <b>{plate(u.id)}</b> <span className={css.soft}>{UNIT_TYPE[u.type]}</span>
+        <Plate id={u.id} size="sm" /> <span className={css.soft}>{UNIT_TYPE[u.type]}</span>
         <small>{base ? `Based at ${base.name}` : u.driverName}</small>
       </span>
       <span className={css.far}><b>{minutes === null ? '…' : `${minutes} min`}</b><small>{one.km.toFixed(1)} km</small></span>
@@ -186,7 +187,7 @@ export function CancelPanel({ snapshot, openCase: c, stale, onClose }: {
       <Calls openCase={c} />
       {trips.length > 0 && <h3>Cancelling frees these units</h3>}
       <ul className={css.plainList}>
-        {trips.map((t) => <li key={t.id} className={css.box}><b>{plate(t.unitId)}</b></li>)}
+        {trips.map((t) => <li key={t.id} className={css.box}><Plate id={t.unitId} size="sm" /></li>)}
       </ul>
       <Reason title="Reason, needed to cancel" chips={['False alarm', 'Already in other care', 'Declined']}
               value={reason} onChange={setReason} />

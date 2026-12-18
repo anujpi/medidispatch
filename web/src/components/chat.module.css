@@ -1,7 +1,7 @@
 /* The case chat (ChatPanel): bubbles, the app's grey lines, quick replies and the message box. Tokens only, so the
    three themes hold. Motion: new lines rise in, quick replies press in; both off under reduced motion. */
 
-.chat { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--bg); }
+.chat { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--ground); }
 
 .thread {
   flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: var(--s4); list-style: none;
@@ -11,7 +11,7 @@
 
 .mine {
   align-self: flex-end; max-width: 78%; padding: 10px 12px; border-radius: 16px 16px 4px 16px;
-  background: var(--accent); color: var(--on-accent); font-size: var(--fs-md); line-height: 1.4;
+  background: var(--primary); color: var(--on-primary); font-size: var(--fs-3); line-height: 1.4;
 }
 .mine[data-pending] { opacity: .6; }
 
@@ -19,21 +19,21 @@
 .theirs > div { display: grid; gap: 2px; }
 .theirs p {
   margin: 0; padding: 10px 12px; border-radius: 16px 16px 16px 4px; background: var(--surface);
-  border: 1px solid var(--line); font-size: var(--fs-md); line-height: 1.4; color: var(--text);
+  border: 1px solid var(--line); font-size: var(--fs-3); line-height: 1.4; color: var(--text-1);
 }
-.theirs[data-urgent] p { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 10%, var(--surface)); }
-.theirs[data-urgent] .who { color: var(--critical-ink); font-weight: 600; }
-.who { font-size: var(--fs-xs); color: var(--muted); }
+.theirs[data-urgent] p { border-color: var(--crit); background: color-mix(in srgb, var(--crit) 10%, var(--surface)); }
+.theirs[data-urgent] .who { color: var(--crit); font-weight: 600; }
+.who { font-size: var(--fs-1); color: var(--text-3); }
 
 .avatar {
   width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center;
-  font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--text-2);
+  font-size: 11px; font-weight: 700; background: var(--raised); color: var(--text-2);
 }
-.avatar[data-role="CREW"] { background: color-mix(in srgb, var(--link) 15%, var(--surface)); color: var(--link); }
-.avatar[data-role="CONTROL"] { background: color-mix(in srgb, var(--ok) 15%, var(--surface)); color: var(--ok-ink); }
+.avatar[data-role="CREW"] { background: color-mix(in srgb, var(--road) 15%, var(--surface)); color: var(--road); }
+.avatar[data-role="CONTROL"] { background: color-mix(in srgb, var(--low) 15%, var(--surface)); color: var(--low); }
 
 .event {
-  align-self: center; font-size: var(--fs-xs); color: var(--muted); background: var(--surface-2);
+  align-self: center; font-size: var(--fs-1); color: var(--text-3); background: var(--raised);
   padding: 4px 10px; border-radius: 10px; text-align: center;
 }
 .eventTime { margin-right: 8px; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -45,7 +45,7 @@
 .quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick button {
   height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line-strong);
-  background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer;
+  background: transparent; color: var(--text-1); font: inherit; font-size: var(--fs-2); cursor: pointer;
   transition: transform .15s;
 }
 .quick button:active { transform: scale(.96); }
@@ -54,18 +54,18 @@
 .row { display: flex; gap: 8px; }
 .row input {
   flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line-strong);
-  border-radius: 23px; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-md);
+  border-radius: 23px; background: var(--ground); color: var(--text-1); font: inherit; font-size: var(--fs-3);
 }
-.row input::placeholder { color: var(--muted); opacity: 1; }   /* the browser default greys it below 4.5:1 */
+.row input::placeholder { color: var(--text-3); opacity: 1; }   /* the browser default greys it below 4.5:1 */
 .row button {
-  width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; background: var(--accent);
-  color: var(--on-accent); display: grid; place-items: center; cursor: pointer;
+  width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; background: var(--primary);
+  color: var(--on-primary); display: grid; place-items: center; cursor: pointer;
 }
 .row button:disabled { opacity: .5; cursor: default; }
 
-.problem { margin: 0; color: var(--critical-ink); font-size: var(--fs-sm); }
+.problem { margin: 0; color: var(--crit); font-size: var(--fs-2); }
 .closed {
-  margin: 0; padding: var(--s4); text-align: center; color: var(--muted); font-size: var(--fs-sm);
+  margin: 0; padding: var(--s4); text-align: center; color: var(--text-3); font-size: var(--fs-2);
   border-top: 1px solid var(--line);
 }
 
@@ -90,21 +90,21 @@
 }
 /* the time sits under the bubble, outside its colour */
 :global(html[data-side='patient']) .mine .at { position: absolute; top: calc(100% + 4px); right: 4px; white-space: nowrap; }
-:global(html[data-side='patient']) .mine[data-urgent] { background: var(--watch); color: var(--ground); font-weight: 600; }
-:global(html[data-side='patient']) .mine[data-urgent] .at { color: var(--watch); }
+:global(html[data-side='patient']) .mine[data-urgent] { background: var(--med); color: var(--ground); font-weight: 600; }
+:global(html[data-side='patient']) .mine[data-urgent] .at { color: var(--med); }
 :global(html[data-side='patient']) .avatar { display: none; }
 :global(html[data-side='patient']) .who { font-size: 14px; font-weight: 600; padding-left: 12px; }
 :global(html[data-side='patient']) .theirs p {
-  padding: 10px 14px; border-radius: 20px 20px 20px 6px; border-color: transparent; background: var(--surface-2); font-size: 17px;
+  padding: 10px 14px; border-radius: 20px 20px 20px 6px; border-color: transparent; background: var(--raised); font-size: 17px;
 }
-:global(html[data-side='patient']) .theirs[data-urgent] p { border-color: var(--watch); background: var(--watch-tint); }
-:global(html[data-side='patient']) .theirs[data-urgent] .who { color: var(--watch); }
+:global(html[data-side='patient']) .theirs[data-urgent] p { border-color: var(--med); background: var(--med-soft); }
+:global(html[data-side='patient']) .theirs[data-urgent] .who { color: var(--med); }
 :global(html[data-side='patient']) .theirs .at { padding-left: 12px; }
 :global(html[data-side='patient']) .event { background: none; font-size: 14px; font-weight: 600; color: var(--text-2); padding: 0; }
 :global(html[data-side='patient']) .compose { background: var(--ground); gap: 12px; }
 :global(html[data-side='patient']) .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 :global(html[data-side='patient']) .quick button {
-  height: 44px; border-radius: 999px; border-color: var(--line); background: var(--surface-2); font-size: 15px; font-weight: 600;
+  height: 44px; border-radius: 999px; border-color: var(--line); background: var(--raised); font-size: 15px; font-weight: 600;
 }
 :global(html[data-side='patient']) .row input { height: 50px; font-size: 17px; }
 :global(html[data-side='patient']) .row button { width: 50px; height: 50px; }

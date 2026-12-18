@@ -62,38 +62,45 @@ public class OtpStore {
     }
 
     /**
-     * Checks a typed code. A right code is used up; a wrong one costs a try, and the last wrong try throws the code
-     * away; an expired code is thrown away.
+     * Checks a typed code, the demo code allowed. Same as {@link #verify(String, String, boolean)} with true.
      *
      * @param phone the normalised number
      * @param code  what was typed
      * @return true if it is the phone's current code (or the demo code)
      */
     public boolean verify(String phone, String code) {
+        return verify(phone, code, true);
+    }
+
+    /**
+     * Checks a typed code. A right code is used up; a wrong one costs a try, and the last wrong try throws the code
+     * away; an expired code is thrown away. The whole check runs inside one {@code compute} on the phone's entry, so
+     * parallel guesses cannot each read the same "tries left" and get more than {@link #MAX_TRIES} tries.
+     *
+     * @param phone     the normalised number
+     * @param code      what was typed
+     * @param allowDemo false for a phone that must never use the demo code (staff)
+     * @return true if it is the phone's current code (or the demo code, if allowed)
+     */
+    public boolean verify(String phone, String code, boolean allowDemo) {
         if (code == null) {
             return false;
         }
-        if (demoCode != null && demoCode.equals(code)) {
+        if (allowDemo && demoCode != null && demoCode.equals(code)) {
             return true;
         }
-        Pending p = pending.get(phone);
-        if (p == null) {
-            return false;
-        }
-        if (!clock.instant().isBefore(p.issuedAt().plus(VALID_FOR))) {
-            pending.remove(phone);
-            return false;
-        }
-        // compared in constant time, so the response time leaks nothing about how many digits were right
-        if (MessageDigest.isEqual(p.code().getBytes(StandardCharsets.UTF_8), code.getBytes(StandardCharsets.UTF_8))) {
-            pending.remove(phone);
-            return true;
-        }
-        if (p.triesLeft() <= 1) {
-            pending.remove(phone);
-        } else {
-            pending.put(phone, new Pending(p.code(), p.issuedAt(), p.triesLeft() - 1));
-        }
-        return false;
+        boolean[] ok = {false};
+        pending.compute(phone, (k, p) -> {
+            if (p == null || !clock.instant().isBefore(p.issuedAt().plus(VALID_FOR))) {
+                return null;
+            }
+            // compared in constant time, so the response time leaks nothing about how many digits were right
+            if (MessageDigest.isEqual(p.code().getBytes(StandardCharsets.UTF_8), code.getBytes(StandardCharsets.UTF_8))) {
+                ok[0] = true;
+                return null;
+            }
+            return p.triesLeft() <= 1 ? null : new Pending(p.code(), p.issuedAt(), p.triesLeft() - 1);
+        });
+        return ok[0];
     }
 }

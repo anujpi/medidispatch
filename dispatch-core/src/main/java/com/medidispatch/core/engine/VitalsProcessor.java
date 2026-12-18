@@ -137,13 +137,28 @@ public class VitalsProcessor {
         Optional<RiskBand> bandBefore = bandOfOpenCase(reading.patientId());
         // a child's readings are kept but never open, alert or re-band a case (NEWS2 is an adult score); a child's
         // case opens when someone asks for help
-        Optional<Case> currentCase = patient.get().isChild() ? Optional.empty() : caseManager.handle(assessment);
+        Optional<Case> currentCase;
+        if (patient.get().isChild()) {
+            currentCase = Optional.empty();
+        } else if (bandBefore.isPresent() && assessment.band().compareTo(bandBefore.get()) < 0 && !isComplete(reading)) {
+            // a partial reading (a sensor that reports one value) scores low only because the rest is missing: it
+            // can raise a case but never lower or stand one down
+            currentCase = cases.findOpenByPatientId(reading.patientId());
+        } else {
+            currentCase = caseManager.handle(assessment);
+        }
 
         // 5. if the patient got worse while help is on the way, make sure the right unit is coming
         if (currentCase.isPresent() && bandBefore.isPresent()) {
             upgrader.upgradeIfWorse(currentCase.get(), bandBefore.get());
         }
         return ProcessingResult.accepted(assessment, currentCase);
+    }
+
+    // every measurement NEWS2 scores is present (consciousness always is; oxygen is optional, null means room air)
+    private static boolean isComplete(VitalsReading r) {
+        return r.heartRate() != null && r.spo2() != null && r.systolicBp() != null && r.respRate() != null
+                && r.temperature() != null;
     }
 
     // the band is copied out now, because handle() changes the same Case object in place

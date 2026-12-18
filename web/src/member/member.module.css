@@ -6,8 +6,8 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--ground);
+  color: var(--text-1);
 }
 
 .main {
@@ -16,7 +16,7 @@
   max-width: 460px;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: var(--s7) var(--s4) calc(96px + var(--s5));
+  padding: var(--s7) var(--s4) calc(112px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: var(--s3);
@@ -41,18 +41,21 @@
 /* help from every tab but Home: held, never tapped (SosHold) */
 .sosTab {
   flex: none;
-  width: 58px;
+  width: 64px;
   height: 58px;
-  border-radius: 50%;
+  border-radius: var(--r-pill, 999px);
   display: grid;
   place-items: center;
-  background: var(--critical);
+  align-content: center;
+  gap: 1px;
+  background: var(--help-fill);
   color: #fff;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--critical) 35%, transparent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--help-fill) 35%, transparent);
   transition: transform .15s ease-out;
 }
 .sosTab { position: relative; overflow: hidden; border: none; padding: 0; cursor: pointer; touch-action: none; user-select: none; }
-.sosTab > svg { position: relative; }
+.sosTab > svg, .sosTab > b { position: relative; }
+.sosTab > b { font-size: 11px; font-weight: 700; letter-spacing: .04em; line-height: 1; text-transform: uppercase; }
 .sosTab:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 /* held: it presses in and darkens from the bottom up over the hold time, like the big Hold for help button */
 .sosFill { position: absolute; inset: 0; transform-origin: bottom; transform: scaleY(0); background: rgba(0, 0, 0, .25); }
@@ -90,7 +93,7 @@
   height: 60px;
   padding: 0 4px;
   border-radius: 30px;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -133,8 +136,8 @@
 }
 
 .tabOn {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 /* the smallest phones (320 px): tighter tabs and a smaller help button, so the row still fits */
@@ -142,7 +145,7 @@
   .barRow { gap: 6px; }
   .bar { padding: 4px; gap: 2px; }
   .tab { padding: 0 2px; font-size: 10.5px; }
-  .sosTab { width: 50px; height: 50px; }
+  .sosTab { width: 54px; height: 50px; }
 }
 
 /* On a laptop (design board D1): wider, the dock instead of the bar, Home in three columns (two when narrower)
@@ -163,17 +166,17 @@
   }
   .peek :global(.leaflet-container) { height: 140px; border-radius: 12px; }
   .peek h2 { margin: 0; font-size: 15px; }
-  .peek a { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
-  .peek b { flex: 1; font-size: var(--fs-md); }
-  .peekWord { font-size: var(--fs-xs); font-weight: 600; padding: 4px 8px; border-radius: 8px; color: var(--ok-ink); background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
-  .peekWord[data-level="watch"], .peekWord[data-level="high"], .peekWord[data-level="low"] { color: var(--high-ink); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
-  .peekWord[data-level="danger"] { color: #fff; background: var(--critical); }
+  .peek a { display: flex; align-items: center; gap: 10px; color: var(--text-1); text-decoration: none; }
+  .peek b { flex: 1; font-size: var(--fs-3); }
+  .peekWord { font-size: var(--fs-1); font-weight: 600; padding: 4px 8px; border-radius: 8px; color: var(--low); background: color-mix(in srgb, var(--low) 12%, var(--surface)); }
+  .peekWord[data-level="watch"], .peekWord[data-level="high"], .peekWord[data-level="low"] { color: var(--high); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
+  .peekWord[data-level="danger"] { color: #fff; background: var(--crit); }
 }
 
 /* someone in your circle asked for help (Home) */
 .circleAlert {
   display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: 14px;
-  background: var(--critical); color: #fff; text-decoration: none; font-size: var(--fs-sm);
+  background: var(--crit); color: #fff; text-decoration: none; font-size: var(--fs-2);
   animation: circleIn .25s ease-out;
 }
 .circleAlert span { flex: 1; }
@@ -192,8 +195,8 @@
 }
 
 .date {
-  color: var(--muted);
-  font-size: var(--fs-sm);
+  color: var(--text-3);
+  font-size: var(--fs-2);
 }
 
 .greeter { margin-left: auto; }
@@ -211,7 +214,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  background: color-mix(in srgb, var(--primary) 18%, var(--surface));
   color: var(--accent-hover);
   font-weight: 700;
 }
@@ -224,14 +227,14 @@
   border-radius: 20px;
   /* a calm tint for the state, never the red family of the help button: green when well, amber when something is or
      was off, plain before any readings */
-  --state: var(--muted);
+  --state: var(--text-3);
   --state-ink: var(--text-2);
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--raised);
+  color: var(--text-1);
   border: 1px solid color-mix(in srgb, var(--state) 22%, transparent);
 }
-.how[data-state="well"] { --state: var(--ok); --state-ink: var(--ok-ink); background: var(--ok-soft); }
-.how[data-state="off"] { --state: var(--high); --state-ink: var(--high-ink); background: var(--high-soft); }
+.how[data-state="well"] { --state: var(--low); --state-ink: var(--low); background: var(--low-soft); }
+.how[data-state="off"] { --state: var(--high); --state-ink: var(--high); background: var(--high-soft); }
 
 .how svg { flex: none; }
 
@@ -250,7 +253,7 @@
 }
 
 /* on the gradient card: white when all is well, warm yellow when some readings are off (the words say which) */
-.ringOk { stroke: var(--ok); }
+.ringOk { stroke: var(--low); }
 .ringOff { stroke: var(--high); }
 
 .ringIcon {
@@ -269,7 +272,7 @@
 
 .howText p {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-2);
   font-weight: 500;
   line-height: 1.45;
 }
@@ -289,7 +292,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  color: var(--text);
+  color: var(--text-1);
   text-decoration: none;
   transition: transform .12s;
 }
@@ -301,8 +304,8 @@ a.tile:active { transform: scale(.97); }
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--muted);
-  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-size: var(--fs-1);
 }
 
 .tile dd { margin: 0; }
@@ -315,17 +318,17 @@ a.tile:active { transform: scale(.97); }
 }
 
 .tileValue span {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-1);
   font-weight: 400;
   color: var(--text-2);
 }
 
 .tileOff { border-color: color-mix(in srgb, var(--high) 55%, var(--line)); }
-.tileOff .tileValue { color: var(--high-ink); }
+.tileOff .tileValue { color: var(--high); }
 
 .offWord {
-  color: var(--high-ink);
-  font-size: var(--fs-xs);
+  color: var(--high);
+  font-size: var(--fs-1);
   font-weight: 600;
 }
 
@@ -336,7 +339,7 @@ a.tile:active { transform: scale(.97); }
 
 .spark polyline {
   fill: none;
-  stroke: var(--ok);
+  stroke: var(--low);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -355,7 +358,7 @@ a.tile:active { transform: scale(.97); }
   display: block;
   height: 6px;
   border-radius: 3px;
-  background: var(--ok);
+  background: var(--low);
   transition: width .4s ease-out;
 }
 /* where normal starts (96%): a small tick, so the bar shows how far below it a reading is */
@@ -373,15 +376,15 @@ a.tile:active { transform: scale(.97); }
 
 .tileAsk {
   margin: 4px 0;
-  font-size: var(--fs-lg);
+  font-size: var(--fs-4);
 }
 
 .tileLink {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--link);
-  font-size: var(--fs-xs);
+  color: var(--road);
+  font-size: var(--fs-1);
   font-weight: 600;
 }
 
@@ -394,7 +397,7 @@ a.tile:active { transform: scale(.97); }
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: var(--critical);
+  background: var(--crit);
   color: #fff;
   font: inherit;
   font-size: 17px;
@@ -410,9 +413,9 @@ a.tile:active { transform: scale(.97); }
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--link);
+  color: var(--road);
   font-weight: 600;
-  font-size: var(--fs-md);
+  font-size: var(--fs-3);
 }
 
 .backdrop {
@@ -454,7 +457,7 @@ a.tile:active { transform: scale(.97); }
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-3);
   cursor: pointer;
 }
 
@@ -465,7 +468,7 @@ a.tile:active { transform: scale(.97); }
   align-items: center;
   justify-content: center;
   gap: var(--s2);
-  background: var(--critical);
+  background: var(--crit);
   color: #fff;
   font-weight: 700;
   text-decoration: none;
@@ -500,11 +503,11 @@ a.tile:active { transform: scale(.97); }
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-2);
   color: var(--text-2);
 }
 
-.meText b { font-size: var(--fs-lg); color: var(--text); }
+.meText b { font-size: var(--fs-4); color: var(--text-1); }
 
 .group {
   display: flex;
@@ -518,8 +521,8 @@ a.tile:active { transform: scale(.97); }
 .group h2 {
   margin: 0;
   padding: var(--s3) 14px 4px;
-  color: var(--muted);
-  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-size: var(--fs-1);
   font-weight: 600;
 }
 
@@ -533,7 +536,7 @@ a.tile:active { transform: scale(.97); }
   border: none;
   border-top: 1px solid var(--line);
   background: transparent;
-  color: var(--text);
+  color: var(--text-1);
   font: inherit;
   font-size: 15px;
   text-align: left;
@@ -549,11 +552,11 @@ a.tile:active { transform: scale(.97); }
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
+  color: var(--text-3);
+  font-size: var(--fs-2);
 }
 
-.danger { color: var(--critical-ink); font-weight: 600; }
+.danger { color: var(--crit); font-weight: 600; }
 
 .inline {
   display: inline-flex;
@@ -564,8 +567,8 @@ a.tile:active { transform: scale(.97); }
 .row > .inline { color: inherit; font-size: inherit; }
 
 @keyframes halo {
-  0%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--critical) 14%, transparent); }
-  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--critical) 8%, transparent); }
+  0%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--crit) 14%, transparent); }
+  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--crit) 8%, transparent); }
 }
 
 @keyframes fade { from { opacity: 0; } }
@@ -577,9 +580,9 @@ a.tile:active { transform: scale(.97); }
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--link);
+  color: var(--road);
   font-weight: 600;
-  font-size: var(--fs-md);
+  font-size: var(--fs-3);
 }
 
 .backdrop { animation: none; }
@@ -592,25 +595,25 @@ a.tile:active { transform: scale(.97); }
 /* the laptop Home's extra cards (HomeDesk.tsx) */
 .deskCard {
   display: grid; gap: 10px; padding: var(--s4); border-radius: 16px; background: var(--surface);
-  border: 1px solid var(--line); color: var(--text); text-decoration: none;
+  border: 1px solid var(--line); color: var(--text-1); text-decoration: none;
 }
 .deskCard h2 { margin: 0; font-size: 15px; }
 .deskHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
-.deskLabel { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.deskNote { font-size: var(--fs-xs); color: var(--text-2); }
-.more { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--link); text-decoration: none; }
+.deskLabel { font-size: var(--fs-1); font-weight: 600; color: var(--text-3); }
+.deskNote { font-size: var(--fs-1); color: var(--text-2); }
+.more { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-1); font-weight: 600; color: var(--road); text-decoration: none; }
 .contact { display: flex; align-items: center; gap: var(--s3); }
 .contact > div { flex: 1; display: grid; }
 .call {
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 18px;
-  background: var(--ok); color: var(--on-ok, #fff); font-size: var(--fs-sm); font-weight: 600; text-decoration: none;
+  background: var(--low); color: var(--on-ok, #fff); font-size: var(--fs-2); font-weight: 600; text-decoration: none;
   transition: transform .15s;
 }
 .call:active { transform: scale(.96); }
 .tagGroup { display: grid; gap: 4px; }
 .tagGroup ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-.tag, .tagWarn { font-size: var(--fs-xs); font-weight: 600; padding: 3px 8px; border-radius: 7px; background: var(--surface-2); color: var(--text-2); }
-.tagWarn { color: var(--high-ink); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
+.tag, .tagWarn { font-size: var(--fs-1); font-weight: 600; padding: 3px 8px; border-radius: 7px; background: var(--raised); color: var(--text-2); }
+.tagWarn { color: var(--high); background: color-mix(in srgb, var(--high) 12%, var(--surface)); }
 .bars { margin: 0; padding: 0; list-style: none; display: flex; align-items: stretch; gap: 8px; height: 96px; }
 .bars li { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
 .night, .nightShort {
@@ -619,9 +622,9 @@ a.tile:active { transform: scale(.97); }
 }
 .nightShort { background: color-mix(in srgb, var(--high) 40%, var(--surface)); }
 @keyframes barUp { from { transform: scaleY(0); } to { transform: none; } }
-.feed { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; font-size: var(--fs-sm); color: var(--text-2); }
+.feed { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; font-size: var(--fs-2); color: var(--text-2); }
 .feed li { display: grid; grid-template-columns: 64px 1fr; gap: var(--s2); }
-.feed time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.feed time { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .night, .nightShort { animation: none; }
   .call { transition: none; }
@@ -634,7 +637,7 @@ a.tile:active { transform: scale(.97); }
 .tile[data-vital="bp"] { --v: var(--v-bp); }
 .tile[data-vital="temp"] { --v: var(--v-temp); }
 .tile[data-vital] { background: color-mix(in srgb, var(--v) 9%, var(--surface)); border-color: color-mix(in srgb, var(--v) 22%, var(--line)); }
-.tile[data-vital] dt { color: color-mix(in srgb, var(--v) 60%, var(--text)); font-weight: 600; }   /* the vital's hue, deep enough to read */
+.tile[data-vital] dt { color: color-mix(in srgb, var(--v) 60%, var(--text-1)); font-weight: 600; }   /* the vital's hue, deep enough to read */
 .tile[data-vital] .spark polyline { stroke: var(--v); }
 .tile[data-vital] .meter span { background: var(--v); }
 .tile[data-vital].tileOff { border-color: color-mix(in srgb, var(--high) 55%, var(--line)); }
@@ -646,7 +649,7 @@ a.tile:active { transform: scale(.97); }
   display: inline-block;
   margin-top: 6px;
   color: var(--state-ink);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-2);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -658,9 +661,9 @@ a.tile:active { transform: scale(.97); }
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 10;
   width: calc(100% - 2 * var(--s4)); max-width: 420px; box-sizing: border-box; min-height: 52px;
   display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: 18px;
-  background: var(--critical); color: #fff; font-weight: 600; text-decoration: none; box-shadow: var(--shadow-lift);
+  background: var(--crit); color: #fff; font-weight: 600; text-decoration: none; box-shadow: var(--shadow-lift);
 }
 .liveBar span { flex: 1; }
-.liveCalm { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+.liveCalm { background: var(--surface); color: var(--text-1); border: 1px solid var(--line); }
 .main:has(~ .liveBar) { padding-bottom: calc(160px + var(--s5)); }
 @media (min-width: 900px) { .liveBar { bottom: 112px; } }

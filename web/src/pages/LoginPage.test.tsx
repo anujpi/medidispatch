@@ -12,7 +12,7 @@ function openAt(path: string) {
 const OPERATOR = { token: 'fresh', role: 'OPERATOR', facilityId: null, unitId: null,
   expiresAt: '2999-01-01T00:00:00Z' }
 
-const chooseCode = () => fireEvent.click(screen.getByRole('button', { name: 'Use a code instead' }))
+const chooseCode = () => fireEvent.click(screen.getByRole('button', { name: 'Get a sign-in code' }))
 const sentTo = (fetch: ReturnType<typeof fakeFetch>, path: string) =>
   JSON.parse(String((fetch.mock.calls.find((c) => String(c[0]) === path)![1] as RequestInit).body))
 
@@ -49,7 +49,7 @@ describe('signing in', () => {
     const box = screen.getByRole('checkbox', { name: /Keep me signed in/ })
     expect(box).not.toBeChecked()
     fireEvent.click(box)
-    fireEvent.change(screen.getByLabelText('Phone, username or email'), { target: { value: 'asha' } })
+    fireEvent.change(screen.getByLabelText('Phone number or username'), { target: { value: 'asha' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
@@ -64,11 +64,11 @@ describe('signing in', () => {
   it('says the same thing for any wrong password sign-in', async () => {
     vi.stubGlobal('fetch', fakeFetch({ '/api/auth/password': [401, { status: 401, detail: 'Wrong sign-in details' }] }))
     openAt('/login')
-    fireEvent.change(screen.getByLabelText('Phone, username or email'), { target: { value: 'asha' } })
+    fireEvent.change(screen.getByLabelText('Phone number or username'), { target: { value: 'asha' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'nope nope' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Those sign-in details don't match.")
+    expect(await screen.findByRole('alert')).toHaveTextContent("That number and password don't match.")
   })
 
   it('asks for all ten digits', () => {
@@ -135,7 +135,7 @@ describe('signing out', () => {
 
     expect(screen.getByRole('link', { name: 'Call 108' })).toHaveAttribute('href', 'tel:108')
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to ask for help here' }))
-    expect(screen.getByLabelText('Phone, username or email')).toBeInTheDocument()
+    expect(screen.getByLabelText('Phone number or username')).toBeInTheDocument()
   })
 
   it('a refused token on a screen goes back to the sign-in page', () => {

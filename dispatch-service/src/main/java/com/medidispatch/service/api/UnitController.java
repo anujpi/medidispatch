@@ -7,6 +7,7 @@ import com.medidispatch.service.UnitCard;
 import com.medidispatch.service.UnitCards;
 import com.medidispatch.service.UnitInfo;
 import com.medidispatch.service.UnitProfile;
+import com.medidispatch.service.auth.Caller;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,7 +44,7 @@ public class UnitController {
 
     /**
      * {@code GET /api/units/{id}/card}: what the control room's hover card shows (staff, vehicle, trip, connecting
-     * line, today's trips, the last problem). 404 for an unknown unit. No personal phone numbers.
+     * line, today's trips, the last problem). 404 for an unknown unit. The driver's sign-in phone is added for the control room only.
      *
      * @param id the unit
      * @return the card
@@ -51,7 +52,12 @@ public class UnitController {
     @PreAuthorize("@access.unit(#id)")
     @GetMapping("/{id}/card")
     public UnitCard card(@PathVariable String id) {
-        return cards.cardOf(id).orElseThrow(() -> new NotFoundException("Unit " + id + " not found"));
+        UnitCard card = cards.cardOf(id).orElseThrow(() -> new NotFoundException("Unit " + id + " not found"));
+        // the crew's sign-in number goes to the control room only
+        if (Caller.current().isOperator()) {
+            return card.withDriverPhone(service.driverPhoneOf(id).orElse(null));
+        }
+        return card;
     }
 
     /**

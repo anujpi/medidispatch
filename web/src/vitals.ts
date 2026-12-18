@@ -41,7 +41,7 @@ export const VITAL_SIGNS: VitalSign[] = [
 
 export const CONSCIOUSNESS: Record<Consciousness, string> = {
   ALERT: 'Alert',
-  CONFUSED: 'Confused',
+  CONFUSED: 'New confusion',
   VOICE: 'Responds to voice',
   PAIN: 'Responds to pain',
   UNRESPONSIVE: 'Unresponsive',

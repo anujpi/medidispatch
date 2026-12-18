@@ -5,6 +5,7 @@ import type { FacilityInfo, InboundPatient, LiveSnapshot } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { HandoverView } from '../components/Handover'
 import { NEED, UNIT_TYPE, ageSex, plate, telLink } from '../labels'
+import { Plate } from '../components/Plate'
 import { useControl } from './context'
 import css from './control.module.css'
 import { Tag } from './Mark'
@@ -43,11 +44,10 @@ export function HospitalsPage() {
                 <span className={css.grow}>
                   <button type="button" className={css.name} aria-pressed={f.id === shown?.id}
                           onClick={() => { setPicked(f.id); setConfirm(null) }}>{f.name}</button>
-                  <small>{f.capabilities.map((c) => NEED[c]).join(', ')}</small>
+                  <small>{[f.capabilities.map((c) => NEED[c]).join(', '), f.phone].filter(Boolean).join(' | ')}</small>
                 </span>
                 <span><b>{inbound(f.id)}</b> coming in</span>
                 <Free snapshot={snapshot} facility={f} />
-                <span className={css.soft}>{f.phone}</span>
                 <button type="button" role="switch" aria-checked={f.accepting} aria-label={`${f.name} is taking patients`}
                         className={css.switch} disabled={stale || call.busy}
                         onClick={() => (f.accepting ? setConfirm(f.id) : set(f, true))}>
@@ -62,7 +62,7 @@ export function HospitalsPage() {
           <p className={css.dim}>Nurses and doctors wait there; clinics take no patients.</p>
           <ul className={css.plainList}>
             {clinics.map((f) => (
-              <li key={f.id} className={css.hospital}>
+              <li key={f.id} className={`${css.hospital} ${css.clinicRow}`}>
                 <b className={css.grow}>{f.name}</b>
                 <Free snapshot={snapshot} facility={f} />
                 <span className={css.soft}>{f.phone}</span>
@@ -136,7 +136,7 @@ function ComingIn({ hospital }: { hospital: FacilityInfo }) {
               <span className={css.eta}><b>{p.etaMinutes}</b><small>min away</small></span>
             </div>
             <p className={css.soft}>
-              {plate(p.unitId)}, {UNIT_TYPE[p.unitType]}, {p.distanceKm.toFixed(1)} km
+              <Plate id={p.unitId} size="sm" label={plate(p.unitId)} /> {UNIT_TYPE[p.unitType]}, {p.distanceKm.toFixed(1)} km
               {p.needs.length > 0 && <>. Needs {p.needs.map((n) => NEED[n]).join(', ')}</>}
             </p>
             {p.latestVitals && (

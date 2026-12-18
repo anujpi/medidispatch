@@ -8,7 +8,7 @@ import type { CaseInfo, HelpInfo, PatientInfo, ResourceType } from '../api/types
 import { usePolling } from '../api/usePolling'
 import { Bindu, type BinduPose } from '../components/bindu/Bindu'
 import { BottomSheet } from './BottomSheet'
-import { EMERGENCY_NUMBER } from './emergency'
+import { EMERGENCY_NUMBER, FROM_HOLD } from './emergency'
 import { Emergency108 } from './Emergency108'
 import { helperWords } from './helperWords'
 import { Modal } from './Modal'
@@ -105,7 +105,7 @@ export function EmergencyPage() {
         <h1>You haven't asked for help</h1>
         <p className={css.lead}>If you need it now, hold the button. We send the nearest ambulance.</p>
         <div className={css.noneHold}>
-          <HoldButton onHeld={() => navigate(`${home}/sos`, { viewTransition: true })} />
+          <HoldButton onHeld={() => navigate(`${home}/sos`, { viewTransition: true, state: FROM_HOLD })} />
         </div>
         <a className={css.outlineBtn} href={call108}><Phone size={18} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
         <Link viewTransition className={css.back} to={home}>Back home</Link>
@@ -229,7 +229,7 @@ export function EmergencyPage() {
             <a className={css.redBtn} href={call108}><Phone size={20} aria-hidden="true" />Call {EMERGENCY_NUMBER} now</a>
           )}
           {nurse && !toHospital && (
-            <Link viewTransition className={css.outlineBtn} to={`${home}/sos`}>
+            <Link viewTransition className={css.outlineBtn} to={`${home}/sos`} state={FROM_HOLD}>
               <TriangleAlert size={20} aria-hidden="true" />I feel worse, get an ambulance
             </Link>
           )}

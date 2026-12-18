@@ -38,6 +38,9 @@ public class AuthController {
     private final GoogleSignIn google;
     private final int triesPerAccount;
     private final int triesPerAddress;
+    private final int tokenTriesPerPhone;
+    private final int tokenTriesPerAddress;
+    private final boolean demoCodeForStaff;
 
     /**
      * @param directory who a phone belongs to
@@ -50,11 +53,17 @@ public class AuthController {
      * @param google    checks Google's ID tokens
      * @param triesPerAccount password tries one account may get in an hour
      * @param triesPerAddress password tries one address may make in an hour
+     * @param tokenTriesPerPhone code tries (right or wrong) one number may make in an hour
+     * @param tokenTriesPerAddress code tries one address may make in an hour
+     * @param demoCodeForStaff true lets the demo code sign in staff phones too (simulator only)
      */
     public AuthController(PhoneDirectory directory, OtpStore codes, OtpSender sender, TokenIssuer tokens,
                           CodeLimiter limiter, CodeLimits limits, Credentials credentials, GoogleSignIn google,
                           @Value("${medidispatch.security.password-tries-per-account-hour}") int triesPerAccount,
-                          @Value("${medidispatch.security.password-tries-per-address-hour}") int triesPerAddress) {
+                          @Value("${medidispatch.security.password-tries-per-address-hour}") int triesPerAddress,
+                          @Value("${medidispatch.security.token-tries-per-phone-hour}") int tokenTriesPerPhone,
+                          @Value("${medidispatch.security.token-tries-per-address-hour}") int tokenTriesPerAddress,
+                          @Value("${medidispatch.security.demo-code-for-staff}") boolean demoCodeForStaff) {
         this.directory = directory;
         this.codes = codes;
         this.sender = sender;
@@ -66,6 +75,9 @@ public class AuthController {
         this.google = google;
         this.triesPerAccount = triesPerAccount;
         this.triesPerAddress = triesPerAddress;
+        this.tokenTriesPerPhone = tokenTriesPerPhone;
+        this.tokenTriesPerAddress = tokenTriesPerAddress;
+        this.demoCodeForStaff = demoCodeForStaff;
     }
 
     /**
@@ -120,7 +132,7 @@ public class AuthController {
             return;
         }
         // address first: a flood of numbers from one place must not use up each number's own allowance
-        if (!limiter.allow("ip:" + http.getRemoteAddr(), perAddress) || !limiter.allow("phone:" + phone, perPhone)) {
+        if (!limiter.allow("ip:" + ClientAddress.of(http), perAddress) || !limiter.allow("phone:" + phone, perPhone)) {
             return;
         }
         Optional<String> code = codes.issue(phone);
@@ -135,14 +147,20 @@ public class AuthController {
      * {@code google}, that Google account is linked to the phone: both are proved by now.
      *
      * @param request the phone and the code
+     * @param http    the request, for the caller's address
      * @return the token, the role, the hospital or unit, and the expiry
      */
     @PostMapping("/token")
-    public TokenIssuer.Token token(@RequestBody TokenRequest request) {
+    public TokenIssuer.Token token(@RequestBody TokenRequest request, HttpServletRequest http) {
         String phone = Phones.normalise(request.phone());
+        // counted before the code is looked at, so guessing is limited whatever the code store says
+        if (!limiter.allow("tok-ip:" + ClientAddress.of(http), tokenTriesPerAddress)
+                || !limiter.allow("tok-phone:" + phone, tokenTriesPerPhone)) {
+            throw new TooFastException("Too many tries. Wait a while and ask for a new code.");
+        }
         // checked before the code, so a bad Google token does not use the code up
         String sub = request.google() == null ? null : google.subject(request.google());
-        if (phone.length() != 10 || !codes.verify(phone, request.code())) {
+        if (phone.length() != 10 || !codes.verify(phone, request.code(), demoCodeAllowedFor(phone))) {
             throw new BadCredentialsException("Wrong or expired code");
         }
         if (sub != null) {
@@ -164,7 +182,7 @@ public class AuthController {
     public TokenIssuer.Token password(@RequestBody PasswordRequest request, HttpServletRequest http) {
         Optional<String> phone = credentials.phoneFor(request.identifier());
         String account = phone.orElse(String.valueOf(request.identifier()).strip().toLowerCase(Locale.ROOT));
-        if (!limiter.allow("pw-ip:" + http.getRemoteAddr(), triesPerAddress)
+        if (!limiter.allow("pw-ip:" + ClientAddress.of(http), triesPerAddress)
                 || !limiter.allow("pw:" + account, triesPerAccount)) {
             throw new TooFastException("Too many tries. Wait an hour, or use a code instead.");
         }
@@ -197,6 +215,15 @@ public class AuthController {
     @GetMapping("/config")
     public Config config() {
         return new Config(google.clientId());
+    }
+
+    /** The demo code is for sign-up and patients; staff phones need a real code unless the simulator switch is on. */
+    private boolean demoCodeAllowedFor(String phone) {
+        if (demoCodeForStaff) {
+            return true;
+        }
+        Role role = directory.find(phone).map(Identity::role).orElse(Role.NEWCOMER);
+        return role == Role.NEWCOMER || role == Role.PATIENT;
     }
 
     private TokenIssuer.Token signedIn(String phone, Boolean remember, String via) {

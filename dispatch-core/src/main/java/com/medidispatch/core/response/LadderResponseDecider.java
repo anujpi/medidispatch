@@ -10,7 +10,8 @@ import java.util.List;
  * The escalation ladder: send the least capable unit that is enough, so advanced (ALS) ambulances stay
  * free for the worst cases. A <strong>placeholder</strong> table, <strong>not clinical guidance</strong>.
  * <ul>
- *   <li>CRITICAL: ALS only (no fallback; preemption can free an ALS instead), plus a first responder
+ *   <li>CRITICAL: ALS first, a BLS ambulance if no ALS can be had (a BLS crew now beats no one; preemption can still
+ *       free an ALS), plus a first responder
  *       (a doctor, otherwise a nurse) if one is closer than the ambulance.</li>
  *   <li>HIGH: BLS first, ALS only if no BLS can be had.</li>
  *   <li>MEDIUM: a nurse.</li>
@@ -31,7 +32,7 @@ public class LadderResponseDecider implements ResponseDecider{
             throw new IllegalArgumentException("Case and Patient are required");
         }
         return switch (c.band()){
-            case CRITICAL -> new ResponsePlan(List.of(ResourceType.AMBULANCE_ALS),
+            case CRITICAL -> new ResponsePlan(List.of(ResourceType.AMBULANCE_ALS, ResourceType.AMBULANCE_BLS),
                                               List.of(ResourceType.DOCTOR, ResourceType.NURSE));
             case HIGH -> new ResponsePlan(List.of(ResourceType.AMBULANCE_BLS, ResourceType.AMBULANCE_ALS));
             case MEDIUM -> new ResponsePlan(List.of(ResourceType.NURSE));

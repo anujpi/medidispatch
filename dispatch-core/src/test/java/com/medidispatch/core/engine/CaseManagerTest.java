@@ -535,4 +535,24 @@ public class CaseManagerTest {
         assertEquals(RiskBand.CRITICAL, reload(c).band());
         assertEquals(1, queue.size());
     }
+
+    @Test
+    void aRequeuedCaseWhoseBandNeedsNoUnitIsParkedInsteadOfQueued() {
+        Case c = manager.handle(new RiskAssessment("pz", 0, RiskBand.CRITICAL, java.util.List.of(), clock.instant())).get();
+        queue.pollNext();                                                                 // the dispatcher took it
+        manager.onAssigned(new Assignment(c.id(), "als-1", com.medidispatch.core.domain.AssignmentRole.PRIMARY, clock.instant()));
+        manager.handle(new RiskAssessment("pz", 0, RiskBand.LOW, java.util.List.of(), clock.instant()));   // improved while responding
+
+        manager.onAssignmentLost(c.id());
+
+        assertEquals(CaseStatus.MONITORING, cases.findById(c.id()).get().status());
+        assertEquals(0, queue.size());
+    }
+
+    @Test
+    void helpAskedFromAPlaceKeepsThatPlaceOnTheCase() {
+        Case c = manager.askForHelp("pz", RiskBand.HIGH, new Location(12.9, 77.6));
+
+        assertEquals(new Location(12.9, 77.6), cases.findById(c.id()).get().helpLocation().get());
+    }
 }

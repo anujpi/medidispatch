@@ -20,3 +20,9 @@ export function inQueueOrder(cases: CaseInfo[]): CaseInfo[] {
   return [...cases].sort((a, b) => waiting(a) - waiting(b) || URGENCY[a.band] - URGENCY[b.band]
     || a.openedAt.localeCompare(b.openedAt))
 }
+
+/** The first Critical case, else the one that has waited longest for a unit; nothing when no case needs care. */
+export function worstCase(cases: CaseInfo[]): CaseInfo | undefined {
+  const needing = inQueueOrder(cases.filter((c) => c.status !== 'MONITORING'))
+  return needing.find((c) => c.band === 'CRITICAL') ?? needing.find((c) => c.status === 'ALERTED') ?? needing[0]
+}

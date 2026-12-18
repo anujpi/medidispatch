@@ -155,3 +155,11 @@ export function whyHospital(needs: Capability[], hospital: FacilityInfo): string
   if (hasAll) return `Nearest with ${care} care. On diversion, but has what they need`
   return `No hospital near has ${care} care. Nearest emergency department`
 }
+
+/** The one line for "the record lists no allergies" (never read as "has none": the record may simply be empty). */
+export const NO_ALLERGIES = 'No allergies recorded'
+
+/** Orders ids the way a person counts: als-2 before als-10. */
+export function naturalCompare(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true })
+}

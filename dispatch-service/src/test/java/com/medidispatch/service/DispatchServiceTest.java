@@ -570,4 +570,48 @@ class DispatchServiceTest {
         assertEquals(68, coming.age());
         assertEquals(Sex.FEMALE, coming.sex());
     }
+
+    /** A help request from a place no facility is near is refused (it could never be served). */
+    @Test
+    void helpFromFarOutsideTheServiceAreaIsRefused() {
+        service.registerFacility(Facility.clinic("c1", "Clinic", HOME));
+        service.registerPatient(new Patient("p1", HOME));
+
+        assertThrows(IllegalArgumentException.class, () -> service.askForHelp("p1", new Location(19.07, 72.87)));   // Mumbai
+
+        assertTrue(service.openCaseOf("p1").isEmpty());
+    }
+
+    /** Asking for help from the phone's position sends the unit there and leaves the saved home alone. */
+    @Test
+    void askingForHelpKeepsTheSavedHomeAndSendsTheUnitToThePhone() {
+        service.registerFacility(Facility.clinic("c1", "Clinic", HOME));
+        service.registerPatient(new Patient("p1", HOME));
+        service.registerUnit("a1", ResourceType.AMBULANCE_BLS, NEARBY, null, null);
+
+        service.askForHelp("p1", NEARBY);
+
+        assertEquals(HOME.latitude(), service.findPatient("p1").get().latitude(), 1e-9);
+        assertEquals(NEARBY.latitude(), service.openCaseOf("p1").get().latitude(), 1e-9);
+        service.tick();
+        assertEquals("a1", service.snapshot().activeTrips().get(0).unitId());
+    }
+
+    /** One case nobody can reach does not stop the cases behind it. */
+    @Test
+    void anUnservableCaseDoesNotBlockTheQueue() {
+        Location far = new Location(29.15, 77.21);                       // about 59 km north of the only unit
+        service.registerFacility(Facility.clinic("c1", "Clinic", HOME));
+        service.registerPatient(new Patient("far", HOME));
+        service.registerPatient(new Patient("near", HOME));
+        service.registerUnit("a1", ResourceType.AMBULANCE_BLS, NEARBY, null, null);
+        service.askForHelp("far", far);                                  // opened first, unservable
+        service.askForHelp("near", NEARBY);
+
+        service.tick();
+
+        List<TripInfo> trips = service.snapshot().activeTrips();
+        assertEquals(1, trips.size());
+        assertEquals(service.openCaseOf("near").get().id(), trips.get(0).caseId());
+    }
 }

@@ -6,6 +6,8 @@ import { usePolling } from '../api/usePolling'
 import { Dock } from '../components/Dock'
 import { BinduTraveller } from './BinduSpot'
 import css from './member.module.css'
+import { FROM_HOLD } from './emergency'
+import { HoldConfirm } from './HoldButton'
 import { HOLD_MS, useHold } from './useHold'
 
 /** a press that moves this far sideways becomes a drag across the bar */
@@ -99,16 +101,16 @@ export function MemberShell({ patientId, bindu = 'off', children }: {
         <NavLink viewTransition to={`${base}/settings`} className={tab(3)}><Settings size={22} aria-hidden="true" /><span>Settings</span></NavLink>
       </nav>
       <BinduTraveller tab={at} state={bindu} bar={bar} />
-      {pathname !== base && <SosHold onHeld={() => navigate(`${base}/sos`, { viewTransition: true })} />}
+      {pathname !== base && <SosHold onHeld={() => navigate(`${base}/sos`, { viewTransition: true, state: FROM_HOLD })} />}
       </div>
       <Dock label="Dock" items={[
         { label: 'Home', icon: <House size={24} aria-hidden="true" />, to: base, on: pathname === base, tone: 'var(--accent)' },
-        { label: 'Vitals', icon: <Activity size={24} aria-hidden="true" />, to: `${base}/vitals`, on: pathname.startsWith(`${base}/vitals`), tone: 'var(--v-heart)' },
+        { label: 'Vitals', icon: <Activity size={24} aria-hidden="true" />, to: `${base}/vitals`, on: pathname.startsWith(`${base}/vitals`), tone: 'var(--v-oxy)' },
         { label: 'My people', icon: <Users size={24} aria-hidden="true" />, to: `${base}/people`, on: pathname.startsWith(`${base}/people`), tone: 'var(--v-sugar)' },
         { label: 'Settings', icon: <Settings size={24} aria-hidden="true" />, to: `${base}/settings`, on: pathname.startsWith(`${base}/settings`), tone: 'var(--muted)' },
         { label: 'Add a reading', icon: <Plus size={24} aria-hidden="true" />, to: `${base}/vitals/add`, gap: true, tone: 'var(--v-oxygen)' },
         { label: 'Hold for help', icon: <CircleAlert size={24} aria-hidden="true" />, sos: true,
-          onHeld: () => navigate(`${base}/sos`, { viewTransition: true }) },
+          onHeld: () => navigate(`${base}/sos`, { viewTransition: true, state: FROM_HOLD }) },
       ]} />
     </div>
   )
@@ -139,16 +141,18 @@ function LiveBar({ patientId }: { patientId: string }) {
  * same hold as that button, never a tap, since it sits where a thumb rests: it fills from the bottom while held.
  */
 function SosHold({ onHeld }: { onHeld: () => void }) {
-  const { holding, handlers } = useHold(onHeld)
+  const { holding, confirming, confirm, dismiss, handlers } = useHold(onHeld)
   const hint = useId()
   return (
     <>
       <button type="button" className={`${css.sosTab} ${holding ? css.sosHolding : ''}`} aria-label="Hold for help"
               aria-describedby={hint} style={{ '--hold-ms': `${HOLD_MS}ms` } as CSSProperties} {...handlers}>
         <span className={css.sosFill} aria-hidden="true" />
-        <CircleAlert size={26} aria-hidden="true" />
+        <CircleAlert size={22} aria-hidden="true" />
+        <b aria-hidden="true">Help</b>
       </button>
       <span id={hint} className={css.hidden}>Hold for one and a half seconds. A 10-second countdown lets you cancel.</span>
+      {confirming && <HoldConfirm confirm={confirm} dismiss={dismiss} />}
     </>
   )
 }

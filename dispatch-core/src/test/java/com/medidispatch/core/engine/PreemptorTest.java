@@ -212,8 +212,8 @@ public class PreemptorTest {
 
     @Test
     void aUnitOfTheWrongTypeForTheWaitingCaseIsLeftAlone() {
-        addUnit("bls-1", ResourceType.AMBULANCE_BLS, NEAR);             // fine for HIGH, not for CRITICAL
-        openCase("pa", RiskBand.HIGH);
+        addUnit("nurse-1", ResourceType.NURSE, NEAR);                // fine for MEDIUM, cannot carry a CRITICAL patient
+        openCase("pa", RiskBand.MEDIUM);
         Assignment tripA = dispatchAndAssign();
         Case b = openCase("pb", RiskBand.CRITICAL);
 

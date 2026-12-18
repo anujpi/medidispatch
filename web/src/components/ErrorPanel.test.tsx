@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { ErrorPanel } from './ErrorPanel'
 
@@ -19,5 +19,16 @@ describe('the error panel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("We couldn't find this")
     expect(screen.getByRole('alert')).not.toHaveTextContent('id')
     expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/patient/m-1')
+  })
+
+  it('offers Try again for a failure that may pass, never for a 404', () => {
+    const retry = vi.fn()
+    const { unmount } = render(<ErrorPanel error={new ApiError(0, 'down')} onRetry={retry} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(retry).toHaveBeenCalledOnce()
+    unmount()
+    render(<ErrorPanel error={new ApiError(404, 'Not Found')} notFound="No hospital" onRetry={retry} />)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Check the id')
   })
 })

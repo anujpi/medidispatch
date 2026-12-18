@@ -93,6 +93,7 @@ export function SettingsPage() {
                 onPointerDown={() => setOn('no')} onPointerLeave={notIt} onFocus={() => setOn('no')} onBlur={notIt}>
           Sign out
         </button>
+        <small>It asks first.</small>
       </div>
       {leaving && <SignOutConfirm onStay={() => { setLeaving(false); setOn('yay') }} />}
     </MemberShell>

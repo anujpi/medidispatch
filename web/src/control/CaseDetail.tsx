@@ -10,6 +10,7 @@ import { tripsOf } from '../api/trips'
 import { ChatPanel } from '../components/ChatPanel'
 import { HandoverView } from '../components/Handover'
 import { journeyStep } from '../components/journey'
+import { Plate } from '../components/Plate'
 import { VitalsGrid } from '../components/VitalsGrid'
 import { NEED, TRIP_STATUS, UNIT_TYPE, caseStatus, clockTime, minutesBetween, plate, telLink } from '../labels'
 import { Allergy, Address, Calls } from './caseParts'
@@ -222,7 +223,7 @@ function UnitOnCase({ trip, snapshot, openCase, stale, onMore }: {
   return (
     <li className={css.box}>
       <div className={css.line}>
-        <b>{plate(trip.unitId)}</b>
+        <Plate id={trip.unitId} />
         {unit && <span className={css.soft}>{UNIT_TYPE[unit.type]}</span>}
         {trip.role === 'SUPPORT' && <span className={css.plain}>Support</span>}
         {trip.status !== 'ARRIVED' && (
