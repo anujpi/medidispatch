@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { Bindu } from '../components/bindu/Bindu'
 import { EMERGENCY_NUMBER } from '../member/emergency'
 import css from './offline.module.css'
 
@@ -17,6 +18,7 @@ export function OfflineBar() {
   if (online) return null
   return (
     <div role="alert" className={css.bar}>
+      <Bindu pose="idle" size={40} place="offline" className={`bindu-below ${css.bindu}`} />
       No connection. In an emergency <a href={`tel:${EMERGENCY_NUMBER}`}>call {EMERGENCY_NUMBER}</a>
     </div>
   )

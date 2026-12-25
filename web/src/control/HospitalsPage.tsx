@@ -1,3 +1,4 @@
+import { Bindu } from '../components/bindu/Bindu'
 import { useState } from 'react'
 import { Phone } from 'lucide-react'
 import { getJson, putJson } from '../api/client'
@@ -126,7 +127,7 @@ function ComingIn({ hospital }: { hospital: FacilityInfo }) {
       <div className={`${css.scroll} ${css.stack}`}>
         {inbound.error && <p role="alert" className={css.error}>{inbound.error.message}</p>}
         {inbound.loading && !inbound.data && <p className={css.dim}>Loading</p>}
-        {inbound.data && list.length === 0 && <p className={css.soft}>Nobody is on the way.</p>}
+        {inbound.data && list.length === 0 && <p className={css.soft}><Bindu pose="glasses" size={48} place="control" />Nobody is on the way.</p>}
         {list.map((p) => (
           <div key={p.tripId} className={css.box}>
             <div className={css.line}>

@@ -102,7 +102,7 @@ export function FleetPage() {
                     onService={() => open({ kind: 'service', unitId: unit.id })} />
         : <aside className={`${css.pane} ${css.right} ${css.emptyDetail}`} aria-label="Unit">
             <div>
-              <Bindu pose="driver" size={96} />
+              <Bindu pose="driver" size={96} place="control" />
               <h2>Pick a unit</h2>
               <p>Pick a unit to see its crew, vehicle and number, and the trip it is on.</p>
               <p className={css.hint}>Tap Bindu: she honks the horn.</p>

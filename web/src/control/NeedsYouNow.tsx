@@ -43,7 +43,7 @@ export function NeedsYouNow({ snapshot }: { snapshot: LiveSnapshot }) {
       <div className={css.scroll} aria-live="polite">
         {total === 0 && (
           <div className={css.quiet}>
-            <Bindu pose="glasses" size={64} />
+            <Bindu pose="glasses" size={64} place="control" />
             <h3>Nothing needs you</h3>
             <p className={css.soft}>Every critical case has a unit, and every unit and hospital is in service.</p>
           </div>

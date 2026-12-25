@@ -242,7 +242,7 @@ function Shell({ pose, children }: { pose: BinduPose; children: ReactNode }) {
       <div className={css.left}>
         <div className={css.head}>
           <Link to="/" className={css.brand} aria-label="MediDispatch home">MediDispatch</Link>
-          <Bindu pose={pose} size={64} className={css.corner} />
+          <Bindu pose={pose} size={64} className={css.corner} place="sign-in" label="Play with Bindu" />
         </div>
         {children}
       </div>

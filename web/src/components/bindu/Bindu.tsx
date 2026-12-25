@@ -1,4 +1,4 @@
-import type { HTMLAttributes, PointerEvent } from 'react'
+import { useLayoutEffect, useRef, type HTMLAttributes, type PointerEvent } from 'react'
 import body from './bindu-bp-body.svg?raw'
 import dangle from './bindu-bp-dangle.svg?raw'
 import dizzy from './bindu-bp-dizzy.svg?raw'
@@ -34,7 +34,7 @@ import headsetSleep from './bindu-hs-sleep.svg?raw'
 import './bindu.css'
 import './bindu-hs.css'
 import { useTricks } from './useTricks'
-import { calmSize, type Place } from './tricks'
+import { calmSize, clampShift, type Place } from './tricks'
 
 export type { Place } from './tricks'
 
@@ -78,9 +78,22 @@ function Drawing({ pose = 'idle', size = 80, className = '', eyes, say, ...touch
           <g transform={`translate(${eyes.x} ${eyes.y})`}><path className="bindu-lid" d="M5 7h1v2h-1zM10 7h1v2h-1z" /></g>
         </svg>
       )}
-      {say && <span className="bindu-say">{say}</span>}
+      {say && <Bubble text={say} />}
     </span>
   )
+}
+
+/** Her speech bubble, centred over her and nudged sideways until it is fully on screen. */
+function Bubble({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.setProperty('--say-dx', '0px')
+    const r = el.getBoundingClientRect()
+    el.style.setProperty('--say-dx', `${clampShift(r.left, r.right, document.documentElement.clientWidth)}px`)
+  }, [text])
+  return <span ref={ref} className="bindu-say">{text}</span>
 }
 
 function Touchable({ pose = 'idle', className = '', eyes, place, urgent = false, label, size = 80, ...props }: Props) {

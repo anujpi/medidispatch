@@ -107,7 +107,7 @@ export function ChatPanel({ caseId, as, header, quick, note, off, onTheirs }: {
         {messages.length === 0 && <li className={css.event}>Everyone on this case sees what you write here.</li>}
       </ol>
       {member && open && messages.length > 0 && !messages[messages.length - 1].urgent
-        && <Bindu pose="idle" size={48} className={css.mascot} />}
+        && <Bindu pose="idle" size={48} className={css.mascot} place="chat" urgent />}
       {open ? (
         <form className={css.compose} onSubmit={(e) => { e.preventDefault(); void send(draft) }}>
           {note}

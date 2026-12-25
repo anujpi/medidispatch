@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { Bindu, type BinduPose, type BinduSize } from '../components/bindu/Bindu'
+import { Bindu, type BinduPose, type BinduSize, type Place } from '../components/bindu/Bindu'
 import { still, useTricks } from '../components/bindu/useTricks'
 import css from './alive.module.css'
 
@@ -35,14 +35,16 @@ export function Zz() {
  * `rest` is how she sits between reactions; asleep ('night'), a tap only wakes her for a yawn. Only for calm screens:
  * the page decides whether to draw her at all.
  */
-export function AliveBindu({ rest = 'idle', size = 56, label }: { rest?: BinduPose; size?: BinduSize; label: string }) {
-  const { act, play, tap: react, press: startHold, letGo, dragged, next } = useTricks(rest)
+export function AliveBindu({ rest = 'idle', size = 56, label, place, urgent = false }: {
+  rest?: BinduPose; size?: BinduSize; label: string; place?: Place; urgent?: boolean
+}) {
+  const { act, play, tap: react, press: startHold, letGo, dragged, next } = useTricks(rest, { place, calm: urgent, idle: place !== undefined })
   const [look, setLook] = useState({ x: 0, y: 0 })
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
   const me = useRef<HTMLButtonElement>(null)
   const press = useRef<{ x: number; y: number; dragging: boolean } | null>(null)
 
-  const sitting = rest === 'idle' && !act
+  const sitting = rest === 'idle' && !act && !urgent
   // left alone, she scratches or yawns now and then
   useEffect(() => {
     if (!sitting || still()) return

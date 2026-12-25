@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router'
 import { clearSession, homeFor, ROLE_NAME, type Session } from '../api/auth'
 import { WrongWayDoodle } from '../components/WrongWayDoodle'
+import { Bindu } from '../components/bindu/Bindu'
 import css from './notYours.module.css'
 
 /**
@@ -27,6 +28,7 @@ export function NotYourScreen({ session }: { session: Session }) {
         <div className={css.actions}>
           <Link to={homeFor(session)} className="btn-primary">Go to my screen</Link>
           <button type="button" className="btn-secondary" onClick={switchUser}>Sign in as someone else</button>
+          <Bindu pose="idle" size={40} place="sign-in" urgent />
         </div>
       </div>
     </main>

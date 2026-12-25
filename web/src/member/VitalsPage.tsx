@@ -148,7 +148,7 @@ export function VitalsPage() {
         <div className={css.saved}>
           {/* no mascot beside a number that is high, low or dangerous */}
           {bindu === 'go' && (!saved.said || saved.said.level === 'normal' || saved.said.level === 'watch')
-            && <span className={alive.party}><Bindu pose="love" size={72} /><Confetti /></span>}
+            && <span className={alive.party}><Bindu pose="love" size={72} place="vitals" /><Confetti /></span>}
           <div role="status">
             <h2><Check size={18} aria-hidden="true" />{saved.title}</h2>
             <p>{saved.line}</p>
@@ -181,7 +181,7 @@ export function VitalsPage() {
       {(show === 'ALL' || show === 'SLEEP') && lastNight && (
         <div className={`${css.card} ${css.slept}`}>
           {/* only where the doctor is not: never two of her */}
-          {show === 'SLEEP' && bindu === 'go' && <span className={alive.party}><Bindu pose="night" size={80} /><Zz /></span>}
+          {show === 'SLEEP' && bindu === 'go' && <span className={alive.party}><Bindu pose="night" size={80} place="vitals" /><Zz /></span>}
           <div>
             <b>You slept {lastNight.hours} h</b>
             <span>Last night, you felt {MOODS[lastNight.quality - 1].toLowerCase()}</span>
@@ -196,7 +196,7 @@ export function VitalsPage() {
           <Link viewTransition to={`/patient/${id}/vitals/add${show === 'ALL' ? '' : `?k=${ADD_KEYS[show]}`}`} className="btn-primary">
             <Plus size={18} aria-hidden="true" />Add a reading
           </Link>
-          {bindu === 'go' && <BinduSpot tab={1} pose="scratch" size={96} label="Bindu scratches her head" />}
+          {bindu === 'go' && <BinduSpot tab={1} pose="scratch" size={96} place="vitals" />}
         </div>
       )}
 

@@ -39,5 +39,12 @@ export function pickTrick(place: Place | undefined, urgent: boolean, last?: stri
   return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]
 }
 
+/** How far to slide a bubble sideways so it sits inside the screen with `margin` to spare (0 if it already does). */
+export function clampShift(left: number, right: number, viewport: number, margin = 8) {
+  if (left < margin) return margin - left
+  if (right > viewport - margin) return viewport - margin - right
+  return 0
+}
+
 /** An urgent screen gets her small: 40 px at most 48 px. */
 export const calmSize = <S extends number>(size: S): S | 40 => (size > 48 ? 40 : size)

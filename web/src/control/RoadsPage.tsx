@@ -1,3 +1,4 @@
+import { Bindu } from '../components/bindu/Bindu'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { del, getJson, postJson } from '../api/client'
@@ -67,7 +68,7 @@ export function RoadsPage() {
         </div>
         <div className={`${css.scroll} ${css.stack}`}>
           {incidents.error && <p role="alert" className={css.error}>{incidents.error.message}</p>}
-          {incidents.data && list.length === 0 && <p className={css.soft}>No closures or jams added.</p>}
+          {incidents.data && list.length === 0 && <p className={css.soft}><Bindu pose="glasses" size={48} place="control" />No closures or jams added.</p>}
           <ul className={css.plainList}>
             {list.map((i) => {
               const through = unitsThrough(snapshot, [i.centre.latitude, i.centre.longitude], i.radiusMetres)

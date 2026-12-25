@@ -90,7 +90,7 @@ function Closed({ snapshot, closed }: { snapshot: LiveSnapshot; closed: Read }) 
         {closed.name}'s case is closed.{free.length > 0 && ` ${free.join(' and ')} ${free.length === 1 ? 'is' : 'are'} free.`}
       </p>
       <div className={`${css.quiet} ${waiting > 0 ? css.still : ''}`}>
-        <Bindu pose="headsetCheer" size={144} />
+        <Bindu pose="headsetCheer" size={144} place="control" urgent={waiting > 0} />
         <h2 id="closed-title">{waiting > 0 ? `${waiting} waiting for a unit` : 'Everyone has a unit'}</h2>
         <p className={css.soft}>
           {underWay} {underWay === 1 ? 'case is' : 'cases are'} under way. The next critical case opens here by itself.
@@ -109,7 +109,7 @@ function Quiet() {
     <section className={`${css.pane} ${css.queue}`} aria-labelledby="queue-title">
       <div className={css.titleRow}><h2 id="queue-title">Open cases</h2><span className={css.plain}>0</span></div>
       <div className={css.quiet} role="status">
-        <Bindu pose={cleared ? 'headsetCheer' : 'headsetSleep'} size={144} />
+        <Bindu pose={cleared ? 'headsetCheer' : 'headsetSleep'} size={144} place="control" />
         <h2>{cleared ? 'All clear' : 'All quiet'}</h2>
         <p className={css.soft}>
           {cleared

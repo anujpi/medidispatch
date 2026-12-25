@@ -128,7 +128,7 @@ export function AddReadingPage() {
       <div className={css.head}>
         <Link viewTransition to={home} className={css.back} aria-label="Back home"><ChevronLeft size={20} aria-hidden="true" /></Link>
         <h1>Add a reading</h1>
-        {sleep && noHelp === 'go' && <span className={`${alive.watch} ${alive.party}`}><Bindu pose="night" size={56} /><Zz /></span>}
+        {sleep && noHelp === 'go' && <span className={`${alive.watch} ${alive.party}`}><Bindu pose="night" size={56} place="vitals" /><Zz /></span>}
         {/* she watches the digits go in and nods at a normal one; an off number sends her away */}
         {!sleep && noHelp === 'go' && (!said || said.level === 'normal' || said.level === 'watch') && (
           <span key={value} className={said?.level === 'normal' ? `${alive.watch} ${alive.nod}` : alive.watch} aria-hidden="true">

@@ -61,7 +61,7 @@ export function PeoplePage() {
       <div className={css.head}>
         <h1>Your emergency contact</h1>
         <p>Someone to call if you need help. The crew and the hospital see this.</p>
-        <Bindu pose="hug" size={72} className={css.headBindu} />
+        <Bindu pose="hug" size={72} className={css.headBindu} place="settings" label="Play with Bindu" />
       </div>
       {signingUp && <SignInSettings label="Set a password (optional)" />}
       <form className={css.form} onSubmit={save} noValidate>

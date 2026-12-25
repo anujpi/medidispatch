@@ -60,3 +60,13 @@ describe('the hospital board (makeover 2)', () => {
     expect(screen.queryByRole('button', { name: /Confirm patient received/ })).toBeNull()
   })
 })
+
+describe('the hospital board has one speaker', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('a tap on Bindu shows no second caption beside her own bubble', async () => {
+    const { container } = open([])
+    await screen.findByText('No patients on the way')
+    for (const b of container.querySelectorAll('.bindu')) fireEvent.click(b)
+    expect(screen.queryByText(/Tap Bindu|She checks the chart|stethoscope|glass of water|Very good at waving/)).toBeNull()
+  })
+})

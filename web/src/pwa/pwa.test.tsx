@@ -43,3 +43,11 @@ test('the service worker never touches /api or anything but GET', () => {
   expect(answered('/assets/a.js')).toBe(true)
   expect(answered('/patient/p1', 'GET', 'navigate')).toBe(true)
 })
+
+test('the offline bar puts Bindu where her bubble drops below the bar, not above it off screen', () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const { container } = render(<OfflineBar />)
+  act(() => void window.dispatchEvent(new Event('offline')))
+  expect(container.querySelector('.bindu')).toHaveClass('bindu-below')
+  expect((container.querySelector('.bindu') as HTMLElement).style.width).toBe('40px')
+})

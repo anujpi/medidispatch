@@ -61,7 +61,7 @@ export function PeopleTab() {
         <h1 className={css.heading}>My people</h1>
         {bindu === 'go' && !empty && (
           <BinduSpot tab={2}>
-            <AliveBindu rest={hugging ? 'hug' : party ? 'party' : 'wave'} label="Play with Bindu" />
+            <AliveBindu rest={hugging ? 'hug' : party ? 'party' : 'wave'} label="Play with Bindu" place="people" />
           </BinduSpot>
         )}
         {!error && !empty && <Link viewTransition to={`${base}/add`} className={css.invite}><Plus size={18} aria-hidden="true" />Invite</Link>}
@@ -100,7 +100,7 @@ export function PeopleTab() {
 
       {empty && (
         <div className={css.empty}>
-          {bindu === 'go' && <Bindu pose="wave" size={112} />}
+          {bindu === 'go' && <Bindu pose="wave" size={112} place="people" />}
           <h2>Invite someone you trust</h2>
           <p>If you ask for help, they see it here in the app. You choose what else they see.</p>
           <Link viewTransition to={`${base}/add`} className={css.primary}><Plus size={18} aria-hidden="true" />Invite someone</Link>

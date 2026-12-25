@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { Bindu, type BinduPose, type BinduSize } from '../components/bindu/Bindu'
+import { Bindu, type BinduPose, type BinduSize, type Place } from '../components/bindu/Bindu'
 import css from './binduSpot.module.css'
 
 const TRIP_MS = 1400
@@ -47,13 +47,13 @@ export function BinduTraveller({ tab, state, bar }: {
  * Where she lives on a page. With `onTap` she is a button (named by `label`); without it, decoration. Put it in the
  * layout beside things, never over a control. `children` take the drawing's place (the livelier Bindu).
  */
-export function BinduSpot({ tab, pose = 'idle', size = 56, label, onTap, className = '', art = '', children }: {
+export function BinduSpot({ tab, pose = 'idle', size = 56, label, onTap, className = '', art = '', place, children }: {
   tab: number; pose?: BinduPose; size?: BinduSize; label?: string; onTap?: () => void
-  className?: string; art?: string; children?: ReactNode
+  className?: string; art?: string; place?: Place; children?: ReactNode
 }) {
   const [delay] = useState(() => waitFor(tab))
   const style = { '--delay': `${delay}s` } as CSSProperties
-  const drop = <Bindu pose={pose} size={size} className={art} passive={!!onTap} />
+  const drop = <Bindu pose={pose} size={size} className={art} place={place} passive={!!onTap} />
   return (
     <span className={`${css.spot} ${className}`} style={style}>
       {children ?? (onTap

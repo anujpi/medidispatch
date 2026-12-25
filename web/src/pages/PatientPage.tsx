@@ -161,7 +161,7 @@ function Greeter({ welcomed }: { welcomed: boolean }) {
   const hour = new Date().getHours()
   return (
     <BinduSpot tab={0} className={member.greeter}>
-      <AliveBindu rest={welcomed ? 'party' : hour >= 22 || hour < 6 ? 'night' : 'idle'} label="Play with Bindu" />
+      <AliveBindu rest={welcomed ? 'party' : hour >= 22 || hour < 6 ? 'night' : 'idle'} label="Play with Bindu" place="home" />
     </BinduSpot>
   )
 }
@@ -292,7 +292,7 @@ function GetSetUp({ patientId, typed, invited, party }: {
   ].filter((x) => !!x)
   return (
     <section className={css.empty} aria-labelledby="setup-title">
-      <Bindu pose={party ? 'party' : 'idle'} size={144} />
+      <Bindu pose={party ? 'party' : 'idle'} size={144} place="home" />
       <h2 id="setup-title">Get set up</h2>
       <ul className={css.setup}>
         {steps.map((step) => (

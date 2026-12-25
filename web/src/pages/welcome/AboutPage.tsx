@@ -141,7 +141,7 @@ export function AboutPage() {
         <div className={css.head}>
           <h1>For the crew</h1>
           <p>Add it now. The app can't change these later yet.</p>
-          <Bindu pose="glasses" size={72} className={css.headBindu} />
+          <Bindu pose="glasses" size={72} className={css.headBindu} place="settings" label="Play with Bindu" />
         </div>
         <form className={css.form} onSubmit={(e) => { e.preventDefault(); void save() }} noValidate>
         <fieldset className={css.chips}>
@@ -189,7 +189,7 @@ export function AboutPage() {
       <div className={css.head}>
         <h1>About you</h1>
         <p>The crew and the hospital see this when you need help.</p>
-        <Bindu pose="idle" size={72} className={css.headBindu} />
+        <Bindu pose="idle" size={72} className={css.headBindu} place="settings" label="Play with Bindu" />
       </div>
       <form className={css.form} onSubmit={(e) => { e.preventDefault(); if (aboutReady) setStep('where') }} noValidate>
         <div className={css.field}>

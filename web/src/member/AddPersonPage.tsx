@@ -49,7 +49,7 @@ export function AddPersonPage() {
     return (
       <main className={css.page}>
         <div className={css.empty} role="status">
-          {noHelp === 'go' && <Bindu pose="party" size={112} />}
+          {noHelp === 'go' && <Bindu pose="party" size={112} place="people" />}
           <h1>Tell them to open the app with +91 {sent.replace(/(\d{5})(\d{5})/, '$1 $2')}</h1>
           <p>We don't send texts yet, so they won't know unless you tell them. The invite waits for 14 days.</p>
         </div>

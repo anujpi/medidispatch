@@ -69,7 +69,7 @@ export function BandPage() {
       </ul>
       {pairing === 'idle' && list !== null && (
         <p className={css.tip}>
-          <Bindu pose="glasses" size={72} />
+          <Bindu pose="glasses" size={72} place="settings" label="Play with Bindu" />
           <span>Switch your band on and hold it close to the phone.</span>
         </p>
       )}

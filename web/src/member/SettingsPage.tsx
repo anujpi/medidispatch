@@ -46,7 +46,7 @@ export function SettingsPage() {
     <MemberShell patientId={patientId} bindu={bindu}>
       <div className={shell.top}>
         <h1 className={shell.title}>Settings</h1>
-        {bindu === 'go' && <BinduSpot tab={3} className={on ? spot.away : ''}><AliveBindu rest="wrench" label="Play with Bindu" /></BinduSpot>}
+        {bindu === 'go' && <BinduSpot tab={3} className={on ? spot.away : ''}><AliveBindu rest="wrench" label="Play with Bindu" place="settings" /></BinduSpot>}
       </div>
       {error && <ErrorPanel error={error} home={`/patient/${encodeURIComponent(patientId)}`} />}
       <div className={css.me}>
@@ -57,7 +57,7 @@ export function SettingsPage() {
           {record?.bloodGroup && <span>Blood group {record.bloodGroup}</span>}
         </div>
         {/* reading the health details */}
-        {bindu === 'go' && record && <Bindu pose="glasses" size={56} className={spot.reads} />}
+        {bindu === 'go' && record && <Bindu pose="glasses" size={56} className={spot.reads} place="settings" />}
       </div>
       <nav className={css.list} aria-label="Health record, band and contact">
         <Link viewTransition to={`/patient/${encodeURIComponent(patientId)}/record`} className={css.row}>

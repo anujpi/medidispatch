@@ -148,7 +148,7 @@ export function LandingPage() {
         </section>
         <footer className={css.end}>
           <Link to="/login" className="btn-primary">Get started</Link>
-          <Bindu pose="sleep" size={64} className={css.sleeper} />
+          <Bindu pose="sleep" size={64} className={css.sleeper} place="landing" label="Play with Bindu" />
         </footer>
       </div>
     </div>

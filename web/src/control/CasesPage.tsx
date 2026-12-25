@@ -38,7 +38,7 @@ export function CasesPage() {
           ? <CaseFile key={patientId} patientId={patientId} snapshot={snapshot} stale={stale} open={open} />
           : (
             <div role="status">
-              <Bindu pose="glasses" size={96} />
+              <Bindu pose="glasses" size={96} place="control" />
               <h2>Select a case to open its patient file</h2>
               <p>No case needs care right now. When one does, the worst opens here by itself.</p>
               <p className={css.hint}><kbd>J</kbd> <kbd>K</kbd> step through cases, <kbd>/</kbd> search</p>

@@ -153,7 +153,7 @@ function Waiting({ unit, card, awake }: { unit: UnitInfo; card: UnitCard | null;
     <>
       <Device awake={awake} />
       <div className={css.calm}>
-        <Bindu pose={pose} size={112} />
+        <Bindu pose={pose} size={112} place="crew" label="Play with Bindu" />
         <h1>No call right now</h1>
         <p className={css.lead}>The next one shows up here with sound and vibration. You can lock the phone.</p>
       </div>
@@ -175,7 +175,7 @@ function Done({ unit, confirmed, onReady }: { unit: UnitInfo; confirmed: boolean
   return (
     <>
       <div className={css.calm}>
-        <Bindu pose="party" size={144} />
+        <Bindu pose="party" size={144} place="crew" label="Play with Bindu" />
         <h1 className={css.hero}>Call finished</h1>
         {confirmed && <p className={css.saved} role="status"><Check size={20} aria-hidden="true" />Hospital confirmed</p>}
         <p className={css.lead}>Thank you. {isAmbulance(unit.type) ? 'Your ambulance is' : 'You are'} free for the next call.</p>
@@ -200,7 +200,7 @@ function OffDuty({ unitId }: { unitId: string }) {
   return (
     <>
       <div className={css.calm}>
-        <Bindu pose="sleep" size={96} />
+        <Bindu pose="sleep" size={96} place="crew" label="Play with Bindu" />
         <h1>You're off duty</h1>
         <p className={css.lead}>No calls are sent to you until you say you're ready.</p>
       </div>
@@ -363,7 +363,7 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
         <h1>{title}</h1>
         <span>{sub}</span>
       </div>
-      <span className={css.topEnd}><Bindu pose={pose} size={40} /></span>
+      <span className={css.topEnd}><Bindu pose={pose} size={40} place="crew" urgent /></span>
     </div>
   )
 
@@ -376,7 +376,7 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
       <Plate id={unit.id} label={`Unit ${unit.id.toUpperCase()}`} />
       <span className={css.state}>{stateName[trip.status as keyof typeof stateName] ?? 'On a trip'}</span>
       <span className={css.topEnd}>
-        <Bindu pose={pose} size={40} />
+        <Bindu pose={pose} size={40} place="crew" urgent />
         {trip.status !== 'ASSIGNED' && (
           <button type="button" className={`btn-secondary ${css.chatBtn} ${unread ? css.unread : ''}`} onClick={() => show('chat')}>
             <MessageCircle size={20} aria-hidden="true" />{unread ? 'Chat, new message' : 'Chat'}

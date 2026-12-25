@@ -6,6 +6,7 @@ import type { PatientInfo } from '../api/types'
 import { usePolling } from '../api/usePolling'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { MemberShell } from './MemberShell'
+import { Bindu } from '../components/bindu/Bindu'
 import member from './member.module.css'
 import css from './settings.module.css'
 
@@ -35,6 +36,7 @@ export function RecordPage() {
       <div className={member.top}>
         <Link viewTransition to={`/patient/${id}/settings`} aria-label="Back to Settings"><ChevronLeft size={22} aria-hidden="true" /></Link>
         <h1 className={member.title}>What the crew sees</h1>
+        <Bindu pose="glasses" size={48} place="settings" />
       </div>
       {error && <ErrorPanel error={error} home={`/patient/${id}`} />}
       {!data && !error && <p>Loading</p>}

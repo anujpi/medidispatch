@@ -138,7 +138,7 @@ export function ControlShell() {
         ))}
         {/* glasses on a working shift, the nightcap when the city is quiet; still while anyone is waiting */}
         <span className={`${css.mascot} ${still ? css.still : ''}`}>
-          {!panel && snapshot && <Bindu pose={railPose(title, snapshot)} size={56} />}
+          {!panel && snapshot && <Bindu pose={railPose(title, snapshot)} size={56} place="control" urgent={still} />}
         </span>
         <button type="button" className={css.me} popoverTarget="control-me" aria-label="Appearance and sign out">CR</button>
         <Me />

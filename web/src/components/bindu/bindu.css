@@ -118,8 +118,11 @@
 .bt-hide .bindu-art { animation: bt-hide 2.4s ease-in-out both; transform-origin: 50% 100%; }
 @keyframes bt-hide { 0% { scale: 1; translate: 0 0; } 20%, 75% { scale: .35; translate: 0 45%; } 100% { scale: 1; translate: 0 0; } }
 /* the bubble: wraps, readable on Asphalt (dark) and Chalk (Day) because it flips the page's own text and background */
-.bindu-say { white-space: normal; width: max-content; max-width: 13em; text-align: center; line-height: 1.25; font-size: 15px; }
+.bindu-say { white-space: normal; width: max-content; max-width: min(13em, calc(100vw - 16px)); text-align: center; line-height: 1.25; font-size: 15px;
+  translate: calc(-50% + var(--say-dx, 0px)) 0; overflow-wrap: anywhere; } /* --say-dx is set in Bindu.tsx to keep it on screen */
 .bindu-btn { display: block; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 12px; }
 .bindu-btn:focus-visible { outline: 3px solid var(--link, currentColor); outline-offset: 3px; }
 /* reduced motion: a static pose only */
 @media (prefers-reduced-motion: reduce) { [class*="bt-"] .bindu-art { animation: none !important; } }
+/* a Bindu stuck to the top of the screen (the offline bar) speaks below herself, not above, where it would leave the screen */
+.bindu-below .bindu-say { top: calc(100% + 8px); }

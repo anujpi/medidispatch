@@ -28,14 +28,6 @@ const UNITS_POLL_MS = 15_000
 
 const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`
 
-/** Bindu's one-liners at the hospital: a tap on her gives the next one. */
-const JOKES = [
-  'She checks the chart. Twice.',
-  'Her stethoscope is one pixel. It still works.',
-  'Prescribes one hop and a glass of water.',
-  'Not that kind of doctor. Very good at waving, though.',
-]
-
 const UNIT_STATE: Record<UnitStatus, string> = { AVAILABLE: 'Free', ASSIGNED: 'On a trip', OFFLINE: 'Offline' }
 
 /**
@@ -89,6 +81,7 @@ export function HospitalPage() {
       }
     }
   }
+  const critical = inbound.some((p) => p.band === 'CRITICAL')
   const first = inbound[0]
   const summary = !data ? '' : !first ? 'Nobody is on the way'
     : `${inbound.length} inbound, ${inbound.length > 1 ? 'soonest ' : ''}${first.patientName ?? first.patientId}${first.band === 'CRITICAL' ? ', critical,' : ''} in ${minutes(first.etaMinutes)}`
@@ -161,7 +154,7 @@ export function HospitalPage() {
                 <Arrival key={shown.tripId} patient={shown} fetchedAt={fetchedAt} onAsk={() => setPicked(shown.tripId)} />
               ) : (
                 <div className={css.empty}>
-                  <Friend pose="doctor" size={96} />
+                  <Friend pose="doctor" size={96} urgent={critical} />
                   <h2>No patients on the way</h2>
                   <p>When an ambulance sets off towards you, the patient appears here with an arrival time.</p>
                 </div>
@@ -171,8 +164,8 @@ export function HospitalPage() {
             {units.data && units.data.length > 0 && <Units units={units.data} />}
           </div>
           <footer className={css.friend}>{hospital.accepting
-            ? <Friend pose="nurse" size={48} caption />
-            : <Friend pose="night" size={48} caption hint="Tap Bindu: she yawns. Switching back on asks nothing." />}</footer>
+            ? <Friend pose="nurse" size={48} urgent={critical} />
+            : <Friend pose="night" size={48} urgent={critical} />}</footer>
         </>
       )}
     </AppShell>
@@ -204,22 +197,9 @@ function Needs({ patient: p }: { patient: InboundPatient }) {
     : <span className={css.muted}>No special care asked for</span>
 }
 
-// Bindu in her scrubs: a tap gives the next joke. Pointer only, like all of her; she never sits beside an action.
-function Friend({ pose, size, caption, hint = 'Tap Bindu: she checks the chart.' }: {
-  pose: 'nurse' | 'doctor' | 'night'; size: 48 | 96; caption?: boolean; hint?: string
-}) {
-  const [turn, setTurn] = useState(-1)
-  return (
-    <span className={css.friendBox}>
-      <span className={css.friendTap} onClick={() => setTurn((t) => (t + 1) % JOKES.length)}>
-        <Bindu pose={pose} size={size} />
-      </span>
-      {caption && (
-        <span className={css.joke} aria-hidden="true">{turn < 0 ? hint : JOKES[turn]}</span>
-      )}
-      {!caption && turn >= 0 && <span className={css.joke} aria-hidden="true">{JOKES[turn]}</span>}
-    </span>
-  )
+// Bindu in her scrubs. Her own tricks (tap, idle) speak in her bubble; nothing else talks for her.
+function Friend({ pose, size, urgent = false }: { pose: 'nurse' | 'doctor' | 'night'; size: 48 | 96; urgent?: boolean }) {
+  return <Bindu pose={pose} size={size} place="hospital" urgent={urgent} />
 }
 
 // the picked patient: who and when, the record and vitals on the left, the crew's handover and the one action on the right

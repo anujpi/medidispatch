@@ -150,3 +150,4 @@ button.line { cursor: pointer; }
 
 /* on a wide screen the empty page stays a narrow column, not a button from edge to edge */
 .empty { max-width: 420px; margin-inline: auto; }
+.bindu { align-self: flex-end; margin-block: calc(-1 * var(--s2)); }

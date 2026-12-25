@@ -3,6 +3,7 @@ import { ChevronLeft, CircleAlert, CircleCheck, MessageCircle, Phone } from 'luc
 import { Link, useNavigate, useParams } from 'react-router'
 import { person, removePerson, setSharing, type Sharing } from '../api/people'
 import { usePolling } from '../api/usePolling'
+import { Bindu } from '../components/bindu/Bindu'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { clockTime } from '../labels'
 import { outOfRange, VITAL_SIGNS } from '../vitals'
@@ -86,6 +87,7 @@ export function PersonPage() {
         </div>
         {p.phone && !asking && <a className={css.callPill} href={`tel:${p.phone}`} aria-label={`Call ${first}`}>Call</a>}
       </div>
+      <Bindu pose="idle" size={48} place="people" urgent={!!asking} className={css.bindu} />
 
       {asking ? (
         <>

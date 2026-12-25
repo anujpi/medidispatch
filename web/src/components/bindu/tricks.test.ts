@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calmSize, idleDelay, pickTrick, TRICKS } from './tricks'
+import { calmSize, clampShift, idleDelay, pickTrick, TRICKS } from './tricks'
 
 describe('pickTrick', () => {
   it('gives nothing on an urgent screen, whatever the dice say', () => {
@@ -38,5 +38,13 @@ describe('idle and calm', () => {
   it('shrinks to 40 px on an urgent screen but leaves a small one alone', () => {
     expect(calmSize(144)).toBe(40)
     expect(calmSize(48)).toBe(48)
+  })
+})
+
+describe('clampShift', () => {
+  it('leaves a bubble that fits alone and slides one that clips, at either edge', () => {
+    expect(clampShift(20, 200, 375)).toBe(0)
+    expect(clampShift(-30, 100, 375)).toBe(38)
+    expect(clampShift(200, 390, 375)).toBe(-23)
   })
 })
