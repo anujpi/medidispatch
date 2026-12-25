@@ -8,12 +8,15 @@ import com.medidispatch.core.domain.Resource;
 import com.medidispatch.core.domain.ResourceStatus;
 import com.medidispatch.core.event.AssignmentRoleChanged;
 import com.medidispatch.core.event.AssignmentStatusChanged;
+import com.medidispatch.core.event.ContactLost;
+import com.medidispatch.core.event.ContactRegained;
 import com.medidispatch.core.port.AssignmentRepository;
 import com.medidispatch.core.port.EventPublisher;
 import com.medidispatch.core.port.ResourceClaimer;
 import com.medidispatch.core.port.ResourceRepository;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Set;
 
 /**
@@ -106,10 +109,11 @@ public class AssignmentManager {
     public Assignment startTransport(String assignmentId, String hospitalId, Set<Capability> needs) {
         Assignment a = find(assignmentId);
         AssignmentStatus from = a.status();
-        a.startTransport(hospitalId, needs);                        // refuses before anything changes
+        Instant now = clock.instant();
+        a.startTransport(hospitalId, needs, now);                   // refuses before anything changes
         assignments.save(a);
         publisher.publish(new AssignmentStatusChanged(
-                a.id(), a.caseId(), a.resourceId(), from, a.status(), clock.instant()));
+                a.id(), a.caseId(), a.resourceId(), from, a.status(), now));
         return a;
     }
 
@@ -184,6 +188,40 @@ public class AssignmentManager {
         return a;
     }
 
+    /**
+     * Marks a trip that is on its way "no contact" and announces it once. The trip stays EN_ROUTE. Normally called
+     * by {@link TripMonitor}.
+     *
+     * @param assignmentId the trip to mark
+     * @return the updated trip
+     * @throws IllegalArgumentException if {@code assignmentId} is blank
+     * @throws IllegalStateException    if there is no such trip, it is not EN_ROUTE, or it is already marked
+     */
+    public Assignment markContactLost(String assignmentId) {
+        Assignment a = find(assignmentId);
+        Instant now = clock.instant();
+        a.loseContact(now);                                   // refuses before anything changes
+        assignments.save(a);
+        publisher.publish(new ContactLost(a.id(), a.caseId(), a.resourceId(), now));
+        return a;
+    }
+
+    /**
+     * Takes the "no contact" mark off a trip and announces it. Normally called by {@link TripMonitor}.
+     *
+     * @param assignmentId the marked trip
+     * @return the updated trip
+     * @throws IllegalArgumentException if {@code assignmentId} is blank
+     * @throws IllegalStateException    if there is no such trip or it is not marked
+     */
+    public Assignment markContactRegained(String assignmentId) {
+        Assignment a = find(assignmentId);
+        a.regainContact();                                    // refuses before anything changes
+        assignments.save(a);
+        publisher.publish(new ContactRegained(a.id(), a.caseId(), a.resourceId(), clock.instant()));
+        return a;
+    }
+
     private Assignment find(String assignmentId) {
         if (assignmentId == null || assignmentId.isBlank()) {
             throw new IllegalArgumentException("assignmentId is required");
@@ -195,14 +233,20 @@ public class AssignmentManager {
     private Assignment move(String assignmentId, AssignmentStatus next) {
         Assignment a = find(assignmentId);
         AssignmentStatus from = a.status();
-        a.transitionTo(next);                                // an illegal move throws here, before anything changes
+        boolean wasMarked = a.contactLostAt().isPresent();
+        Instant now = clock.instant();
+        a.transitionTo(next, now);                           // an illegal move throws here, before anything changes
         assignments.save(a);
         if (next.isTerminal()) {                             // the trip ended: the unit leaves it
             ResourceStatus after = (next == AssignmentStatus.TIMED_OUT || next == AssignmentStatus.FAILED) ? ResourceStatus.OFFLINE : ResourceStatus.AVAILABLE;
             releaseUnit(a,after);
         }
+        // a marked crew that reaches the patient is back in contact; a trip that ends any other way is not
+        if (wasMarked && next == AssignmentStatus.ARRIVED) {
+            publisher.publish(new ContactRegained(a.id(), a.caseId(), a.resourceId(), now));
+        }
         publisher.publish(new AssignmentStatusChanged(
-                a.id(), a.caseId(), a.resourceId(), from, next, clock.instant()));
+                a.id(), a.caseId(), a.resourceId(), from, next, now));
         return a;
     }
 

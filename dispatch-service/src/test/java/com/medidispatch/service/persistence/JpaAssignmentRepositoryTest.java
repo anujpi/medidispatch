@@ -104,7 +104,7 @@ class JpaAssignmentRepositoryTest {
     /** Every field round-trips, including the kept id, a SUPPORT role and the exact time. */
     @Test
     void everyFieldComesBack() {
-        Assignment a = Assignment.restore("t1", "c1", "nurse", AssignmentRole.SUPPORT, AssignmentStatus.ARRIVED, ASSIGNED_AT, null, Set.of());
+        Assignment a = Assignment.restore("t1", "c1", "nurse", AssignmentRole.SUPPORT, AssignmentStatus.ARRIVED, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null);
         repo.save(a);
 
         Assignment found = repo.findById("t1").orElseThrow();
@@ -116,6 +116,42 @@ class JpaAssignmentRepositoryTest {
         assertEquals(ASSIGNED_AT, found.assignedAt());
     }
 
+    // ---- the "no contact" mark (V18: status_since and contact_lost_at) ----
+
+    /** Both times come back exactly, and saving another change does not wipe them. */
+    @Test
+    void theStatusTimeAndTheNoContactMarkComeBack() {
+        Instant since = ASSIGNED_AT.plusSeconds(20);
+        Instant lost = ASSIGNED_AT.plusSeconds(50);
+        repo.save(Assignment.restore("t1", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.EN_ROUTE, ASSIGNED_AT,
+                null, Set.of(), since, lost));
+
+        Assignment found = repo.findById("t1").orElseThrow();
+        assertEquals(since, found.statusSince());
+        assertEquals(lost, found.contactLostAt().orElseThrow());
+
+        found.demoteToSupport();
+        repo.save(found);
+        assertEquals(lost, repo.findById("t1").orElseThrow().contactLostAt().orElseThrow());
+    }
+
+    /** Regaining contact empties the column again. */
+    @Test
+    void aClearedMarkStaysCleared() {
+        Assignment a = trip("c1", "u1");
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT.plusSeconds(10));
+        a.loseContact(ASSIGNED_AT.plusSeconds(40));
+        repo.save(a);
+        assertEquals(ASSIGNED_AT.plusSeconds(40), repo.findById(a.id()).orElseThrow().contactLostAt().orElseThrow());
+
+        a.regainContact();
+        repo.save(a);
+
+        Assignment found = repo.findById(a.id()).orElseThrow();
+        assertTrue(found.contactLostAt().isEmpty());
+        assertEquals(ASSIGNED_AT.plusSeconds(10), found.statusSince());
+    }
+
     // ---- the transport leg (V2: hospital_id and needs) ----
 
     /** The hospital and the needs (a text[] column, mapped by Hibernate from a String[]) come back with the trip. */
@@ -124,7 +160,7 @@ class JpaAssignmentRepositoryTest {
         saveHospital("h-apollo");
         Assignment a = arrivedTrip("c1", "u1");
 
-        a.startTransport("h-apollo", Set.of(Capability.STROKE, Capability.CARDIAC));
+        a.startTransport("h-apollo", Set.of(Capability.STROKE, Capability.CARDIAC), ASSIGNED_AT);
         repo.save(a);
 
         Assignment found = repo.findById(a.id()).orElseThrow();
@@ -149,7 +185,7 @@ class JpaAssignmentRepositoryTest {
     void aTransportingTripIsStillActive() {
         saveHospital("h-apollo");
         Assignment a = arrivedTrip("c1", "u1");
-        a.startTransport("h-apollo", Set.of());
+        a.startTransport("h-apollo", Set.of(), ASSIGNED_AT);
         repo.save(a);
 
         assertEquals(a.id(), repo.findActiveByResourceId("u1").orElseThrow().id());
@@ -177,7 +213,7 @@ class JpaAssignmentRepositoryTest {
         Assignment a = trip("c1", "u1");
         repo.save(a);
 
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
         repo.save(a);
 
         assertEquals(AssignmentStatus.EN_ROUTE, repo.findById(a.id()).orElseThrow().status());
@@ -235,7 +271,7 @@ class JpaAssignmentRepositoryTest {
     @Test
     void aCancelledTripIsNotActive() {
         Assignment a = trip("c1", "u1");
-        a.transitionTo(AssignmentStatus.CANCELLED);
+        a.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         repo.save(a);
 
         assertTrue(repo.findActiveByCaseId("c1").isEmpty());
@@ -244,7 +280,7 @@ class JpaAssignmentRepositoryTest {
     @Test
     void aTimedOutTripIsNotActiveForItsCase() {
         Assignment a = trip("c1", "u1");
-        a.transitionTo(AssignmentStatus.TIMED_OUT);
+        a.transitionTo(AssignmentStatus.TIMED_OUT, ASSIGNED_AT);
         repo.save(a);
 
         assertTrue(repo.findActiveByCaseId("c1").isEmpty());
@@ -254,7 +290,7 @@ class JpaAssignmentRepositoryTest {
     @Test
     void theLiveTripIsFoundEvenIfAnOlderOneWasCancelled() {
         Assignment old = trip("c1", "u1");
-        old.transitionTo(AssignmentStatus.CANCELLED);
+        old.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         repo.save(old);
         Assignment current = trip("c1", "u2");
         repo.save(current);
@@ -312,7 +348,7 @@ class JpaAssignmentRepositoryTest {
     @Test
     void theUnitsCurrentTripIsFoundEvenIfAnOlderOneEnded() {
         Assignment old = trip("c1", "u1");
-        old.transitionTo(AssignmentStatus.CANCELLED);
+        old.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         repo.save(old);
         Assignment current = trip("c2", "u1");
         repo.save(current);
@@ -334,8 +370,8 @@ class JpaAssignmentRepositoryTest {
         Assignment cancelled = trip("c3", "u3");
         Assignment timedOut = trip("c4", "u4");
         finish(done);
-        cancelled.transitionTo(AssignmentStatus.CANCELLED);
-        timedOut.transitionTo(AssignmentStatus.TIMED_OUT);
+        cancelled.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
+        timedOut.transitionTo(AssignmentStatus.TIMED_OUT, ASSIGNED_AT);
         repo.save(live);
         repo.save(done);
         repo.save(cancelled);
@@ -347,10 +383,10 @@ class JpaAssignmentRepositoryTest {
     /** New with the database: a fixed order, oldest first, then by id (in memory it was HashMap order). */
     @Test
     void findActiveIsOldestFirstThenById() {
-        Assignment late = Assignment.restore("t-late", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.EN_ROUTE, ASSIGNED_AT.plusSeconds(60), null, Set.of());
-        Assignment early = Assignment.restore("t-early", "c2", "u2", AssignmentRole.PRIMARY, AssignmentStatus.ASSIGNED, ASSIGNED_AT, null, Set.of());
-        Assignment sameTimeB = Assignment.restore("t-b", "c3", "u3", AssignmentRole.PRIMARY, AssignmentStatus.ARRIVED, ASSIGNED_AT.plusSeconds(30), null, Set.of());
-        Assignment sameTimeA = Assignment.restore("t-a", "c4", "u4", AssignmentRole.PRIMARY, AssignmentStatus.ASSIGNED, ASSIGNED_AT.plusSeconds(30), null, Set.of());
+        Assignment late = Assignment.restore("t-late", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.EN_ROUTE, ASSIGNED_AT.plusSeconds(60), null, Set.of(), ASSIGNED_AT.plusSeconds(60), null);
+        Assignment early = Assignment.restore("t-early", "c2", "u2", AssignmentRole.PRIMARY, AssignmentStatus.ASSIGNED, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null);
+        Assignment sameTimeB = Assignment.restore("t-b", "c3", "u3", AssignmentRole.PRIMARY, AssignmentStatus.ARRIVED, ASSIGNED_AT.plusSeconds(30), null, Set.of(), ASSIGNED_AT.plusSeconds(30), null);
+        Assignment sameTimeA = Assignment.restore("t-a", "c4", "u4", AssignmentRole.PRIMARY, AssignmentStatus.ASSIGNED, ASSIGNED_AT.plusSeconds(30), null, Set.of(), ASSIGNED_AT.plusSeconds(30), null);
         repo.save(late);
         repo.save(early);
         repo.save(sameTimeB);
@@ -388,8 +424,8 @@ class JpaAssignmentRepositoryTest {
     /** A main trip already en route and arrived, not saved yet. */
     private static Assignment arrivedTrip(String caseId, String unitId) {
         Assignment a = trip(caseId, unitId);
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
-        a.transitionTo(AssignmentStatus.ARRIVED);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.ARRIVED, ASSIGNED_AT);
         return a;
     }
 
@@ -401,9 +437,9 @@ class JpaAssignmentRepositoryTest {
 
     /** Takes a trip through its normal ending: en route, arrived, done. */
     private static void finish(Assignment a) {
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
-        a.transitionTo(AssignmentStatus.ARRIVED);
-        a.transitionTo(AssignmentStatus.DONE);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.ARRIVED, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.DONE, ASSIGNED_AT);
     }
 
     private static List<String> ids(List<Assignment> trips) {

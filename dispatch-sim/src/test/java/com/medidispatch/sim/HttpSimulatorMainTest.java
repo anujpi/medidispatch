@@ -30,7 +30,7 @@ class HttpSimulatorMainTest {
         String reply = HttpSimulatorMain.command("P", city);
 
         assertTrue(city.paused());
-        assertTrue(reply.contains("time out"), "pausing warns about the service's real-time checks");
+        assertTrue(reply.contains("no contact"), "pausing warns about the service's real-time checks");
         HttpSimulatorMain.command("r", city);
         assertFalse(city.paused());
     }

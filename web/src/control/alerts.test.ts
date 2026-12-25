@@ -67,4 +67,32 @@ describe('alerts', () => {
     expect(again).toHaveLength(1)
     expect(again[0].id).toBe('offline:bls-1@2026-11-24T13:05:00Z')
   })
+
+  it('a crew out of contact is raised once, even on the first picture, and again after it is lost again', () => {
+    const lost = later((s) => {
+      s.units[0].lastSeenAt = '2026-11-24T12:59:00Z'
+      s.activeTrips[0].contactLostAt = '2026-11-24T13:00:00Z'
+    })
+
+    const fresh = freshAlerts(null, conditions(lost), lost.at)
+    expect(fresh).toEqual([{ id: 'lost:t-1@' + lost.at, at: lost.at, level: 'critical', caseId: 'c-critical',
+      text: 'No contact with ALS-1, on its way to Asha Rao' }])
+    expect(freshAlerts(keys(lost), conditions(lost), lost.at)).toEqual([])
+    expect(freshAlerts(keys(sampleSnapshot()), conditions(lost), lost.at)).toHaveLength(1)
+  })
+
+  it('a crew out of contact is only a warning when it never sent a position, supports, or the case is not critical', () => {
+    const level = (change: (s: LiveSnapshot) => void) => {
+      const s = later((one) => {
+        one.units[0].lastSeenAt = '2026-11-24T12:59:00Z'
+        one.activeTrips[0].contactLostAt = '2026-11-24T13:00:00Z'
+        change(one)
+      })
+      return conditions(s).get('lost:t-1')?.level
+    }
+    expect(level(() => {})).toBe('critical')
+    expect(level((s) => { s.units[0].lastSeenAt = null })).toBe('warning')
+    expect(level((s) => { s.activeTrips[0].role = 'SUPPORT' })).toBe('warning')
+    expect(level((s) => { s.openCases[1].band = 'HIGH' })).toBe('warning')
+  })
 })

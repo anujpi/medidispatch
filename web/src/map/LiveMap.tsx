@@ -3,8 +3,9 @@ import 'leaflet/dist/leaflet.css'
 import { Maximize } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { LiveSnapshot } from '../api/types'
+import { contactProblem, unitProblem } from '../control/contact'
 import { SHAPE } from '../control/shapes'
-import { BAND, UNIT_TYPE, plate } from '../labels'
+import { BAND, UNIT_TYPE, clockTime, plate } from '../labels'
 import css from './map.module.css'
 import { ahead, sharedLeg, type LatLon } from './routes'
 import { TILE_CREDIT, TILE_MAX_NATIVE_ZOOM, tileUrl } from './tiles'
@@ -148,6 +149,7 @@ export function LiveMap({ snapshot, selectedCaseId, onSelectCase, onHover, candi
           <li><span className={`${css.unit} ${css.keyUnit}`} />Free unit</li>
           <li><span className={`${css.unit} ${css.busy} ${css.keyUnit}`} />Unit on a trip</li>
           <li><span className={`${css.unit} ${css.offline} ${css.keyUnit}`} />Offline</li>
+          <li><span className={`${css.unit} ${css.lost} ${css.keyUnit} ${css.keyLost}`} />Out of contact</li>
           <li><span className={`${css.case} ${css.CRITICAL} ${css.keyDot}`}><Shape band="CRITICAL" /></span>Critical patient</li>
           <li><span className={`${css.case} ${css.HIGH} ${css.keyDot}`}><Shape band="HIGH" /></span>High</li>
           <li><span className={`${css.case} ${css.MEDIUM} ${css.keyDot}`}><Shape band="MEDIUM" /></span>Medium</li>
@@ -218,10 +220,16 @@ function draw(d: Drawn, s: LiveSnapshot, selectedCaseId: string | null, onSelect
       continue
     }
     const state = u.status === 'ASSIGNED' ? css.busy : u.status === 'OFFLINE' ? css.offline : ''
+    // a crew out of contact is ringed, and its label says in words what is wrong
+    const problem = unitProblem(s, u.id)
+    const lost = !problem ? null
+      : problem.kind === 'silent' ? `${plate(u.id)} last heard here, ${clockTime(u.lastSeenAt!)}`
+      : `${plate(u.id)}, ${problem.short}`
     unitSpots.push({
-      id: u.id, at: [u.latitude, u.longitude], size: 12, z: 500, look: `${css.unit} ${state}`,
-      label: u.status === 'AVAILABLE' ? undefined : plate(u.id), plate: true,
-      tip: `${plate(u.id)}, ${UNIT_TYPE[u.type]}`,
+      id: u.id, at: [u.latitude, u.longitude], size: 12, z: lost ? 600 : 500,
+      look: `${css.unit} ${state} ${lost ? css.lost : ''}`,
+      label: lost ?? (u.status === 'AVAILABLE' ? undefined : plate(u.id)), plate: !lost,
+      tip: lost ?? `${plate(u.id)}, ${UNIT_TYPE[u.type]}`,
     })
   }
   place(d.map, d.units, unitSpots, undefined, onHover && { kind: 'unit', fire: onHover })
@@ -269,13 +277,16 @@ function drawTrips(d: Drawn, s: LiveSnapshot) {
     const from: LatLon = [unit.latitude, unit.longitude]
     const to: LatLon = [target.latitude, target.longitude]
     const points = ahead(sharedLeg(key, from, to), from, to)
-    const line = d.lines.get(key)
+    let line = d.lines.get(key)
     if (line) {
       line.setLatLngs(points)
     } else {
       const look = `${css.trip} ${toHospital ? css.toHospital : ''} ${t.role === 'SUPPORT' ? css.support : ''}`
-      d.lines.set(key, L.polyline(points, { className: look, interactive: false }).addTo(d.map))
+      line = L.polyline(points, { className: look, interactive: false }).addTo(d.map)
+      d.lines.set(key, line)
     }
+    // Leaflet keeps a path's class from when it was made, so the mark is put on and taken off the element itself
+    line.getElement()?.classList.toggle(css.lostLine, contactProblem(s, t) !== null)
   }
 
   for (const [key, line] of d.lines) {

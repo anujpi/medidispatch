@@ -7,6 +7,8 @@ import { usePolling } from '../api/usePolling'
 import { STAFF_ROLE, TRIP_STATUS, UNIT_TYPE, clockTime, naturalCompare, plate, telLink } from '../labels'
 import { Bindu } from '../components/bindu/Bindu'
 import { Plate } from '../components/Plate'
+import { unitProblem } from './contact'
+import { ContactBox } from './ContactBox'
 import { useControl } from './context'
 import css from './control.module.css'
 import { useCall } from './useCall'
@@ -88,7 +90,10 @@ export function FleetPage() {
                       <td><button type="button" className={css.name} aria-pressed={u.id === picked} aria-label={plate(u.id)}><Plate id={u.id} size="sm" /></button></td>
                       <td>{u.driverName}</td>
                       <td className={css.status}><i className={css.dot} data-status={u.status} aria-hidden="true" />{STATUS[u.status]}</td>
-                      <td>{onNow(snapshot, u)}</td>
+                      <td>
+                        {onNow(snapshot, u)}
+                        {unitProblem(snapshot, u.id) && <span className={css.lost}>, {unitProblem(snapshot, u.id)!.short}</span>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -132,6 +137,7 @@ function UnitPane({ unit, snapshot, stale, onService }: {
   const call = useCall()
   const data = card.data
   const trip = snapshot.activeTrips.find((t) => t.unitId === unit.id)
+  const problem = unitProblem(snapshot, unit.id)
   return (
     <aside className={`${css.pane} ${css.right}`} aria-labelledby="unit-title">
       <div className={css.titleRow}>
@@ -144,6 +150,7 @@ function UnitPane({ unit, snapshot, stale, onService }: {
           <div className={`${css.box} ${css.boxWarn}`}><b className={css.warn}>Why it is offline</b><p className={css.soft}>The trip started at {clockTime(data.lastProblem.startedAt)} {TRIP_STATUS[data.lastProblem.status].toLowerCase()}.</p></div>
         )}
         {trip && <p>Out for {patientOf(snapshot, unit.id) ?? 'a patient'}</p>}
+        {problem && <ContactBox problem={problem} />}
         {data?.connectLine && (
           <a className={css.btn} href={telLink(data.connectLine)}>
             <Phone size={16} aria-hidden="true" />Call {plate(unit.id)} <span className={css.soft}>{data.connectLine}</span>

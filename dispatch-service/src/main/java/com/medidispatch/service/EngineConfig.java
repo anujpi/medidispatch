@@ -79,10 +79,22 @@ public class EngineConfig {
 
     /** How long a crew has to accept a new trip before it is taken back and the unit marked OFFLINE. */
     static final Duration ACK_TIMEOUT = Duration.ofSeconds(60);
-    /** How long a unit on a trip may go without sending its position before the trip is taken back. */
+    /**
+     * How long a unit on its way may go without sending its position before the trip is marked "no contact". The mark
+     * alone does not take the trip back.
+     */
     static final Duration SIGNAL_TIMEOUT = Duration.ofSeconds(30);
-    /** How long a unit on a trip may report the same position (not moving) before the trip is taken back. */
+    /**
+     * How long a unit on its way may report the same position (not moving) before the trip is marked "no contact".
+     * The mark alone does not take the trip back.
+     */
     static final Duration STALL_TIMEOUT = Duration.ofSeconds(120);
+    /**
+     * How long a trip must have carried the "no contact" mark before it can fail. So a silent unit fails after 2
+     * minutes and a standing one after 3 minutes 30; a unit never heard from on the trip is not failed at all.
+     * Temporary: a backup unit (A3) will replace failing the trip.
+     */
+    static final Duration CONTACT_FAIL_AFTER = Duration.ofSeconds(90);
     /** Vitals readings older than this are ignored: they describe a patient who may have changed since. */
     static final Duration MAX_READING_AGE = Duration.ofMinutes(10);
     /** How far from the patient the engine looks for a free unit. */
@@ -455,14 +467,16 @@ public class EngineConfig {
     /**
      * @param assignments trip storage
      * @param resources   unit storage (last seen and last moved times)
+     * @param manager     sets and clears the "no contact" mark
      * @param recovery    takes the trip back
      * @param clock       the shared clock
-     * @return the check for units on a trip that went silent or stopped moving
+     * @return the check for units on their way that went silent or stopped moving
      */
     @Bean
     TripMonitor tripMonitor(AssignmentRepository assignments, ResourceRepository resources,
-                            ResponseRecovery recovery, Clock clock) {
-        return new TripMonitor(assignments, resources, recovery, clock, SIGNAL_TIMEOUT, STALL_TIMEOUT);
+                            AssignmentManager manager, ResponseRecovery recovery, Clock clock) {
+        return new TripMonitor(assignments, resources, manager, recovery, clock, SIGNAL_TIMEOUT, STALL_TIMEOUT,
+                CONTACT_FAIL_AFTER);
     }
 
     /**

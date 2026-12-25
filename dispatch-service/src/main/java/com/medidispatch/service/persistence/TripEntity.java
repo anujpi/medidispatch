@@ -54,6 +54,12 @@ public class TripEntity {
     /** A {@code text[]} column; Hibernate maps a Java array to a Postgres array by itself. */
     private String[] needs;
 
+    /** When the trip took its current status. */
+    private Instant statusSince;
+
+    /** NULL while the unit is in contact. */
+    private Instant contactLostAt;
+
     /** Hibernate creates entities through a no-argument constructor (and the class must not be final). */
     protected TripEntity() {
     }
@@ -72,6 +78,8 @@ public class TripEntity {
         e.assignedAt = a.assignedAt();
         e.hospitalId = a.hospitalId().orElse(null);
         e.needs = JdbcFacilityRepository.toNames(a.needs());
+        e.statusSince = a.statusSince();
+        e.contactLostAt = a.contactLostAt().orElse(null);
         return e;
     }
 
@@ -83,6 +91,7 @@ public class TripEntity {
         for (String name : needs) {
             needed.add(Capability.valueOf(name));
         }
-        return Assignment.restore(id, caseId, unitId, role, status, assignedAt, hospitalId, needed);
+        return Assignment.restore(id, caseId, unitId, role, status, assignedAt, hospitalId, needed, statusSince,
+                contactLostAt);
     }
 }

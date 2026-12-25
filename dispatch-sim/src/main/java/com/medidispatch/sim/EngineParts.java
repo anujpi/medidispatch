@@ -40,6 +40,7 @@ final class EngineParts {
     static final Duration ACK_TIMEOUT = Duration.ofSeconds(60);
     static final Duration SIGNAL_TIMEOUT = Duration.ofSeconds(30);
     static final Duration STALL_TIMEOUT = Duration.ofSeconds(120);
+    static final Duration CONTACT_FAIL_AFTER = Duration.ofSeconds(90);   // a "no contact" trip this old can be failed
     static final Duration MAX_READING_AGE = Duration.ofMinutes(10);
 
     final InMemoryCaseQueue queue = new InMemoryCaseQueue();
@@ -77,7 +78,8 @@ final class EngineParts {
         coordinator = new DispatchCoordinator(dispatcher, preemptor, support, queue);
         unitTracker = new UnitTracker(resources, clock);
         timeoutMonitor = new TimeoutMonitor(assignments, recovery, clock, ACK_TIMEOUT);
-        tripMonitor = new TripMonitor(assignments, resources, recovery, clock, SIGNAL_TIMEOUT, STALL_TIMEOUT);
+        tripMonitor = new TripMonitor(assignments, resources, assignmentManager, recovery, clock,
+                SIGNAL_TIMEOUT, STALL_TIMEOUT, CONTACT_FAIL_AFTER);
         ResponseUpgrader upgrader = new ResponseUpgrader(assignments, resources, patients, decider,
                 assignmentManager, caseManager);
         processor = new VitalsProcessor(patients, cases, new InMemoryVitalsRepository(), new News2Scorer(clock),

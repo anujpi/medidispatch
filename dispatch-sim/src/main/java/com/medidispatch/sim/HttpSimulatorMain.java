@@ -94,7 +94,7 @@ public final class HttpSimulatorMain {
         switch (c) {
             case "p" -> {
                 city.pause();
-                return "paused: the service still runs in real time; crews on a trip will time out after ~30 s";
+                return "paused: the service still runs in real time; crews on a trip show no contact after ~30 s and fail after ~2 min";
             }
             case "r" -> {
                 city.resume();

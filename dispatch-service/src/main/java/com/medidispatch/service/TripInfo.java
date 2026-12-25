@@ -20,9 +20,13 @@ import java.util.Set;
  * @param assignedAt when the unit was sent
  * @param hospitalId where the patient is (or was) taken, or {@code null} if there was no transport
  * @param needs      what the crew said the patient needs when transport started; empty before that
+ * @param statusSince   when the trip took its current status
+ * @param contactLostAt since when the unit has been out of contact ("no contact"), or {@code null} while it is in
+ *                      contact. For the control room: never show it to the patient
  */
 public record TripInfo(String id, String caseId, String unitId, AssignmentRole role, AssignmentStatus status,
-                       Instant assignedAt, String hospitalId, Set<Capability> needs) {
+                       Instant assignedAt, String hospitalId, Set<Capability> needs, Instant statusSince,
+                       Instant contactLostAt) {
 
     /**
      * Copies the fields out of a live engine assignment. Call it while holding the {@link DispatchService} lock.
@@ -32,6 +36,6 @@ public record TripInfo(String id, String caseId, String unitId, AssignmentRole r
      */
     static TripInfo from(Assignment a) {
         return new TripInfo(a.id(), a.caseId(), a.resourceId(), a.role(), a.status(), a.assignedAt(),
-                a.hospitalId().orElse(null), a.needs());
+                a.hospitalId().orElse(null), a.needs(), a.statusSince(), a.contactLostAt().orElse(null));
     }
 }

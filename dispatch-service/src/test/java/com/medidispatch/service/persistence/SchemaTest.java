@@ -258,12 +258,31 @@ class SchemaTest {
         openCase("c-carry-2", "p-carry-2");
         unit("u-carry", DELHI_LAT, DELHI_LON);
         facility("h-carry", "HOSPITAL", "{}", true);
-        update(conn, "INSERT INTO assignments (id, case_id, unit_id, role, status, assigned_at, hospital_id) "
-                + "VALUES ('t-carry-1', 'c-carry-1', 'u-carry', 'PRIMARY', 'TRANSPORTING', now(), 'h-carry')");
+        update(conn, "INSERT INTO assignments (id, case_id, unit_id, role, status, assigned_at, status_since, "
+                + "hospital_id) VALUES ('t-carry-1', 'c-carry-1', 'u-carry', 'PRIMARY', 'TRANSPORTING', now(), now(), "
+                + "'h-carry')");
 
         SQLException refused = assertThrows(SQLException.class,
                 () -> trip("t-carry-2", "c-carry-2", "u-carry", "ASSIGNED"));
         assertEquals("23505", refused.getSQLState());
+    }
+
+    // ---- V18: the "no contact" mark ----
+
+    /** Every trip knows since when it has had its status; the mark is empty until the unit is out of contact. */
+    @Test
+    void aTripAlwaysHasAStatusTimeAndStartsInContact() throws SQLException {
+        patient("p-contact");
+        openCase("c-contact", "p-contact");
+        unit("u-contact", DELHI_LAT, DELHI_LON);
+        trip("t-contact", "c-contact", "u-contact", "EN_ROUTE");
+
+        assertEquals(List.of("t-contact"),
+                strings("SELECT id FROM assignments WHERE contact_lost_at IS NULL AND id = ?", "t-contact"));
+        SQLException refused = assertThrows(SQLException.class,
+                () -> update(conn, "UPDATE assignments SET status_since = NULL WHERE id = ?", "t-contact"));
+        assertEquals("23502", refused.getSQLState());
+        assertEquals(1, update(conn, "UPDATE assignments SET contact_lost_at = now() WHERE id = ?", "t-contact"));
     }
 
     // ---- V3: people ----
@@ -376,8 +395,8 @@ class SchemaTest {
 
     /** A PRIMARY trip in the given status. */
     private static void trip(String id, String caseId, String unitId, String status) throws SQLException {
-        update(conn, "INSERT INTO assignments (id, case_id, unit_id, role, status, assigned_at) "
-                        + "VALUES (?, ?, ?, 'PRIMARY', ?, now())",
+        update(conn, "INSERT INTO assignments (id, case_id, unit_id, role, status, assigned_at, status_since) "
+                        + "VALUES (?, ?, ?, 'PRIMARY', ?, now(), now())",
                 id, caseId, unitId, status);
     }
 }

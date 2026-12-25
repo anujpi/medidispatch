@@ -165,7 +165,8 @@ public final class HttpSimulation {
 
     /**
      * Freezes the city's time: nobody falls ill, nothing moves. The SERVICE keeps running in real time, so a crew on a
-     * trip that stops reporting for about 30 s is timed out by it (its signal check), as it would be for real.
+     * trip that stops reporting is marked "no contact" by it after about 30 s and its trip fails after about 2 minutes,
+     * as it would for real.
      */
     public void pause() {
         clock.pause();

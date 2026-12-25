@@ -221,6 +221,11 @@ Ordered roughly by priority inside each group.
 - [ ] **Free units do not report while parked** (simulator, and probably real crews' phones to save battery). The
       dispatcher cannot tell a parked unit from a dead one; a heartbeat from idle units would let it skip silent
       ones (a plain "skip silent" rule was tried Dec 5 and broke the simulator).
+- [ ] **"No contact" (A2), what is left.** The 2 minute fail is a stopgap until A3 sends a backup beside the silent crew.
+      The patient's arrival time still counts from the last known position while the crew is silent. A crew's own screen
+      does not say that it is out of contact.
+- [ ] **"Needs you now" can say too much.** Its last line says that every other case has a crew, but it also counts
+      cases that are not critical and still wait for a unit.
 - [ ] **Typed readings (step 3), what is left.** The number is not read from the meter photo yet (shown as "Photo
       attached", not "checked"); the Photo badge on the Vitals tab does not open the photo (it needs the token, so
       fetch it as a blob); Home does not show last night's sleep after a check-in; goals are not built. Meters that

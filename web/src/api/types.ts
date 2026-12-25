@@ -101,6 +101,10 @@ export interface TripInfo {
   assignedAt: string
   hospitalId: string | null
   needs: Capability[]
+  /** when the trip last changed status */
+  statusSince: string
+  /** when the crew was marked as out of contact (silent, or not moving); null while in contact */
+  contactLostAt: string | null
 }
 
 /** A hospital or clinic. */

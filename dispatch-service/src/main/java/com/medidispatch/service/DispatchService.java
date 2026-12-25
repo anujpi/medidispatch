@@ -128,7 +128,7 @@ public class DispatchService {
      * @param unitTracker       records unit positions and puts units back in service
      * @param coordinator       sends units to waiting cases
      * @param timeoutMonitor    finds crews that never acknowledged a trip
-     * @param tripMonitor       finds trips whose unit went silent or stopped moving
+     * @param tripMonitor       marks trips whose unit went silent or stopped moving, and fails some of them
      * @param facilities        where hospitals and clinics are stored
      * @param transport         starts the second leg of a trip, scene to hospital
      * @param vitals            the patients' readings (the pre-alert shows the newest)
@@ -953,10 +953,13 @@ public class DispatchService {
      * <ol>
      *   <li>sends units to every waiting case it can serve, each case in its own transaction,</li>
      *   <li>takes back trips whose crew never acknowledged (one transaction),</li>
-     *   <li>takes back trips whose unit went silent or stopped moving (one transaction).</li>
+     *   <li>checks every trip under way for a unit that went silent or stopped moving: marks it "no contact", clears
+     *       the mark, or takes the trip back, each trip in its own transaction.</li>
      * </ol>
      * Small transactions on purpose: if dispatching case #3 fails, cases #1 and #2 stay dispatched; #3 rolls back
-     * and is tried again on the next tick. If a tick throws, Spring logs the error and still runs the next one.
+     * and is tried again on the next tick. The trip
+     * checks are separate for the same reason: one trip that cannot be checked must not undo or block the others.
+     * If a tick throws, Spring logs the error and still runs the next one.
      */
     @Scheduled(fixedDelay = 1000)
     public synchronized void tick() {
@@ -979,9 +982,27 @@ public class DispatchService {
             log.error("Tick: the acknowledgement check failed, will retry next tick", e);
         }
         try {
-            tx.executeWithoutResult(status -> tripMonitor.checkTrips());
+            checkEachTrip();
         } catch (RuntimeException e) {
             log.error("Tick: the trip check failed, will retry next tick", e);
+        }
+    }
+
+    // the trip monitor's rules, one transaction and one try/catch per trip
+    private void checkEachTrip() {
+        List<String> tripIds = tx.execute(status -> {
+            List<String> ids = new ArrayList<>();
+            for (Assignment a : assignments.findActive()) {
+                ids.add(a.id());
+            }
+            return ids;
+        });
+        for (String tripId : tripIds) {
+            try {
+                tx.executeWithoutResult(status -> tripMonitor.checkTrip(tripId));
+            } catch (RuntimeException e) {
+                log.error("Tick: checking trip {} failed, will retry next tick", tripId, e);
+            }
         }
     }
 

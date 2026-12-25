@@ -343,7 +343,6 @@
 .waitBig { margin-left: auto; color: var(--critical-ink); font: 800 30px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .bandWord { font-size: 13px; }
 .unitsSide { margin-left: auto; color: var(--text-2); font-size: 13px; }
-.unitsSide b { color: var(--text); }
 .unitsSide .hot { color: var(--critical-ink); font-weight: 700; }
 .where { padding: 2px 0 6px; font-weight: 600; }
 .send { display: flex; flex-direction: column; gap: 4px; }
@@ -366,6 +365,13 @@
 .box { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 2px solid transparent; border-radius: 14px; background: var(--hover); }
 .boxHelp { border-color: var(--critical); }
 .boxWarn { background: var(--watch-tint, var(--medium-soft)); }
+/* a crew out of contact: dashed, so it is not told by colour alone */
+.lostBox { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1.5px dashed var(--high); border-radius: 14px; background: var(--high-soft); }
+.lostBox h3 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.lostBox h3 svg { flex: none; color: var(--high); }
+.lost { color: var(--high); font-weight: 700; }
+.needTitle .lost { flex: none; }
+.etaUnknown { color: var(--muted); }
 .eta { margin-left: auto; font: 700 21px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
 .shell .eta small { display: inline; margin-left: 3px; font: 600 13px var(--font); }
 

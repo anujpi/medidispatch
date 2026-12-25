@@ -43,8 +43,9 @@ import java.util.stream.Stream;
  * <p>
  * <b>Two clocks.</b> The city keeps its own sped-up {@link ScaledClock} for the pace of the world (how fast illnesses
  * develop, ambulances drive, crews work on scene). The service runs on real time, so everything sent to it carries
- * real time: readings are re-stamped with {@code Instant.now()}. The service's own rules (60 s to answer, 30 s of
- * silence, 2 minutes stalled) stay in real seconds.
+ * real time: readings are re-stamped with {@code Instant.now()}. The service's own rules (60 s to answer; "no
+ * contact" after 30 s of silence or 2 minutes stalled, and the trip failed after 2 minutes of silence or 3 minutes 30
+ * stalled) stay in real seconds.
  * <p>
  * <b>Threads.</b>
  * <ul>
