@@ -1,5 +1,6 @@
 package com.medidispatch.service;
 
+import com.medidispatch.core.domain.AssignmentRole;
 import com.medidispatch.core.domain.AssignmentStatus;
 import com.medidispatch.core.domain.CaseStatus;
 import com.medidispatch.core.domain.Consciousness;
@@ -91,17 +92,83 @@ class ContactLostTest {
     }
 
     @Test
-    void aUnitStillSilentAfterTwoMinutesLosesTheTrip() {
-        String tripId = tripOnTheWay("p1", "u1");
-        service.reportPosition("u1", NEARBY);
-        pass(31);
+    void aCrewStillMarkedAfterSixtySecondsGetsABackupBesideIt() {
+        String tripId = silentCrew("p1", "u1");
+        service.registerUnit("u2", ResourceType.AMBULANCE_ALS, NEARBY, null, null);
+
+        pass(50);
+        service.tick();
+        assertEquals(1, service.snapshot().activeTrips().size(), "not before the mark is 60 seconds old");
+        pass(11);
         service.tick();
 
-        pass(91);
+        TripInfo backup = service.activeTripOf("u2").orElseThrow();
+        assertEquals(AssignmentRole.BACKUP, backup.role());
+        assertEquals(AssignmentStatus.ASSIGNED, backup.status());
+        assertEquals("BACKUP", jdbc.sql("SELECT role FROM assignments WHERE id = ?")
+                .param(backup.id()).query(String.class).single());
+        TripInfo first = service.findTrip(tripId).orElseThrow();
+        assertEquals(AssignmentRole.PRIMARY, first.role());
+        assertEquals(AssignmentStatus.EN_ROUTE, first.status());
+        assertStillResponding(first.caseId());
+        assertEquals("u1", service.helpFor("p1").orElseThrow().unitId());
+        assertEquals(List.of("U1 has been sent", "U1 is on its way"), chat());
+    }
+
+    @Test
+    void theBackupThatArrivesFirstTakesTheCaseAndTheSilentUnitGoesOffline() {
+        String tripId = silentCrew("p1", "u1");
+        String backupId = backupFor("u2");
+        String caseId = service.findTrip(tripId).orElseThrow().caseId();
+
+        service.acceptTrip(backupId);
+        service.tick();
+        assertEquals("u1", service.helpFor("p1").orElseThrow().unitId());
+        assertEquals(List.of("U1 has been sent", "U1 is on its way"), chat());
+
+        service.arrive(backupId);
+        service.tick();
+
+        TripInfo main = onlyActiveTrip();
+        assertEquals(backupId, main.id());
+        assertEquals(AssignmentRole.PRIMARY, main.role());
+        assertEquals(AssignmentStatus.ARRIVED, main.status());
+        TripInfo first = service.findTrip(tripId).orElseThrow();
+        assertEquals(AssignmentRole.BACKUP, first.role());
+        assertEquals(AssignmentStatus.CANCELLED, first.status());
+        assertEquals(ResourceStatus.OFFLINE, service.findUnit("u1").orElseThrow().status());
+        assertStillResponding(caseId);
+        assertEquals("u2", service.helpFor("p1").orElseThrow().unitId());
+        assertEquals(List.of("U1 has been sent", "U1 is on its way", "U2 has arrived"), chat());
+    }
+
+    @Test
+    void aUnitStillSilentAfterTenMinutesLosesTheTripToItsBackup() {
+        String tripId = silentCrew("p1", "u1");
+        String backupId = backupFor("u2");
+        service.acceptTrip(backupId);
+
+        pass(400);
+        service.reportPosition("u2", HOME);
+        service.tick();
+        assertEquals(AssignmentStatus.EN_ROUTE, service.findTrip(tripId).orElseThrow().status(), "not yet 10 minutes");
+
+        pass(200);
+        service.reportPosition("u2", NEARBY);
+        // twice: a tick that ran between the two lines above would have marked the backup, which the first one clears
+        service.tick();
         service.tick();
 
         assertEquals(AssignmentStatus.FAILED, service.findTrip(tripId).orElseThrow().status());
         assertEquals(ResourceStatus.OFFLINE, service.findUnit("u1").orElseThrow().status());
+        TripInfo main = onlyActiveTrip();
+        assertEquals(backupId, main.id());
+        assertEquals(AssignmentRole.PRIMARY, main.role());
+        assertStillResponding(main.caseId());
+        assertEquals("u2", service.helpFor("p1").orElseThrow().unitId());
+        // the only new line is the one every failed main trip gets; nothing names the backup or the lost contact
+        assertEquals(List.of("U1 has been sent", "U1 is on its way", "U1 can't make it; another unit is being sent"),
+                chat());
     }
 
     @Test
@@ -160,6 +227,33 @@ class ContactLostTest {
         String tripId = service.activeTripOf(unitId).orElseThrow().id();
         service.acceptTrip(tripId);
         return tripId;
+    }
+
+    // a trip on the way whose crew was heard once and then fell silent long enough to be marked
+    private String silentCrew(String patientId, String unitId) {
+        String tripId = tripOnTheWay(patientId, unitId);
+        service.reportPosition(unitId, NEARBY);
+        pass(31);
+        service.tick();
+        return tripId;
+    }
+
+    // registers a free unit, lets the mark grow old enough and returns the trip the unit was sent on
+    private String backupFor(String unitId) {
+        service.registerUnit(unitId, ResourceType.AMBULANCE_ALS, NEARBY, null, null);
+        pass(61);
+        service.tick();
+        return service.activeTripOf(unitId).orElseThrow().id();
+    }
+
+    private void assertStillResponding(String caseId) {
+        assertEquals(CaseStatus.RESPONDING, service.findCase(caseId).orElseThrow().status());
+        assertFalse(jdbc.sql("SELECT queued FROM cases WHERE id = ?").param(caseId).query(Boolean.class).single(),
+                "the case is never put back in the queue");
+    }
+
+    private List<String> chat() {
+        return jdbc.sql("SELECT text FROM chat_messages ORDER BY seq").query(String.class).list();
     }
 
     private TripInfo onlyActiveTrip() {

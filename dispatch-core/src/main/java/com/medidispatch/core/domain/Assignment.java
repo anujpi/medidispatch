@@ -10,8 +10,10 @@ import java.util.UUID;
  * <p>
  * Gets a random UUID as its id and starts in {@link AssignmentStatus#ASSIGNED}. Status changes go through
  * {@link #transitionTo(AssignmentStatus, Instant)}, which refuses illegal moves. A case can have one
- * {@link AssignmentRole#PRIMARY} trip and, alongside it, a {@link AssignmentRole#SUPPORT} trip. A PRIMARY trip can
- * become SUPPORT once, when a more capable unit is needed ({@link #demoteToSupport()}).
+ * {@link AssignmentRole#PRIMARY} trip and, alongside it, a {@link AssignmentRole#SUPPORT} trip and a
+ * {@link AssignmentRole#BACKUP} trip. A PRIMARY trip can become SUPPORT once, when a more capable unit is needed
+ * ({@link #demoteToSupport()}). PRIMARY and BACKUP can swap ({@link #promoteToPrimary()},
+ * {@link #demoteToBackup()}), when the backup takes the case over.
  * <p>
  * The main trip can go on to carry the patient to a hospital: {@link #startTransport(String, Set, Instant)} is the only
  * way into {@link AssignmentStatus#TRANSPORTING}, so a transporting trip always knows its hospital.
@@ -37,7 +39,7 @@ public class Assignment {
      *
      * @param caseId     the case the unit is sent to; never blank
      * @param resourceId the unit that is sent; never blank
-     * @param role       why the unit is sent: the main response or a first responder
+     * @param role       why the unit is sent: the main response, a first responder or a backup
      * @param assignedAt when the unit was assigned; the acknowledgement deadline is counted from here
      * @throws IllegalArgumentException if an id is blank or any argument is missing
      */
@@ -165,8 +167,8 @@ public class Assignment {
      * <p>
      * The trip keeps going; only its role changes, once, from PRIMARY to SUPPORT.
      *
-     * @throws IllegalStateException if the trip is already SUPPORT, has ended, or is carrying the patient; nothing
-     *                               is changed
+     * @throws IllegalStateException if the trip is not PRIMARY, has ended, or is carrying the patient; nothing is
+     *                               changed
      */
     public void demoteToSupport() {
         if (role != AssignmentRole.PRIMARY) {
@@ -179,6 +181,39 @@ public class Assignment {
             throw new IllegalStateException("Trip " + id + " is carrying the patient");
         }
         role = AssignmentRole.SUPPORT;
+    }
+
+    /**
+     * The backup takes the case over: BACKUP to PRIMARY. The trip keeps its status and any "no contact" mark.
+     *
+     * @throws IllegalStateException if the trip is not BACKUP, or is not ASSIGNED, EN_ROUTE or ARRIVED; nothing is
+     *                               changed
+     */
+    public void promoteToPrimary() {
+        if (role != AssignmentRole.BACKUP) {
+            throw new IllegalStateException("Trip " + id + " is " + role + ", not the backup");
+        }
+        if (status != AssignmentStatus.ASSIGNED && status != AssignmentStatus.EN_ROUTE
+                && status != AssignmentStatus.ARRIVED) {
+            throw new IllegalStateException("Trip " + id + " cannot take over when " + status);
+        }
+        role = AssignmentRole.PRIMARY;
+    }
+
+    /**
+     * The main response hands the case to the backup: PRIMARY to BACKUP. The trip keeps its status and any
+     * "no contact" mark.
+     *
+     * @throws IllegalStateException if the trip is not PRIMARY, or is not ASSIGNED or EN_ROUTE; nothing is changed
+     */
+    public void demoteToBackup() {
+        if (role != AssignmentRole.PRIMARY) {
+            throw new IllegalStateException("Trip " + id + " is " + role + ", not the main response");
+        }
+        if (status != AssignmentStatus.ASSIGNED && status != AssignmentStatus.EN_ROUTE) {
+            throw new IllegalStateException("Trip " + id + " cannot become the backup when " + status);
+        }
+        role = AssignmentRole.BACKUP;
     }
 
     /**

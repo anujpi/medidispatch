@@ -23,6 +23,9 @@ import com.medidispatch.core.response.ResponsePlan;
  * unit's trip becomes a first responder's (PRIMARY to SUPPORT) and keeps going, and the case goes back in the
  * queue so the dispatch loop sends a proper unit. When that unit arrives, the first responder stands down as usual.
  * <p>
+ * A backup on the way is cancelled too if its unit is no longer a right one, or if the main unit is demoted; the
+ * {@link TripMonitor} sends a suitable one when it is still needed.
+ * <p>
  * It only acts when the band went <em>up</em>. A patient who improves keeps the stronger unit: replacing an
  * ambulance with a nurse halfway would only slow things down.
  */
@@ -41,7 +44,7 @@ public class ResponseUpgrader {
      * @param resources         where units are stored (to know what kind of unit is coming)
      * @param patients          where the patient comes from (for the response decision)
      * @param decider           decides which units the case needs now
-     * @param assignmentManager turns the trip into a first responder's
+     * @param assignmentManager turns the trip into a first responder's and cancels a backup that no longer fits
      * @param caseManager       puts the case back in the queue for a better unit
      * @throws IllegalArgumentException if any argument is missing
      */
@@ -106,16 +109,33 @@ public class ResponseUpgrader {
 
         ResponsePlan plan = decider.decide(c, patient);
         if (plan.primaryTypes().contains(unit.type())) {
+            cancelBackups(c.id(), plan, false);
             return false;                                     // the unit coming is still a right one
         }
         // an ambulance is never swapped for someone who cannot carry the patient: a band that dipped and climbed
         // back (LOW to MEDIUM) would otherwise send it away for a nurse, and then send another
         if (unit.type().canCarryPatient() && !anyCanCarry(plan)) {
+            cancelBackups(c.id(), plan, false);
             return false;
         }
         assignmentManager.demoteToSupport(primary.id());      // keeps going, now as a first responder
+        cancelBackups(c.id(), plan, true);                    // there is no main unit left to back up
         caseManager.onAssignmentLost(c.id());                 // back in the queue, keeping its place
         return true;
+    }
+
+    // a backup of the wrong kind must not take the case over; with all set, every backup goes
+    private void cancelBackups(String caseId, ResponsePlan plan, boolean all) {
+        for (Assignment a : assignments.findActiveByCaseId(caseId)) {
+            if (a.role() != AssignmentRole.BACKUP) {
+                continue;
+            }
+            Resource unit = resources.findById(a.resourceId())
+                    .orElseThrow(() -> new IllegalStateException("Unit " + a.resourceId() + " not found"));
+            if (all || !plan.primaryTypes().contains(unit.type())) {
+                assignmentManager.cancel(a.id());
+            }
+        }
     }
 
     private static boolean anyCanCarry(ResponsePlan plan) {

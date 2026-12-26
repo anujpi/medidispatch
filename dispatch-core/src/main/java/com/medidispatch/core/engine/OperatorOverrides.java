@@ -101,8 +101,8 @@ public class OperatorOverrides {
     }
 
     /**
-     * Calls the case off: every trip on it is cancelled (its unit is free again), and the case becomes CANCELLED and
-     * leaves the queue. If the patient's readings stay bad, the next one opens a new case: the alarm comes back if
+     * Calls the case off: every trip on it is cancelled (its unit is free again, offline if marked "no contact"),
+     * and the case becomes CANCELLED and leaves the queue. If the patient's readings stay bad, the next one opens a new case: the alarm comes back if
      * it was real.
      *
      * @param caseId the case
@@ -128,8 +128,8 @@ public class OperatorOverrides {
 
     /**
      * Sends the unit the dispatcher chose as the case's main response. If another unit was already on its way, its
-     * trip is cancelled and it is free again; first responders on the case are left as they are. A waiting case
-     * leaves the queue and becomes RESPONDING.
+     * trip is cancelled and it is free again (offline if it was marked "no contact"); first responders and a backup
+     * on the case are left as they are. A waiting case leaves the queue and becomes RESPONDING.
      * <p>
      * Allowed units: any free ambulance (it can always carry the patient to hospital), or a unit of a type the
      * case's response plan lists. The new unit is claimed before anything else changes, so losing it to another
@@ -141,8 +141,8 @@ public class OperatorOverrides {
      * @return the new trip
      * @throws IllegalArgumentException if the reason is blank
      * @throws IllegalStateException    if the case or unit does not exist, the case is not waiting or responding,
-     *                                  the unit is not free or cannot serve the case, or the current unit is
-     *                                  already on scene (nothing is changed)
+     *                                  the unit is already this case's backup, the unit is not free or cannot
+     *                                  serve the case, or the current unit is already on scene (nothing is changed)
      */
     public Assignment sendUnit(String caseId, String unitId, String reason) {
         requireReason(reason);
@@ -153,6 +153,12 @@ public class OperatorOverrides {
         }
         Resource unit = resources.findById(unitId)
                 .orElseThrow(() -> new IllegalStateException("No unit " + unitId));
+        // said before "not free", which would not tell the dispatcher the unit is already coming here
+        for (Assignment a : assignments.findActiveByCaseId(caseId)) {
+            if (a.role() == AssignmentRole.BACKUP && a.resourceId().equals(unitId)) {
+                throw new IllegalStateException(unitId + " is already on its way to this case as the backup");
+            }
+        }
         if (unit.status() != ResourceStatus.AVAILABLE) {
             throw new IllegalStateException(unitId + " is not free (" + unit.status() + ")");
         }

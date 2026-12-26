@@ -15,7 +15,8 @@ import java.util.Set;
  * @param id         the trip id
  * @param caseId     the case the unit was sent to
  * @param unitId     the unit that was sent
- * @param role       PRIMARY (the main unit) or SUPPORT (an extra one)
+ * @param role       PRIMARY (the main unit), SUPPORT (an extra one) or BACKUP (sent beside a main unit that is out
+ *                   of contact; also what that first unit becomes if the backup gets there first)
  * @param status     where the trip is in its life cycle
  * @param assignedAt when the unit was sent
  * @param hospitalId where the patient is (or was) taken, or {@code null} if there was no transport

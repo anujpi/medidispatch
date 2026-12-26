@@ -52,7 +52,7 @@ public record UnitCard(String id, ResourceType type, ResourceStatus status, doub
      * The trip the unit is on now.
      *
      * @param tripId       the trip
-     * @param role         PRIMARY, or SUPPORT for a first responder
+     * @param role         PRIMARY, SUPPORT for a first responder, or BACKUP for a unit sent beside one out of contact
      * @param status       where it is in the trip
      * @param caseId       the case it serves
      * @param patientName  who it is going to, or null if the patient's name is not on file

@@ -37,6 +37,12 @@ class ChatEventsTest {
                 ChatEvents.lineFor(new UnitAssigned("a2", "c1", "nurse-2", AssignmentRole.SUPPORT, AT)).text());
     }
 
+    /** A backup is sent because contact was lost, which the patient is not told. */
+    @Test
+    void aBackupBeingSentIsNotMentioned() {
+        assertNull(ChatEvents.lineFor(new UnitAssigned("a3", "c1", "als-7", AssignmentRole.BACKUP, AT)));
+    }
+
     @Test
     void eachStepOfATripHasItsOwnLine() {
         assertEquals("ALS-3 is on its way", line(AssignmentStatus.ASSIGNED, AssignmentStatus.EN_ROUTE));

@@ -165,7 +165,7 @@ public final class HttpSimulation {
 
     /**
      * Freezes the city's time: nobody falls ill, nothing moves. The SERVICE keeps running in real time, so a crew on a
-     * trip that stops reporting is marked "no contact" by it after about 30 s and its trip fails after about 2 minutes,
+     * trip that stops reporting is marked "no contact" by it after about 30 s and gets a backup about 60 s later,
      * as it would for real.
      */
     public void pause() {

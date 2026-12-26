@@ -154,7 +154,7 @@
   opacity: 0.35;
 }
 
-/* ---- trip lines: to the patient in the busy colour, to the hospital in ink; a supporting unit dashed ---- */
+/* ---- trip lines: to the patient in the busy colour, to the hospital in ink; a supporting unit dashed, a backup long-dashed ---- */
 .trip {
   stroke: var(--busy);
   stroke-width: 3;
@@ -168,6 +168,10 @@
 
 .support {
   stroke-dasharray: 6 6;
+}
+
+.backup {
+  stroke-dasharray: 14 6;
 }
 
 /* after the others, so it wins: the road of a crew out of contact */

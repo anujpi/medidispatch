@@ -8,6 +8,7 @@ import { tripsOf } from '../api/trips'
 import { BAND, UNIT_TYPE, ageSex, plate, telLink, waitText } from '../labels'
 import { Address, Calls } from './caseParts'
 import { Plate } from '../components/Plate'
+import { backupOf } from './contact'
 import css from './control.module.css'
 import { autoReason, candidates, primaryOf, type Candidate } from './recommend'
 import { useCall } from './useCall'
@@ -50,6 +51,8 @@ function Reason({ title, chips, value, onChange }: {
 const who = (c: CaseInfo) =>
   `${c.patientName ?? c.patientId}${c.age !== null ? ', ' + ageSex(c.age, c.sex) : ''}, ${BAND[c.band].toLowerCase()}`
 const SHOWN = 4
+/** what the service does with a unit whose marked trip is replaced or cancelled */
+const offDuty = 'It is out of contact, so it goes off duty until someone presses back in service.'
 
 /**
  * Send a unit: the free ones that can take this case, the recommended first and already picked. Keys 1 to 4 pick.
@@ -110,7 +113,13 @@ export function SendPanel({ snapshot, openCase: c, stale, onClose, onPreview }: 
     <PanelFrame title="Send a unit" onClose={onClose}
                 sub={`To ${who(c)}${c.status === 'ALERTED' ? `, waiting ${stale ? 'at least ' : ''}${waitText(c.openedAt, snapshot.at)}` : ''}`}>
       <Address openCase={c} />
-      {current && <p className={css.soft}>{plate(current.unitId)} is taken off this case and freed.</p>}
+      {current && (
+        <p className={css.soft}>
+          {current.contactLostAt
+            ? `${plate(current.unitId)} is taken off this case. ${offDuty}`
+            : `${plate(current.unitId)} is taken off this case and freed.`}
+        </p>
+      )}
       {call.error && tried && (
         <div role="alert" className={`${css.box} ${css.boxHelp}`}>
           <b className={css.hot}>{plate(tried)} was not sent</b>
@@ -187,7 +196,12 @@ export function CancelPanel({ snapshot, openCase: c, stale, onClose }: {
       <Calls openCase={c} />
       {trips.length > 0 && <h3>Cancelling frees these units</h3>}
       <ul className={css.plainList}>
-        {trips.map((t) => <li key={t.id} className={css.box}><Plate id={t.unitId} size="sm" /></li>)}
+        {trips.map((t) => (
+          <li key={t.id} className={css.box}>
+            <Plate id={t.unitId} size="sm" />
+            {t.contactLostAt && <p className={css.soft}>{offDuty}</p>}
+          </li>
+        ))}
       </ul>
       <Reason title="Reason, needed to cancel" chips={['False alarm', 'Already in other care', 'Declined']}
               value={reason} onChange={setReason} />
@@ -210,6 +224,7 @@ export function ServicePanel({ snapshot, unitId, stale, onClose }: {
   const unit = snapshot.units.find((u) => u.id === unitId)
   const trip = snapshot.activeTrips.find((t) => t.unitId === unitId)
   const c = snapshot.openCases.find((one) => one.id === trip?.caseId)
+  const backup = c && backupOf(snapshot, c.id)
   const card = usePolling(`card|${unitId}`,
     () => getJson<UnitCard>(`/api/units/${encodeURIComponent(unitId)}/card`), 60_000)
   const line = card.data?.connectLine
@@ -220,7 +235,11 @@ export function ServicePanel({ snapshot, unitId, stale, onClose }: {
       {c && (
         <div className={`${css.box} ${css.boxHelp}`}>
           <b className={css.hot}>It is on a trip for {c.patientName ?? c.patientId}</b>
-          {trip?.role === 'PRIMARY' && <p className={css.soft}>Their case goes back to Needs a unit.</p>}
+          {trip?.role === 'PRIMARY' && (
+            <p className={css.soft}>
+              {backup ? `${plate(backup.unitId)}, the backup, takes over the case.` : 'Their case goes back to Needs a unit.'}
+            </p>
+          )}
         </div>
       )}
       <h3>Speak to the crew first</h3>

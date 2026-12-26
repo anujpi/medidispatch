@@ -15,6 +15,7 @@ import java.util.Set;
  * Rules for a unit to be taken:
  * <ul>
  *   <li>its trip is ASSIGNED or EN_ROUTE (a crew that has arrived is never taken);</li>
+ *   <li>its trip is not marked "no contact" (nobody can tell a crew we cannot reach to turn round);</li>
  *   <li>its case is <em>strictly</em> less urgent than the waiting case (equal bands never steal from each
  *       other, so two cases cannot keep taking a unit back and forth);</li>
  *   <li>its type is one of the waiting case's primary types in its
@@ -22,7 +23,8 @@ import java.util.Set;
  * </ul>
  * The search widens ring by ring around the waiting patient and the nearest ring with a candidate wins.
  * Inside that ring the least urgent case loses its unit first, then the nearest unit, then the trip id.
- * The taken trip is cancelled, the unit becomes available and the other case goes back in the queue.
+ * The taken trip is cancelled and the unit becomes available. If it was the other case's main response, that case's
+ * backup takes over, or with no backup the case goes back in the queue.
  */
 public class Preemptor {
     private final AssignmentRepository assignments;
@@ -121,6 +123,9 @@ public class Preemptor {
             // a crew that has arrived is with a patient: never take it
             if (trip.status() != AssignmentStatus.ASSIGNED && trip.status() != AssignmentStatus.EN_ROUTE) {
                 continue;
+            }
+            if (trip.contactLostAt().isPresent()) {
+                continue;                                     // cancelling it would take the unit offline, not free it
             }
             Case victimCase = cases.findById(trip.caseId())
                     .orElseThrow(() -> new IllegalStateException("Case " + trip.caseId() + " not found"));

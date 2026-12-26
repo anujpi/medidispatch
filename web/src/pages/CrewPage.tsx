@@ -337,7 +337,14 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
   )
   const address = patient.address && <p className={css.where}>{patient.address}</p>
   const problem = ui.problem && <p role="alert" className={css.problem}>{ui.problem}</p>
-  const support = trip.role === 'SUPPORT' && <p className={css.note}>You are the first responder; an ambulance is also coming.</p>
+  // what a crew that is not the main unit is told about the others on the way
+  const others = trip.role === 'SUPPORT' ? <p className={css.note}>You are the first responder; an ambulance is also coming.</p>
+    : trip.role === 'BACKUP' ? (
+      <p className={css.note}>
+        You are the backup. Contact with the first crew was lost, but they may still arrive. Whoever reaches the patient
+        first takes the case.
+      </p>
+    ) : null
   // no hospital for a High or Critical patient is a decision others may ask about: it needs a reason, kept in the case chat
   const serious = patient.band === 'HIGH' || patient.band === 'CRITICAL'
   const treatHere = () => {
@@ -423,8 +430,8 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
               {eta}
               {address}
             </div>
+            {others}
             {map}
-            {support}
             <div className={css.foot}>
               {problem}
               {ui.accepting ? (
@@ -452,6 +459,7 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
               {strip}
               {address}
             </div>
+            {others}
             {eta}
             {map}
             <div className={css.row}>
@@ -461,7 +469,6 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
               {detailsButton}
             </div>
             {contact && <p className={css.note}>{contact.name} is their emergency contact.</p>}
-            {support}
             <div className={css.foot}>
               {problem}
               {/* a slide, like finishing: a pocket tap must not tell the family the crew is there */}

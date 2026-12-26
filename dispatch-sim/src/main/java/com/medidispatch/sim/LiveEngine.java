@@ -284,8 +284,14 @@ final class LiveEngine implements CityLink {
                         new TripOrder(TripOrder.Kind.ROLE, c.assignmentId(), null, c.to(), null));
             } else if (e instanceof AssignmentStatusChanged s && s.to().isTerminal()) {
                 onSceneSince.remove(s.assignmentId());
+                AssignmentStatus ended = s.to();
+                // a crew stood down while marked "no contact" is taken offline: to the unit that is a failure
+                if (ended == AssignmentStatus.CANCELLED && engine.resources.findById(s.resourceId()).orElseThrow()
+                        .status() == ResourceStatus.OFFLINE) {
+                    ended = AssignmentStatus.FAILED;
+                }
                 units.get(s.resourceId()).order(
-                        new TripOrder(TripOrder.Kind.END, s.assignmentId(), null, null, s.to()));
+                        new TripOrder(TripOrder.Kind.END, s.assignmentId(), null, null, ended));
             }
         }
     }

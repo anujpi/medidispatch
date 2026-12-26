@@ -143,6 +143,20 @@ class SchemaTest {
 
     /** The CHECK constraints: a value that is not one of the Java enum's is refused. */
     @Test
+    void aTripCanBeABackupButNotAnyOtherRole() throws SQLException {
+        patient("p-role");
+        openCase("c-role", "p-role");
+        unit("u-role", DELHI_LAT, DELHI_LON);
+        trip("t-role", "c-role", "u-role", "EN_ROUTE");
+
+        assertEquals(1, update(conn, "UPDATE assignments SET role = 'BACKUP' WHERE id = ?", "t-role"));
+        SQLException refused = assertThrows(SQLException.class,
+                () -> update(conn, "UPDATE assignments SET role = 'SPARE' WHERE id = ?", "t-role"));
+        assertEquals("23514", refused.getSQLState());
+        assertTrue(refused.getMessage().contains("assignments_role_check"), refused.getMessage());
+    }
+
+    @Test
     void anUnknownStatusIsRefused() {
         SQLException refused = assertThrows(SQLException.class, () -> update(conn,
                 "INSERT INTO units (id, type, status, position, moved_from) "

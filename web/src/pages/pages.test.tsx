@@ -500,6 +500,23 @@ describe('the crew page', () => {
     expect(screen.queryByRole('button', { name: /handover/i })).not.toBeInTheDocument()
   })
 
+  it('tells a backup crew who else is coming, on the new call and on the drive', async () => {
+    for (const status of ['ASSIGNED', 'EN_ROUTE']) {
+      vi.stubGlobal('fetch', fakeFetch({
+        '/api/units/als-1': [200, snapshot.units[0]],
+        '/api/units/als-1/trip': [200, { ...snapshot.activeTrips[0], status, role: 'BACKUP' }],
+        '/api/cases/c-critical': [200, snapshot.openCases[1]],
+        '/api/patients/p001/vitals?hours=1': [200, [READING]],
+      }))
+      const view = openAt('/crew/als-1')
+
+      expect(await screen.findByText('You are the backup. Contact with the first crew was lost, but they may '
+        + 'still arrive. Whoever reaches the patient first takes the case.')).toBeInTheDocument()
+      expect(screen.queryByText(/first responder/)).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
   it('keeps the handover closed when the saved one cannot be read, so it is never overwritten', async () => {
     vi.stubGlobal('fetch', fakeFetch({
       '/api/units/als-1': [200, snapshot.units[0]],

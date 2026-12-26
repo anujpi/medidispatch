@@ -14,8 +14,9 @@ import java.util.Map;
  * @param byBand                     case statistics per urgency band; a band with no cases is left out
  * @param timeouts                   trips that timed out because the unit never answered
  * @param failures                   trips that failed (broke down, lost signal)
- * @param preemptions                ambulance trips taken away for a worse case
- * @param reassignedCases            cases that lost a unit and needed another one
+ * @param preemptions                main ambulance trips taken away for a worse case
+ * @param reassignedCases            cases that lost a unit and needed another one; a backup that takes over by
+ *                                   arriving first is not one
  * @param upgradedResponses          times a unit was no longer enough (the patient got worse) and a better one was
  *                                   sent, with the first unit kept on as a first responder
  * @param firstRespondersSent        first responders on cases: sent alongside an ambulance, or kept on as one after

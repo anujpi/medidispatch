@@ -1,5 +1,5 @@
 .plate {
-  display: inline-flex; align-items: stretch; vertical-align: middle;
+  display: inline-flex; flex: none; align-items: stretch; vertical-align: middle;
   height: 30px; border-radius: 5px; overflow: hidden; white-space: nowrap;
   background: var(--plate); color: var(--plate-ink);
   box-shadow: inset 0 0 0 2px var(--plate-ink), 0 0 0 1px var(--line);

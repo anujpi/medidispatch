@@ -28,7 +28,8 @@ import java.util.Set;
  * unchanged.
  * <p>
  * It never takes a unit from another case ({@link Preemptor}'s job) and never sends first responders
- * ({@link SupportDispatcher}'s job); {@link DispatchCoordinator} sequences all three.
+ * ({@link SupportDispatcher}'s job); {@link DispatchCoordinator} sequences all three. The same search also sends
+ * the backup for a silent crew ({@link BackupDispatcher}'s job).
  */
 public class Dispatcher {
 
@@ -141,7 +142,7 @@ public class Dispatcher {
                     break;
                 }
                 current = next.get();
-                Optional<Assignment> sent = trySend(current);
+                Optional<Assignment> sent = trySend(current, AssignmentRole.PRIMARY);
                 if (sent.isPresent()) {
                     current = null;
                     return sent;
@@ -161,8 +162,13 @@ public class Dispatcher {
         }
     }
 
+    // a second unit of the plan's types for a case that already has one; free units only, the queue is not touched
+    Optional<Assignment> sendBackup(Case c) {
+        return trySend(c, AssignmentRole.BACKUP);
+    }
+
     // one case: its patient, its plan, then each unit type in the plan's order
-    private Optional<Assignment> trySend(Case c) {
+    private Optional<Assignment> trySend(Case c, AssignmentRole role) {
         // where is the patient? a missing patient is a data error
         Optional<Patient> patient = patients.findById(c.patientId());
         if (patient.isEmpty()) {
@@ -172,13 +178,16 @@ public class Dispatcher {
         // what response does this case need? a queued case that needs no unit is a data error
         ResponsePlan plan = decider.decide(c, patient.get());
         if (!plan.needsUnit()) {
+            if (role == AssignmentRole.BACKUP) {
+                return Optional.empty();                      // the patient got calmer since the first unit left
+            }
             throw new IllegalStateException("Case " + c.id() + " is waiting but its plan sends no unit");
         }
 
         // try each unit type in the plan's order; a later type is only tried if no earlier one can be had
         Location where = c.whereIs(patient.get());
         for (ResourceType type : plan.primaryTypes()) {
-            Optional<Assignment> sent = tryTypeInRings(c, where, type);
+            Optional<Assignment> sent = tryTypeInRings(c, where, type, role);
             if (sent.isPresent()) {
                 return sent;
             }
@@ -187,13 +196,13 @@ public class Dispatcher {
     }
 
     // one unit type, ring by ring: close first, wider only if nothing close could be claimed
-    private Optional<Assignment> tryTypeInRings(Case c, Location where, ResourceType type) {
+    private Optional<Assignment> tryTypeInRings(Case c, Location where, ResourceType type, AssignmentRole role) {
         Set<ResourceType> only = Set.of(type);
         double radius = SearchRings.first(searchRadiusKm);
-        Optional<Assignment> sent = tryAssignWithin(c, where, radius, only);
+        Optional<Assignment> sent = tryAssignWithin(c, where, radius, only, role);
         while (sent.isEmpty() && radius < searchRadiusKm) {
             radius = SearchRings.next(radius, searchRadiusKm);
-            sent = tryAssignWithin(c, where, radius, only);
+            sent = tryAssignWithin(c, where, radius, only, role);
         }
         return sent;
     }
@@ -201,9 +210,10 @@ public class Dispatcher {
     // free units of these types inside this radius, soonest there first: claim the first one we win
     // ponytail: a unit just outside the ring could be faster by road; and each ranked unit is its own route (one
     // search from the patient over the reversed graph could time them all at once)
-    private Optional<Assignment> tryAssignWithin(Case c, Location where, double radiusKm, Set<ResourceType> types) {
+    private Optional<Assignment> tryAssignWithin(Case c, Location where, double radiusKm, Set<ResourceType> types,
+                                                 AssignmentRole role) {
         List<Resource> nearestFirst = resources.findAvailableNear(where, radiusKm, types);
-        return assigner.assignFirst(c, fastestFirst(nearestFirst, where), AssignmentRole.PRIMARY);
+        return assigner.assignFirst(c, fastestFirst(nearestFirst, where), role);
     }
 
     private record Ranked(Resource unit, double seconds, int position) {}

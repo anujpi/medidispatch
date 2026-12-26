@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { LiveSnapshot } from '../api/types'
 import { minutesBetween, plate } from '../labels'
-import { contactProblem } from './contact'
+import { contactProblem, onItsWayTo } from './contact'
 
 /** A critical case still waiting for a unit after this many minutes raises an alert. */
 export const LATE_MINUTES = 2
@@ -22,7 +22,7 @@ type Condition = Omit<Alert, 'id' | 'at'>
 
 /**
  * Everything alarming in one picture of the city, keyed by what it is about: "critical:c-1", "late:c-1",
- * "offline:als-1", "diversion:blr-h-x", "lost:t-1". An alert is raised when a key appears that the previous picture did not have.
+ * "offline:als-1", "diversion:blr-h-x", "lost:t-1" (with ":backup" once a backup is sent, so that is news too). An alert is raised when a key appears that the previous picture did not have.
  */
 export function conditions(s: LiveSnapshot): Map<string, Condition> {
   const found = new Map<string, Condition>()
@@ -46,9 +46,9 @@ export function conditions(s: LiveSnapshot): Map<string, Condition> {
     const c = s.openCases.find((one) => one.id === t.caseId)
     // a crew that never sent a position is not news of a loss, so it does not sound the alarm
     const critical = c?.band === 'CRITICAL' && t.role === 'PRIMARY' && problem.kind !== 'never'
-    found.set('lost:' + t.id, {
+    found.set('lost:' + t.id + (problem.backup ? ':backup' : ''), {
       level: critical ? 'critical' : 'warning',
-      text: `${problem.title}, on its way to ${c?.patientName ?? c?.patientId ?? 'a patient'}`,
+      text: `${problem.title}, ${onItsWayTo(c, problem)}`,
       caseId: t.caseId,
     })
   }

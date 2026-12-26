@@ -44,7 +44,8 @@ public class ChatEvents implements EventPublisher {
             throw new IllegalArgumentException("event is required");
         }
         Line line = lineFor(event);
-        if (line == null) {
+        // a status event carries no role, so it is read from the stored trip (saved and flushed before publishing)
+        if (line == null || (event instanceof AssignmentStatusChanged s && isBackup(s.assignmentId()))) {
             return;
         }
         jdbc.sql("""
@@ -54,6 +55,14 @@ public class ChatEvents implements EventPublisher {
                 .update();
     }
 
+    // a backup is only sent because contact was lost, which the patient is not told
+    private boolean isBackup(String tripId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM assignments WHERE id = ? AND role = 'BACKUP')")
+                .param(tripId)
+                .query(Boolean.class)
+                .single();
+    }
+
     /**
      * What the chat says about an event.
      *
@@ -61,7 +70,7 @@ public class ChatEvents implements EventPublisher {
      * @return the line, or {@code null} for events the chat does not mention
      */
     static Line lineFor(DomainEvent event) {
-        if (event instanceof UnitAssigned u) {
+        if (event instanceof UnitAssigned u && u.role() != AssignmentRole.BACKUP) {
             String text = u.role() == AssignmentRole.PRIMARY
                     ? plate(u.resourceId()) + " has been sent"
                     : plate(u.resourceId()) + " is coming to help too";

@@ -53,6 +53,17 @@ public class SelectionTest {
     }
 
     @Test
+    void aBackupIsCalledThat() {
+        WorldSnapshot snapshot = snapshotWith(
+                List.of(new PatientView("p17", HOME, Optional.of(RiskBand.CRITICAL))),
+                List.of(new UnitView("als-3", ResourceType.AMBULANCE_ALS, THREE_KM_NORTH, UnitState.DRIVING,
+                        Optional.of(HOME), Optional.of(AssignmentRole.BACKUP))));
+
+        assertEquals("als-3 · ALS ambulance · driving · backup to p17 · 3.0 km to go",
+                Selection.describe(snapshot, "als-3"));
+    }
+
+    @Test
     void aFreeUnitHasNoTrip() {
         WorldSnapshot snapshot = snapshotWith(List.of(), List.of(new UnitView("bls-1", ResourceType.AMBULANCE_BLS,
                 HOME, UnitState.FREE, Optional.empty(), Optional.empty())));

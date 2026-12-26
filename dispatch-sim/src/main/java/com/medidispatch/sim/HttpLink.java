@@ -44,8 +44,8 @@ import java.util.stream.Stream;
  * <b>Two clocks.</b> The city keeps its own sped-up {@link ScaledClock} for the pace of the world (how fast illnesses
  * develop, ambulances drive, crews work on scene). The service runs on real time, so everything sent to it carries
  * real time: readings are re-stamped with {@code Instant.now()}. The service's own rules (60 s to answer; "no
- * contact" after 30 s of silence or 2 minutes stalled, and the trip failed after 2 minutes of silence or 3 minutes 30
- * stalled) stay in real seconds.
+ * contact" after 30 s of silence or 2 minutes stalled, a backup sent when that mark is 60 s old, and a trip given up
+ * no sooner than when it is 10 minutes old) stay in real seconds.
  * <p>
  * <b>Threads.</b>
  * <ul>
@@ -364,11 +364,19 @@ final class HttpLink implements CityLink {
                 handOver(assignmentId);                       // the second arrival: at the hospital
                 return;
             }
-            if (!call(service.post("/api/trips/" + assignmentId + "/arrive", null), "arrive")) {
+            ServiceClient.Response r = service.post("/api/trips/" + assignmentId + "/arrive", null);
+            if (!call(r, "arrive")) {
                 return;
             }
             Change trip = trips.get(assignmentId);
-            if (trip != null && trip.role() == AssignmentRole.PRIMARY) {
+            if (trip == null) {
+                return;
+            }
+            // a backup that got there first was made the main crew by this very call: the answer says so, and the
+            // live feed would say it too late
+            trip = withRole(trip, AssignmentRole.valueOf(ServiceClient.text(r.body(), "role")));
+            trips.put(assignmentId, trip);
+            if (trip.role() == AssignmentRole.PRIMARY) {
                 // not treated yet: the patient stays at their peak until the job is done (here or at hospital)
                 onSceneSince.put(assignmentId, clock.instant());
             }
@@ -453,8 +461,7 @@ final class HttpLink implements CityLink {
                 case ROLE -> {
                     Change before = trips.get(c.tripId());
                     if (before != null) {
-                        trips.put(c.tripId(), new Change(before.kind(), before.tripId(), before.unitId(),
-                                before.caseId(), before.patientId(), c.role(), before.target()));
+                        trips.put(c.tripId(), withRole(before, c.role()));
                     }
                     unit.order(new TripOrder(TripOrder.Kind.ROLE, c.tripId(), null, c.role(), null));
                 }
@@ -462,10 +469,30 @@ final class HttpLink implements CityLink {
                     trips.remove(c.tripId());
                     onSceneSince.remove(c.tripId());
                     transporting.remove(c.tripId());
-                    unit.order(new TripOrder(TripOrder.Kind.END, c.tripId(), null, null, finalStatus(c.tripId())));
+                    AssignmentStatus ended = finalStatus(c.tripId());
+                    // a crew stood down while marked "no contact" is taken offline: to the unit that is a failure
+                    if (ended == AssignmentStatus.CANCELLED && offline(c.unitId())) {
+                        ended = AssignmentStatus.FAILED;
+                    }
+                    unit.order(new TripOrder(TripOrder.Kind.END, c.tripId(), null, null, ended));
                 }
             }
         }
+    }
+
+    private static Change withRole(Change trip, AssignmentRole role) {
+        return new Change(trip.kind(), trip.tripId(), trip.unitId(), trip.caseId(), trip.patientId(), role,
+                trip.target());
+    }
+
+    // has the service taken this unit out of service? an unreadable answer counts as no
+    private boolean offline(String unitId) {
+        ServiceClient.Response r = service.get("/api/units/" + unitId);
+        if (!r.ok() || r.body() == null) {
+            error("GET /api/units/" + unitId + " answered " + r.status());
+            return false;
+        }
+        return "OFFLINE".equals(ServiceClient.text(r.body(), "status"));
     }
 
     // how an ended trip ended: TIMED_OUT and FAILED send the unit for repair

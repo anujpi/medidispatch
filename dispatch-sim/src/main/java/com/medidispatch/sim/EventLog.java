@@ -72,10 +72,19 @@ final class EventLog {
     private String describe(DomainEvent event) {
         if (event instanceof UnitAssigned e) {
             String who = e.resourceId() + " sent to " + patientOf(e.caseId());
-            return e.role() == AssignmentRole.SUPPORT ? who + " as first responder" : who;
+            return switch (e.role()) {
+                case PRIMARY -> who;
+                case SUPPORT -> who + " as first responder";
+                case BACKUP -> who + " as backup";
+            };
         }
         if (event instanceof AssignmentRoleChanged e) {
-            return e.resourceId() + " now first responder (" + patientOf(e.caseId()) + " got worse)";
+            String who = e.resourceId() + " now ";
+            return switch (e.to()) {
+                case PRIMARY -> who + "main response to " + patientOf(e.caseId());
+                case SUPPORT -> who + "first responder (" + patientOf(e.caseId()) + " got worse)";
+                case BACKUP -> who + "backup to " + patientOf(e.caseId());
+            };
         }
         if (event instanceof AssignmentStatusChanged e) {
             String where = patientOf(e.caseId());

@@ -9,13 +9,13 @@
 .screen .hero { font: 700 var(--fs-6)/1.1 var(--display); }
 
 /* the header: plate, what is happening, Bindu small and calm, Chat */
-.top { display: flex; align-items: center; gap: 10px; min-height: 48px; color: var(--text-2); font-size: var(--fs-2); }
+.top { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--text-2); font-size: var(--fs-2); }
 .state { font-weight: 700; color: var(--text-2); white-space: nowrap; }
 .topEnd { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .pill { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: var(--r-pill); background: var(--raised); color: var(--text-1); font-weight: 700; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--low); }
 .pill[data-state="Off duty"] .dot { background: var(--text-3); }
-.chatBtn { min-height: 44px; padding: 0 14px; }
+.top .chatBtn { min-height: 44px; padding: 0 9px; gap: 6px; }
 .unread { box-shadow: inset 0 0 0 2px var(--road); }
 
 .device { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs-1); font-weight: 600; }

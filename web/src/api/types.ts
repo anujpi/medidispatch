@@ -9,7 +9,7 @@ export type ResourceType = 'AMBULANCE_ALS' | 'AMBULANCE_BLS' | 'NURSE' | 'COURIE
 export type UnitStatus = 'AVAILABLE' | 'ASSIGNED' | 'OFFLINE'
 export type TripStatus =
   | 'ASSIGNED' | 'EN_ROUTE' | 'ARRIVED' | 'TRANSPORTING' | 'DONE' | 'CANCELLED' | 'TIMED_OUT' | 'FAILED'
-export type TripRole = 'PRIMARY' | 'SUPPORT'
+export type TripRole = 'PRIMARY' | 'SUPPORT' | 'BACKUP'
 export type CaseStatus =
   | 'MONITORING' | 'ALERTED' | 'RESPONDING' | 'TRANSPORTING' | 'STABILISED' | 'CLOSED' | 'CANCELLED'
 export type Capability = 'CARDIAC' | 'STROKE' | 'TRAUMA' | 'PAEDIATRIC'

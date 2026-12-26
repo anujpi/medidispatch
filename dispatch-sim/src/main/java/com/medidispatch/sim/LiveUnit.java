@@ -34,7 +34,7 @@ final class LiveUnit implements Runnable {
      * @param assignmentId the trip it is about
      * @param target       where to go (START and LEG)
      * @param role         the trip's role (START and ROLE)
-     * @param finalStatus  how the trip ended (END only)
+     * @param finalStatus  how the trip ended (END only); FAILED also for a crew stood down and taken offline
      */
     record TripOrder(Kind kind, String assignmentId, Location target, AssignmentRole role,
                      AssignmentStatus finalStatus) {

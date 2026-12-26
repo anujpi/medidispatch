@@ -81,6 +81,21 @@ describe('alerts', () => {
     expect(freshAlerts(keys(sampleSnapshot()), conditions(lost), lost.at)).toHaveLength(1)
   })
 
+  it('a backup sent for a silent crew is news, in its own words', () => {
+    const lost = later((one) => {
+      one.units[0].lastSeenAt = '2026-11-24T12:59:00Z'
+      one.activeTrips[0].contactLostAt = '2026-11-24T13:00:00Z'
+    })
+    const backed = later((one) => {
+      Object.assign(one, structuredClone(lost))
+      one.activeTrips.push({ ...one.activeTrips[0], id: 't-2', unitId: 'bls-1', role: 'BACKUP', contactLostAt: null })
+    })
+    const fresh = freshAlerts(keys(lost), conditions(backed), backed.at)
+    expect(fresh.map((a) => a.text)).toEqual(['No contact with ALS-1, on its way to Asha Rao, 68. BLS-1 sent as backup.'])
+    expect(fresh[0].level).toBe('critical')
+    expect(freshAlerts(null, conditions(backed), backed.at).map((a) => a.text)).toContain(fresh[0].text)
+  })
+
   it('a crew out of contact is only a warning when it never sent a position, supports, or the case is not critical', () => {
     const level = (change: (s: LiveSnapshot) => void) => {
       const s = later((one) => {
@@ -93,6 +108,7 @@ describe('alerts', () => {
     expect(level(() => {})).toBe('critical')
     expect(level((s) => { s.units[0].lastSeenAt = null })).toBe('warning')
     expect(level((s) => { s.activeTrips[0].role = 'SUPPORT' })).toBe('warning')
+    expect(level((s) => { s.activeTrips[0].role = 'BACKUP' })).toBe('warning')
     expect(level((s) => { s.openCases[1].band = 'HIGH' })).toBe('warning')
   })
 })

@@ -57,6 +57,15 @@ describe('the hover card', () => {
     expect(document.body.textContent).not.toMatch(/\+91 9/)               // no made-up mobile anywhere
   })
 
+  it('calls a backup unit a backup', async () => {
+    show('unit', 'als-1', { '/api/units/als-1/card': [200, { ...ALS1, trip: { ...ALS1.trip!, role: 'BACKUP' } }] })
+
+    const card = within(await screen.findByRole('region', { name: 'Unit als-1' }))
+    expect(await card.findByText('Backup')).toBeInTheDocument()
+    expect(card.getByText(/Backup, going to/)).toHaveTextContent('Backup, going to Asha Rao, critical. En route.')
+    expect(card.queryByText(/First on the scene/)).not.toBeInTheDocument()
+  })
+
   it('shows a nurse as herself, with her own connecting line', async () => {
     show('unit', 'nurse-2', { '/api/units/nurse-2/card': [200, NURSE] })
 

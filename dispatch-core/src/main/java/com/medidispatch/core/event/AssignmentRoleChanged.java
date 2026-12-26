@@ -5,8 +5,8 @@ import com.medidispatch.core.domain.AssignmentRole;
 import java.time.Instant;
 
 /**
- * A trip's role changed: the unit was the case's main response, and is now a first responder because a more
- * capable unit is needed. The trip itself keeps going.
+ * A trip's role changed: the main response became a first responder because a more capable unit is needed, or the
+ * main response and the backup changed places. The trip itself keeps going.
  *
  * @param assignmentId the trip that changed
  * @param caseId       the case the trip serves

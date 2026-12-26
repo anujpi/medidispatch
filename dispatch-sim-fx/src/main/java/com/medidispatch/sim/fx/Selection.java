@@ -45,10 +45,18 @@ final class Selection {
         if (unit.target().isEmpty() || unit.role().isEmpty()) {
             return text;
         }
-        String role = unit.role().get() == AssignmentRole.PRIMARY ? "main response" : "first responder";
+        String role = roleOf(unit.role().get());
         Location target = unit.target().get();
         double km = unit.position().distanceKmTo(target);
         return text + " · " + role + " to " + patientAt(snapshot, target) + String.format(" · %.1f km to go", km);
+    }
+
+    private static String roleOf(AssignmentRole role) {
+        return switch (role) {
+            case PRIMARY -> "main response";
+            case SUPPORT -> "first responder";
+            case BACKUP -> "backup";
+        };
     }
 
     // the patient who lives where the unit is going

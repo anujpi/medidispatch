@@ -71,7 +71,8 @@ function UnitBody({ unitId, problem }: { unitId: string; problem: ContactProblem
       : <Ambulance size={20} aria-hidden="true" />
   const alone = card.type === 'NURSE' || card.type === 'DOCTOR'
   const person = alone && card.staff.length > 0 ? card.staff[0] : null
-  const state = card.status === 'ASSIGNED' ? (card.trip?.role === 'SUPPORT' ? 'Helping' : 'On a trip')
+  const role = card.trip?.role
+  const state = card.status === 'ASSIGNED' ? (role === 'SUPPORT' ? 'Helping' : role === 'BACKUP' ? 'Backup' : 'On a trip')
     : card.status === 'AVAILABLE' ? 'Free' : 'Offline'
   const tone = card.status === 'ASSIGNED' ? css.busy : card.status === 'AVAILABLE' ? css.free : css.off
   return (
@@ -122,6 +123,9 @@ function TripLine({ trip }: { trip: NonNullable<UnitCard['trip']> }) {
   const band = trip.band ? `, ${BAND[trip.band].toLowerCase()}` : ''
   if (trip.role === 'SUPPORT') {
     return <p className={css.small}>First on the scene for <strong>{who}</strong>{band}. {TRIP_STATUS[trip.status]}.</p>
+  }
+  if (trip.role === 'BACKUP') {
+    return <p className={css.small}>Backup, going to <strong>{who}</strong>{band}. {TRIP_STATUS[trip.status]}.</p>
   }
   return <p className={css.small}>Going to <strong>{who}</strong>{band}. {TRIP_STATUS[trip.status]}.</p>
 }

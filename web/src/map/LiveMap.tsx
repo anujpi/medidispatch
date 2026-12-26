@@ -272,7 +272,8 @@ function drawTrips(d: Drawn, s: LiveSnapshot) {
     if (!unit || !target) {
       continue
     }
-    const key = t.id + (toHospital ? '|hospital' : '|patient')
+    // the role is part of the key: a backup that takes over is drawn as the main unit
+    const key = t.id + '|' + t.role + (toHospital ? '|hospital' : '|patient')
     seen.add(key)
     const from: LatLon = [unit.latitude, unit.longitude]
     const to: LatLon = [target.latitude, target.longitude]
@@ -281,7 +282,7 @@ function drawTrips(d: Drawn, s: LiveSnapshot) {
     if (line) {
       line.setLatLngs(points)
     } else {
-      const look = `${css.trip} ${toHospital ? css.toHospital : ''} ${t.role === 'SUPPORT' ? css.support : ''}`
+      const look = `${css.trip} ${toHospital ? css.toHospital : ''} ${t.role === 'SUPPORT' ? css.support : t.role === 'BACKUP' ? css.backup : ''}`
       line = L.polyline(points, { className: look, interactive: false }).addTo(d.map)
       d.lines.set(key, line)
     }

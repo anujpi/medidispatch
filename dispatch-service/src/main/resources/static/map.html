@@ -357,7 +357,7 @@
       if (!routes.has(key)) askRoute(key, unit, target);
       const points = ahead(routes.get(key), [unit.latitude, unit.longitude], [target.latitude, target.longitude]);
       const style = { color: TRIP_COLOUR[t.status] || '#2f6fde', weight: 4, opacity: 0.85,
-                      dashArray: t.role === 'SUPPORT' ? '6 6' : null };
+                      dashArray: t.role === 'SUPPORT' ? '6 6' : t.role === 'BACKUP' ? '14 6' : null };
       let line = tripLines.get(t.id);
       if (!line) {
         line = L.polyline(points, style).addTo(routeGroup);

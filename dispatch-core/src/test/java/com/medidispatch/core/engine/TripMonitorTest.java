@@ -12,6 +12,7 @@ import com.medidispatch.core.domain.ResourceStatus;
 import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.core.domain.RiskAssessment;
 import com.medidispatch.core.domain.RiskBand;
+import com.medidispatch.core.event.AssignmentRoleChanged;
 import com.medidispatch.core.event.AssignmentStatusChanged;
 import com.medidispatch.core.event.CaseStatusChanged;
 import com.medidispatch.core.event.ContactLost;
@@ -24,9 +25,12 @@ import com.medidispatch.core.memory.InMemoryEventPublisher;
 import com.medidispatch.core.memory.InMemoryPatientRepository;
 import com.medidispatch.core.memory.InMemoryResourceClaimer;
 import com.medidispatch.core.memory.InMemoryResourceRepository;
+import com.medidispatch.core.port.AssignmentRepository;
+import com.medidispatch.core.port.ResourceRepository;
 import com.medidispatch.core.response.LadderResponseDecider;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -39,7 +43,8 @@ public class TripMonitorTest {
     private static final Instant START = Instant.parse("2026-10-07T12:00:00Z");
     private static final Duration SIGNAL = Duration.ofSeconds(30);
     private static final Duration STALL = Duration.ofSeconds(120);
-    private static final Duration FAIL_AFTER = Duration.ofSeconds(90);
+    private static final Duration BACKUP_AFTER = Duration.ofSeconds(60);
+    private static final Duration FAIL_AFTER = Duration.ofMinutes(10);
 
     private static final Location ORIGIN = new Location(0, 0);
     private static final Location NEAR = new Location(0.01, 0);      // about 1.1 km
@@ -62,8 +67,9 @@ public class TripMonitorTest {
             new AssignmentManager(assignments, resources, claimer, events, clock);
     private final ResponseRecovery recovery = new ResponseRecovery(assignmentManager, caseManager);
     private final UnitTracker tracker = new UnitTracker(resources, clock);
-    private final TripMonitor monitor =
-            new TripMonitor(assignments, resources, assignmentManager, recovery, clock, SIGNAL, STALL, FAIL_AFTER);
+    private final BackupDispatcher backups = new BackupDispatcher(cases, assignments, dispatcher);
+    private final TripMonitor monitor = new TripMonitor(assignments, resources, assignmentManager, recovery, backups,
+            clock, SIGNAL, STALL, BACKUP_AFTER, FAIL_AFTER);
 
     // ---------- helpers ----------
 
@@ -117,6 +123,28 @@ public class TripMonitorTest {
 
     private boolean marked(Assignment a) {
         return assignments.findById(a.id()).get().contactLostAt().isPresent();
+    }
+
+    // the case's active backup; fails the test if there is none
+    private Assignment backupOf(Case c) {
+        for (Assignment a : assignments.findActiveByCaseId(c.id())) {
+            if (a.role() == AssignmentRole.BACKUP) {
+                return a;
+            }
+        }
+        return fail("no backup for case " + c.id());
+    }
+
+    private AssignmentRole role(Assignment a) {
+        return assignments.findById(a.id()).get().role();
+    }
+
+    // als-1 sent and set off, als-2 free: the usual start of a backup story
+    private Assignment silentAfterOneReport(Case c) {
+        Assignment a = enRouteTrip(c);
+        wait(1);
+        report("als-1", NEAR);
+        return a;
     }
 
     private void wait(int seconds) {
@@ -235,26 +263,29 @@ public class TripMonitorTest {
     }
 
     @Test
-    void aUnitSilentForTwoMinutesIsFailedAndTheCaseQueuedAgain() {
+    void afterTenMinutesASilentCrewWithABackupIsGivenUpAndTheBackupTakesTheCase() {
         addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
         Case c = criticalCase("p1");
-        Assignment a = enRouteTrip(c);
-        wait(1);
-        report("als-1", NEAR);
+        Assignment a = silentAfterOneReport(c);
         wait(30);
-        monitor.checkTrips();
+        monitor.checkTrips();                                         // marked at 31 s
+        wait(60);
+        monitor.checkTrips();                                         // backup sent
+        Assignment b = backupOf(c);
 
-        wait(89);                                                     // 119 s of silence
+        wait(539);                                                    // the mark is 599 s old
         assertEquals(0, monitor.checkTrips());
-        wait(1);                                                      // exactly 120 s
+        wait(1);
         assertEquals(1, monitor.checkTrips());
 
         assertEquals(AssignmentStatus.FAILED, tripStatus(a));
         assertFalse(marked(a));
         assertEquals(ResourceStatus.OFFLINE, unitStatus("als-1"));
         assertTrue(claimer.claimedBy("als-1").isEmpty());
-        assertEquals(CaseStatus.ALERTED, reload(c).status());
-        assertEquals(1, queue.size());
+        assertEquals(AssignmentRole.PRIMARY, role(b));
+        assertEquals(CaseStatus.RESPONDING, reload(c).status());
+        assertEquals(0, queue.size());                                // never queued again
     }
 
     @Test
@@ -333,19 +364,22 @@ public class TripMonitorTest {
     @Test
     void aLateFirstReportFromTheSameSpotIsNotFailedBeforeTheStallLimit() {
         addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
         Case c = criticalCase("p1");
         Assignment a = enRouteTrip(c);
         wait(30);
         monitor.checkTrips();                                         // marked, never heard
+        wait(60);
+        monitor.checkTrips();                                         // backup sent at 90 s
 
-        wait(120);                                                    // first report at 150 s, not moved
+        wait(60);                                                     // first report at 150 s, not moved
         report("als-1", NEAR);
         assertEquals(0, monitor.checkTrips());
         assertTrue(marked(a));
-        reportAndCheckFor(50, "als-1", NEAR);                         // 200 s
+        reportAndCheckFor(560, "als-1", NEAR);                        // 710 s
         assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(a));
 
-        wait(10);                                                     // 210 s
+        wait(10);                                                     // 720 s: stalled for 120 s + 10 minutes
         report("als-1", NEAR);
         assertEquals(1, monitor.checkTrips());
     }
@@ -355,6 +389,7 @@ public class TripMonitorTest {
     @Test
     void aUnitThatKeepsReportingFromTheSameSpotIsMarkedThenFailed() {
         addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
         Case c = criticalCase("p1");
         Assignment a = enRouteTrip(c);
         events.clear();
@@ -365,19 +400,19 @@ public class TripMonitorTest {
         reportAndCheckFor(10, "als-1", NEAR);                         // 120 s: exactly the stall timeout
         assertTrue(marked(a));
 
-        reportAndCheckFor(80, "als-1", NEAR);                         // 200 s
+        reportAndCheckFor(590, "als-1", NEAR);                        // 710 s
         assertTrue(marked(a));
         assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(a));
         assertEquals(1, count(ContactLost.class));
         assertEquals(0, count(ContactRegained.class));
 
-        wait(10);                                                     // 210 s
+        wait(10);                                                     // 720 s
         report("als-1", NEAR);
         assertEquals(1, monitor.checkTrips());
 
         assertEquals(AssignmentStatus.FAILED, tripStatus(a));
         assertEquals(ResourceStatus.OFFLINE, unitStatus("als-1"));
-        assertEquals(CaseStatus.ALERTED, reload(c).status());
+        assertEquals(CaseStatus.RESPONDING, reload(c).status());
     }
 
     @Test
@@ -475,17 +510,18 @@ public class TripMonitorTest {
     @Test
     void theSameTripIsNotHandledTwice() {
         addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
         Case c = criticalCase("p1");
-        enRouteTrip(c);
-        clock.advance(Duration.ofSeconds(1));
-        report("als-1", NEAR);
+        silentAfterOneReport(c);
         wait(30);
         monitor.checkTrips();                                         // marked
-        wait(90);
+        wait(60);
+        monitor.checkTrips();                                         // backup sent
+        wait(540);
 
         assertEquals(1, monitor.checkTrips());
         assertEquals(0, monitor.checkTrips());
-        assertEquals(1, queue.size());                                // queued once, not twice
+        assertEquals(1, assignments.findActiveByCaseId(c.id()).size());
     }
 
     // ---------- only the bad trip ----------
@@ -498,9 +534,10 @@ public class TripMonitorTest {
         Assignment a = enRouteTrip(first);                            // als-1, the nearest
         Case second = criticalCase("pb");
         Assignment b = enRouteTrip(second);                           // als-2
+        addUnit("als-3", FAR);                                        // free, to back up whoever gets stuck
 
         int failed = 0;
-        for (int i = 1; i <= 21; i++) {                               // 210 s
+        for (int i = 1; i <= 72; i++) {                               // 720 s
             wait(10);
             report("als-1", new Location(0.01 - i * 0.0003, 0));      // moving
             report("als-2", FAR);                                     // parked
@@ -511,57 +548,56 @@ public class TripMonitorTest {
         assertFalse(marked(a));
         assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(a));
         assertEquals(AssignmentStatus.FAILED, tripStatus(b));
+        assertEquals("als-3", assignments.findActiveByCaseId(second.id()).get(0).resourceId());
         assertEquals(CaseStatus.RESPONDING, reload(first).status());
-        assertEquals(CaseStatus.ALERTED, reload(second).status());
+        assertEquals(CaseStatus.RESPONDING, reload(second).status());
     }
 
-    // ---------- reassignment ----------
+    // ---------- giving up ----------
 
     @Test
-    void afterTheFailureTheNextUnitIsSentAndTheDeadOneIsNeverPickedAgain() {
+    void theGivenUpUnitIsNeverPickedAgain() {
         addUnit("als-1", NEAR);
         addUnit("als-2", FAR);
         Case c = criticalCase("p1");
-        Assignment first = enRouteTrip(c);
-        assertEquals("als-1", first.resourceId());
-
-        clock.advance(Duration.ofSeconds(1));
-        report("als-1", NEAR);
-        wait(30);                                                     // als-1 goes silent
+        silentAfterOneReport(c);
+        wait(30);
         monitor.checkTrips();
-        wait(90);
+        wait(60);
+        monitor.checkTrips();
+        wait(540);
         assertEquals(1, monitor.checkTrips());
-        Assignment second = dispatchAndAssign();
 
-        assertEquals("als-2", second.resourceId());
-        assertEquals(c.id(), second.caseId());
-        assertEquals(CaseStatus.RESPONDING, reload(c).status());
+        criticalCase("p2");
+
+        assertTrue(dispatcher.dispatchNext().isEmpty());              // als-1 is offline, als-2 is busy
         assertEquals(ResourceStatus.OFFLINE, unitStatus("als-1"));
-        assertEquals(ResourceStatus.ASSIGNED, unitStatus("als-2"));
     }
 
     // ---------- events ----------
 
     @Test
-    void aFailedTripIsAnnouncedAsATripChangeThenACaseChange() {
+    void givingUpIsAnnouncedAsATripChangeThenARoleChange() {
         addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
         Case c = criticalCase("p1");
-        Assignment a = enRouteTrip(c);
-        clock.advance(Duration.ofSeconds(1));
-        report("als-1", NEAR);
+        Assignment a = silentAfterOneReport(c);
         wait(30);
         monitor.checkTrips();                                         // marked
+        wait(60);
+        monitor.checkTrips();                                         // backup sent
+        Assignment b = backupOf(c);
         events.clear();
 
-        wait(90);
+        wait(540);
         Instant later = clock.instant();
         monitor.checkTrips();
 
         assertEquals(List.of(
                         new AssignmentStatusChanged(a.id(), c.id(), "als-1",
                                 AssignmentStatus.EN_ROUTE, AssignmentStatus.FAILED, later),
-                        new CaseStatusChanged(c.id(), "p1",
-                                CaseStatus.RESPONDING, CaseStatus.ALERTED, later)),
+                        new AssignmentRoleChanged(b.id(), c.id(), "als-2",
+                                AssignmentRole.BACKUP, AssignmentRole.PRIMARY, later)),
                 events.published());
     }
 
@@ -584,13 +620,16 @@ public class TripMonitorTest {
     @Test
     void aCrewThatReportedOnceAndThenWentSilentIsStillFailed() {
         addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
         Case c = criticalCase("p1");
         Assignment trip = enRouteTrip(c);
         wait(5);
         report("als-1", FAR);
         wait(31);
         monitor.checkTrips();
-        wait(90);
+        wait(60);
+        monitor.checkTrips();
+        wait(540);
 
         assertEquals(1, monitor.checkTrips());
         assertEquals(AssignmentStatus.FAILED, tripStatus(trip));
@@ -615,14 +654,15 @@ public class TripMonitorTest {
     @Test
     void checkingOneTripSaysWhetherItWasFailed() {
         addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
         Case c = criticalCase("p1");
-        Assignment a = enRouteTrip(c);
-        wait(1);
-        report("als-1", NEAR);
+        Assignment a = silentAfterOneReport(c);
         wait(30);
         assertFalse(monitor.checkTrip(a.id()));
         assertTrue(marked(a));
-        wait(90);
+        wait(60);
+        assertFalse(monitor.checkTrip(a.id()));
+        wait(540);
 
         assertTrue(monitor.checkTrip(a.id()));
     }
@@ -638,33 +678,204 @@ public class TripMonitorTest {
 
     @Test
     void constructorRejectsMissingCollaboratorsAndBadTimeouts() {
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                null, resources, assignmentManager, recovery, clock, SIGNAL, STALL, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, null, assignmentManager, recovery, clock, SIGNAL, STALL, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, null, recovery, clock, SIGNAL, STALL, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, null, clock, SIGNAL, STALL, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, null, SIGNAL, STALL, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, null, STALL, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, SIGNAL, null, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, SIGNAL, STALL, null));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, Duration.ZERO, STALL, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, Duration.ofSeconds(-1), STALL, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, SIGNAL, Duration.ZERO, FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, SIGNAL, Duration.ofSeconds(-1), FAIL_AFTER));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, SIGNAL, STALL, Duration.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> new TripMonitor(
-                assignments, resources, assignmentManager, recovery, clock, SIGNAL, STALL, Duration.ofSeconds(-1)));
+        Object[] good = {assignments, resources, assignmentManager, recovery, backups, clock,
+                SIGNAL, STALL, BACKUP_AFTER, FAIL_AFTER};
+        for (int i = 0; i < good.length; i++) {
+            Object[] args = good.clone();
+            args[i] = null;
+            assertThrows(IllegalArgumentException.class, () -> monitorOf(args));
+        }
+        for (int i = 6; i < good.length; i++) {                       // the four durations
+            for (Duration bad : List.of(Duration.ZERO, Duration.ofSeconds(-1))) {
+                Object[] args = good.clone();
+                args[i] = bad;
+                assertThrows(IllegalArgumentException.class, () -> monitorOf(args));
+            }
+        }
+    }
+
+    private static TripMonitor monitorOf(Object[] args) {
+        return new TripMonitor((AssignmentRepository) args[0], (ResourceRepository) args[1],
+                (AssignmentManager) args[2], (ResponseRecovery) args[3], (BackupDispatcher) args[4], (Clock) args[5],
+                (Duration) args[6], (Duration) args[7], (Duration) args[8], (Duration) args[9]);
+    }
+
+    // ---------- the backup ----------
+
+    @Test
+    void aBackupIsSentSixtySecondsAfterTheMarkAndNotBefore() {
+        addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
+        Case c = criticalCase("p1");
+        Assignment a = silentAfterOneReport(c);
+        wait(30);
+        monitor.checkTrips();                                         // marked
+
+        wait(59);
+        monitor.checkTrips();
+        assertEquals(1, assignments.findActiveByCaseId(c.id()).size());
+        wait(1);
+        monitor.checkTrips();
+
+        Assignment b = backupOf(c);
+        assertEquals("als-2", b.resourceId());
+        assertEquals(AssignmentStatus.ASSIGNED, b.status());
+        assertEquals(AssignmentRole.PRIMARY, role(a));
+        assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(a));
+        assertEquals(CaseStatus.RESPONDING, reload(c).status());
+        assertEquals(0, queue.size());
+    }
+
+    @Test
+    void withNoUnitFreeNothingHappensUntilOneFrees() {
+        addUnit("als-1", NEAR);
+        Case c = criticalCase("p1");
+        silentAfterOneReport(c);
+        wait(30);
+        monitor.checkTrips();
+        wait(60);
+        monitor.checkTrips();
+        assertEquals(1, assignments.findActiveByCaseId(c.id()).size());
+        assertEquals(0, queue.size());
+
+        addUnit("als-2", FAR);
+        wait(10);
+        monitor.checkTrips();
+
+        assertEquals("als-2", backupOf(c).resourceId());
+    }
+
+    @Test
+    void theBackupKeepsComingWhenTheFirstCrewIsHeardAgain() {
+        addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
+        Case c = criticalCase("p1");
+        Assignment a = silentAfterOneReport(c);
+        wait(30);
+        monitor.checkTrips();
+        wait(60);
+        monitor.checkTrips();
+
+        report("als-1", new Location(0.009, 0));
+        monitor.checkTrips();
+
+        assertFalse(marked(a));
+        assertEquals(AssignmentStatus.ASSIGNED, backupOf(c).status());
+    }
+
+    @Test
+    void thereIsNeverASecondBackupWhileOneIsActive() {
+        addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
+        addUnit("als-3", FAR);
+        Case c = criticalCase("p1");
+        silentAfterOneReport(c);
+        for (int i = 0; i < 20; i++) {
+            wait(10);
+            monitor.checkTrips();
+        }
+
+        assertEquals(2, assignments.findActiveByCaseId(c.id()).size());
+        assertEquals(ResourceStatus.AVAILABLE, unitStatus("als-3"));
+    }
+
+    @Test
+    void aLostBackupIsReplacedByAnother() {
+        addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
+        addUnit("als-3", FAR);
+        Case c = criticalCase("p1");
+        Assignment a = silentAfterOneReport(c);
+        wait(30);
+        monitor.checkTrips();
+        wait(60);
+        monitor.checkTrips();
+        Assignment b = backupOf(c);
+
+        recovery.onFailed(b.id());
+        assertEquals(AssignmentRole.PRIMARY, role(a));
+        assertEquals(0, queue.size());
+        monitor.checkTrips();
+
+        assertEquals("als-3", backupOf(c).resourceId());
+    }
+
+    @Test
+    void aMainCrewIsNotGivenUpWhileItsBackupIsSilentToo() {
+        addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
+        Case c = criticalCase("p1");
+        Assignment a = silentAfterOneReport(c);
+        wait(30);
+        monitor.checkTrips();
+        wait(60);
+        monitor.checkTrips();
+        Assignment b = backupOf(c);
+        assignmentManager.onEnRoute(b.id());                          // sets off and is never heard
+        wait(30);
+        monitor.checkTrips();
+        assertTrue(marked(b));
+
+        wait(600);
+
+        assertEquals(0, monitor.checkTrips());
+        assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(a));
+        assertTrue(marked(a));
+    }
+
+    @Test
+    void aSilentBackupIsFailedWithoutNeedingAnotherBehindIt() {
+        addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
+        Case c = criticalCase("p1");
+        Assignment a = silentAfterOneReport(c);
+        wait(30);
+        monitor.checkTrips();
+        wait(60);
+        monitor.checkTrips();
+        Assignment b = backupOf(c);
+        assignmentManager.onEnRoute(b.id());
+        wait(1);
+        report("als-2", FAR);
+        wait(30);
+        monitor.checkTrips();                                         // backup marked
+
+        wait(600);
+
+        assertEquals(1, monitor.checkTrips());
+        assertEquals(AssignmentStatus.FAILED, tripStatus(b));
+        assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(a));
+    }
+
+    @Test
+    void aCrewThatNeverReportsGetsABackupButIsNeverFailed() {
+        addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
+        Case c = criticalCase("p1");
+        Assignment a = enRouteTrip(c);
+
+        for (int i = 0; i < 180; i++) {                               // 30 minutes
+            wait(10);
+            assertEquals(0, monitor.checkTrips());
+        }
+
+        assertEquals("als-2", backupOf(c).resourceId());
+        assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(a));
+    }
+
+    @Test
+    void aPatientWhoNowNeedsNoUnitGetsNoBackup() {
+        addUnit("als-1", NEAR);
+        addUnit("als-2", FAR);
+        Case c = criticalCase("p1");
+        silentAfterOneReport(c);
+        caseManager.handle(new RiskAssessment("p1", 0, RiskBand.LOW, List.of(), clock.instant()));
+        wait(30);
+        monitor.checkTrips();
+        wait(60);
+
+        assertEquals(0, monitor.checkTrips());
+        assertEquals(1, assignments.findActiveByCaseId(c.id()).size());
+        assertEquals(ResourceStatus.AVAILABLE, unitStatus("als-2"));
     }
 }

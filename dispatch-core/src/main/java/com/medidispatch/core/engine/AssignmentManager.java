@@ -17,6 +17,7 @@ import com.medidispatch.core.port.ResourceRepository;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -25,11 +26,11 @@ import java.util.Set;
  * Every method finds the trip by its own id, moves it to the next status (illegal moves throw before
  * anything changes), saves it and publishes an {@link AssignmentStatusChanged}. When the trip ends, the
  * unit's claim is released and the unit is returned: to {@code AVAILABLE} after a normal end or a
- * cancellation, to {@code OFFLINE} after a timeout or failure, so a broken or silent unit is never picked
- * again straight away.
+ * cancellation, to {@code OFFLINE} after a timeout or failure, or when a trip marked "no contact" is
+ * cancelled, so a broken or silent unit is never picked again straight away.
  * <p>
  * Trips are addressed by assignment id, not case id, because a unit reports about its own trip and a case
- * can have more than one trip at a time (an ambulance and a first responder). Every method returns the
+ * can have more than one trip at a time (an ambulance, a first responder and a backup). Every method returns the
  * updated trip, so callers know which case and role it belonged to.
  */
 public class AssignmentManager {
@@ -76,21 +77,52 @@ public class AssignmentManager {
     /**
      * The crew reached the patient: EN_ROUTE to ARRIVED.
      * <p>
-     * When the main response (PRIMARY) arrives, the case's first responder stands down and is freed for the
-     * next call: its trip becomes DONE if the responder had arrived, or CANCELLED if they were still on the
-     * way.
+     * A backup that arrives first takes the case: the old main trip becomes the BACKUP and this one the PRIMARY.
+     * When the main response (PRIMARY) arrives, every other trip on the case stands down and its unit is let go:
+     * the trip becomes DONE if that crew had arrived, or CANCELLED if they were still on the way. A crew cancelled
+     * while marked "no contact" goes offline instead of becoming free.
      *
      * @param assignmentId the trip that moves
      * @return the updated trip
      * @throws IllegalArgumentException if {@code assignmentId} is blank
-     * @throws IllegalStateException    if there is no such trip or the move is not allowed
+     * @throws IllegalStateException    if there is no such trip or the move is not allowed; nothing is changed
      */
     public Assignment onArrived(String assignmentId) {
+        Assignment a = find(assignmentId);
+        // roles only change for a legal arrive; an illegal one is refused by move() with nothing touched
+        if (a.role() == AssignmentRole.BACKUP && a.status().canTransitionTo(AssignmentStatus.ARRIVED)) {
+            takeOver(a);
+        }
         Assignment arrived = move(assignmentId, AssignmentStatus.ARRIVED);
         if (arrived.role() == AssignmentRole.PRIMARY) {
-            standDownSupport(arrived.caseId());
+            standDownOthers(arrived);
         }
         return arrived;
+    }
+
+    /**
+     * Makes the case's backup its main response, after the main trip was lost. A backup that is not marked
+     * "no contact" is preferred. Normally called through {@link ResponseRecovery}.
+     *
+     * @param caseId the case that lost its main trip
+     * @return the promoted trip, or empty if the case has no active backup
+     * @throws IllegalArgumentException if {@code caseId} is blank
+     */
+    public Optional<Assignment> promoteBackup(String caseId) {
+        if (caseId == null || caseId.isBlank()) {
+            throw new IllegalArgumentException("caseId is required");
+        }
+        Assignment chosen = null;
+        for (Assignment a : assignments.findActiveByCaseId(caseId)) {
+            if (a.role() == AssignmentRole.BACKUP && (chosen == null || a.contactLostAt().isEmpty())) {
+                chosen = a;
+            }
+        }
+        if (chosen == null) {
+            return Optional.empty();
+        }
+        promote(chosen);
+        return Optional.of(chosen);
     }
 
     /**
@@ -132,7 +164,7 @@ public class AssignmentManager {
 
     /**
      * The trip is called off at any stage before it ended (for example, the unit was preempted).
-     * The unit becomes available again.
+     * The unit becomes available again, unless the trip was marked "no contact": then it goes offline.
      *
      * @param assignmentId the trip that ends
      * @return the updated trip
@@ -182,9 +214,7 @@ public class AssignmentManager {
         Assignment a = find(assignmentId);
         AssignmentRole from = a.role();
         a.demoteToSupport();                                 // refuses before anything changes
-        assignments.save(a);
-        publisher.publish(new AssignmentRoleChanged(
-                a.id(), a.caseId(), a.resourceId(), from, a.role(), clock.instant()));
+        saveRole(a, from);
         return a;
     }
 
@@ -238,7 +268,10 @@ public class AssignmentManager {
         a.transitionTo(next, now);                           // an illegal move throws here, before anything changes
         assignments.save(a);
         if (next.isTerminal()) {                             // the trip ended: the unit leaves it
-            ResourceStatus after = (next == AssignmentStatus.TIMED_OUT || next == AssignmentStatus.FAILED) ? ResourceStatus.OFFLINE : ResourceStatus.AVAILABLE;
+            // a crew nobody can reach is not free just because its trip was called off
+            boolean lost = next == AssignmentStatus.TIMED_OUT || next == AssignmentStatus.FAILED
+                    || (next == AssignmentStatus.CANCELLED && wasMarked);
+            ResourceStatus after = lost ? ResourceStatus.OFFLINE : ResourceStatus.AVAILABLE;
             releaseUnit(a,after);
         }
         // a marked crew that reaches the patient is back in contact; a trip that ends any other way is not
@@ -250,10 +283,32 @@ public class AssignmentManager {
         return a;
     }
 
-    // the main response has taken over: end the first responder's trip so the unit is free again
-    private void standDownSupport(String caseId) {
-        for (Assignment a : assignments.findActiveByCaseId(caseId)) {
-            if (a.role() == AssignmentRole.SUPPORT) {
+    // the backup got there first: the two trips swap roles, the old main one first so there are never two
+    private void takeOver(Assignment backup) {
+        for (Assignment a : assignments.findActiveByCaseId(backup.caseId())) {
+            if (a.role() == AssignmentRole.PRIMARY) {
+                a.demoteToBackup();                          // refuses before anything changes
+                saveRole(a, AssignmentRole.PRIMARY);
+            }
+        }
+        promote(backup);
+    }
+
+    private void promote(Assignment backup) {
+        backup.promoteToPrimary();
+        saveRole(backup, AssignmentRole.BACKUP);
+    }
+
+    private void saveRole(Assignment a, AssignmentRole from) {
+        assignments.save(a);
+        publisher.publish(new AssignmentRoleChanged(
+                a.id(), a.caseId(), a.resourceId(), from, a.role(), clock.instant()));
+    }
+
+    // the main response has arrived: end every other trip on the case so those units are let go
+    private void standDownOthers(Assignment main) {
+        for (Assignment a : assignments.findActiveByCaseId(main.caseId())) {
+            if (!a.id().equals(main.id())) {
                 move(a.id(), a.status() == AssignmentStatus.ARRIVED ? AssignmentStatus.DONE : AssignmentStatus.CANCELLED);
             }
         }

@@ -45,6 +45,7 @@ final class MetricsCollector {
     private final Map<String, Instant> responderArrivedAt = new HashMap<>();
     private final Map<String, Integer> ambulanceTrips = new HashMap<>();
     private final Map<String, Integer> upgrades = new HashMap<>();
+    private final Set<String> mainLost = new HashSet<>();       // cases whose main unit is gone, not yet replaced
     private int timeouts;
     private int failures;
     private int preemptions;
@@ -87,12 +88,16 @@ final class MetricsCollector {
             roleOfTrip.put(assigned.assignmentId(), assigned.role());
             if (assigned.role() == AssignmentRole.PRIMARY) {
                 ambulanceSentAt.putIfAbsent(assigned.caseId(), assigned.occurredAt());
-                ambulanceTrips.put(assigned.caseId(), ambulanceTrips.getOrDefault(assigned.caseId(), 0) + 1);
-            } else {
-                respondersSent++;
+                mainUnit(assigned.caseId());
+            } else if (assigned.role() == AssignmentRole.SUPPORT) {
+                respondersSent++;                             // a backup is neither: it counts if it takes over
             }
         } else if (e instanceof AssignmentStatusChanged changed) {
             AssignmentRole role = roleOfTrip.get(changed.assignmentId());
+            if (role == AssignmentRole.PRIMARY && (changed.to() == AssignmentStatus.TIMED_OUT
+                    || changed.to() == AssignmentStatus.FAILED || changed.to() == AssignmentStatus.CANCELLED)) {
+                mainLost.add(changed.caseId());
+            }
             if (changed.to() == AssignmentStatus.ARRIVED) {
                 if (role == AssignmentRole.PRIMARY) {
                     ambulanceArrivedAt.putIfAbsent(changed.caseId(), changed.occurredAt());
@@ -107,10 +112,20 @@ final class MetricsCollector {
                 preemptions++;                                // only preemption cancels an ambulance here
             }
         } else if (e instanceof AssignmentRoleChanged changed) {
-            roleOfTrip.put(changed.assignmentId(), changed.to());   // the unit is a first responder now
-            upgrades.put(changed.caseId(), upgrades.getOrDefault(changed.caseId(), 0) + 1);
-            respondersSent++;                                 // kept on the case as a first responder
+            roleOfTrip.put(changed.assignmentId(), changed.to());
+            if (changed.to() == AssignmentRole.SUPPORT) {     // an upgrade: kept on the case as a first responder
+                upgrades.put(changed.caseId(), upgrades.getOrDefault(changed.caseId(), 0) + 1);
+                respondersSent++;
+            } else if (changed.to() == AssignmentRole.PRIMARY && mainLost.contains(changed.caseId())) {
+                mainUnit(changed.caseId());                   // the backup replaces a lost unit; a takeover does not
+            }
         }
+    }
+
+    // one more unit that has been the case's main one
+    private void mainUnit(String caseId) {
+        mainLost.remove(caseId);
+        ambulanceTrips.put(caseId, ambulanceTrips.getOrDefault(caseId, 0) + 1);
     }
 
     /**

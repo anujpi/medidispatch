@@ -4,7 +4,7 @@ import type { LiveSnapshot } from '../api/types'
 import { Bindu } from '../components/bindu/Bindu'
 import { Plate } from '../components/Plate'
 import { ageSex, minutesBetween, waitText } from '../labels'
-import { contactProblem } from './contact'
+import { contactProblem, onItsWayTo } from './contact'
 import { useControl } from './context'
 import css from './control.module.css'
 import { Mark, Tag } from './Mark'
@@ -14,6 +14,8 @@ import { canSend } from './recommend'
 
 /** Offline units listed before "and N more": the list is for what needs a person, not a roll call. */
 const MOST_UNITS = 4
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
 /**
  * Live's right column when no case is picked: only the exceptions. A critical case still waiting for a unit (or with an
@@ -85,7 +87,11 @@ export function NeedsYouNow({ snapshot }: { snapshot: LiveSnapshot }) {
                 <span className={css.needTitle}>
                   <TriangleAlert size={16} className={css.lost} aria-hidden="true" />{problem.title}
                 </span>
-                <span className={css.soft}>{problem.lines[0]}{c && ` On its way to ${c.patientName ?? c.patientId}.`}</span>
+                <span className={css.soft}>
+                  {problem.backup
+                    ? capital(onItsWayTo(c, problem))
+                    : `${problem.lines[0]}${c ? ` ${capital(onItsWayTo(c, problem))}.` : ''}`}
+                </span>
               </div>
               <button type="button" className={css.btn} onClick={() => pick(trip.caseId)}>Open case</button>
             </div>

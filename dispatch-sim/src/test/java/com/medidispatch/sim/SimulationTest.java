@@ -1,9 +1,11 @@
 package com.medidispatch.sim;
 
+import com.medidispatch.core.domain.AssignmentRole;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -102,5 +104,26 @@ public class SimulationTest {
         SimulationReport report = new Simulation(NO_FAILURES).run();
 
         assertTrue(report.upgradedResponses() > 0, "a nurse case that turns critical should get an ambulance");
+    }
+
+    @Test
+    void aSilentCrewIsBackedUpRatherThanFailedAtOnce() {
+        Simulation simulation = new Simulation(SimulationConfig.defaults().withFailures(0, 0, 0.3));
+        boolean backupSeen = false;
+        while (!simulation.finished()) {
+            simulation.step();
+            for (WorldSnapshot.UnitView u : simulation.snapshot().units()) {
+                backupSeen |= u.role().equals(Optional.of(AssignmentRole.BACKUP));
+            }
+        }
+        SimulationReport report = simulation.report();
+
+        assertTrue(backupSeen, "a crew that loses its signal should get a backup");
+        int served = 0;
+        for (SimulationReport.BandStats band : report.byBand().values()) {
+            served += band.served();
+        }
+        assertEquals(report.totalCases(), served);
+        assertEquals(0, report.preemptions(), "a stood-down crew is not a preemption");
     }
 }

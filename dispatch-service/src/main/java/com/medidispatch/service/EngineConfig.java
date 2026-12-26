@@ -1,6 +1,7 @@
 package com.medidispatch.service;
 
 import com.medidispatch.core.engine.AssignmentManager;
+import com.medidispatch.core.engine.BackupDispatcher;
 import com.medidispatch.core.engine.CaseManager;
 import com.medidispatch.core.engine.DestinationChooser;
 import com.medidispatch.core.engine.DispatchCoordinator;
@@ -90,11 +91,16 @@ public class EngineConfig {
      */
     static final Duration STALL_TIMEOUT = Duration.ofSeconds(120);
     /**
-     * How long a trip must have carried the "no contact" mark before it can fail. So a silent unit fails after 2
-     * minutes and a standing one after 3 minutes 30; a unit never heard from on the trip is not failed at all.
-     * Temporary: a backup unit (A3) will replace failing the trip.
+     * How long the main trip must have carried the "no contact" mark before a backup unit is sent beside it. The case
+     * is not queued again and nothing is preempted; with no free unit the next tick tries again.
      */
-    static final Duration CONTACT_FAIL_AFTER = Duration.ofSeconds(90);
+    static final Duration BACKUP_AFTER = Duration.ofSeconds(60);
+    /**
+     * How long a trip must have carried the "no contact" mark before it can fail. The main trip fails only if a backup
+     * that is in contact can take over; a support or backup trip needs no such cover. A unit never heard from on the
+     * trip is not failed at all.
+     */
+    static final Duration CONTACT_FAIL_AFTER = Duration.ofMinutes(10);
     /** Vitals readings older than this are ignored: they describe a patient who may have changed since. */
     static final Duration MAX_READING_AGE = Duration.ofMinutes(10);
     /** How far from the patient the engine looks for a free unit. */
@@ -469,14 +475,27 @@ public class EngineConfig {
      * @param resources   unit storage (last seen and last moved times)
      * @param manager     sets and clears the "no contact" mark
      * @param recovery    takes the trip back
+     * @param backup      sends a second unit when the main crew stays marked
      * @param clock       the shared clock
      * @return the check for units on their way that went silent or stopped moving
      */
     @Bean
     TripMonitor tripMonitor(AssignmentRepository assignments, ResourceRepository resources,
-                            AssignmentManager manager, ResponseRecovery recovery, Clock clock) {
-        return new TripMonitor(assignments, resources, manager, recovery, clock, SIGNAL_TIMEOUT, STALL_TIMEOUT,
-                CONTACT_FAIL_AFTER);
+                            AssignmentManager manager, ResponseRecovery recovery, BackupDispatcher backup,
+                            Clock clock) {
+        return new TripMonitor(assignments, resources, manager, recovery, backup, clock, SIGNAL_TIMEOUT,
+                STALL_TIMEOUT, BACKUP_AFTER, CONTACT_FAIL_AFTER);
+    }
+
+    /**
+     * @param cases       case storage
+     * @param assignments trip storage
+     * @param dispatcher  searches for the unit and sends it
+     * @return the part that sends a backup unit beside a crew that stays out of contact
+     */
+    @Bean
+    BackupDispatcher backupDispatcher(CaseRepository cases, AssignmentRepository assignments, Dispatcher dispatcher) {
+        return new BackupDispatcher(cases, assignments, dispatcher);
     }
 
     /**

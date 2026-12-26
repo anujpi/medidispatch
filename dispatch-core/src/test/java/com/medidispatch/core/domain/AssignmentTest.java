@@ -465,4 +465,37 @@ public class AssignmentTest {
         assertThrows(IllegalArgumentException.class, () -> a.transitionTo(AssignmentStatus.EN_ROUTE, null));
         assertEquals(AssignmentStatus.ASSIGNED, a.status());
     }
+
+    @Test
+    void theMainTripAndTheBackupCanSwapRolesAndKeepTheirMark() {
+        Assignment main = newAssignment();
+        main.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        main.loseContact(ASSIGNED_AT);
+        Assignment backup = new Assignment("case-1", "r2", AssignmentRole.BACKUP, ASSIGNED_AT);
+
+        main.demoteToBackup();
+        backup.promoteToPrimary();
+
+        assertEquals(AssignmentRole.BACKUP, main.role());
+        assertEquals(AssignmentRole.PRIMARY, backup.role());
+        assertTrue(main.contactLostAt().isPresent());
+    }
+
+    @Test
+    void onlyTheRightTripsCanSwapAndARefusalChangesNothing() {
+        Assignment main = arrived(AssignmentRole.PRIMARY);
+        Assignment support = arrived(AssignmentRole.SUPPORT);
+        Assignment ended = new Assignment("case-1", "r2", AssignmentRole.BACKUP, ASSIGNED_AT);
+        ended.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
+
+        assertThrows(IllegalStateException.class, () -> main.demoteToBackup());
+        assertThrows(IllegalStateException.class, () -> main.promoteToPrimary());
+        assertThrows(IllegalStateException.class, () -> support.promoteToPrimary());
+        assertThrows(IllegalStateException.class, () -> support.demoteToBackup());
+        assertThrows(IllegalStateException.class, () -> ended.promoteToPrimary());
+
+        assertEquals(AssignmentRole.PRIMARY, main.role());
+        assertEquals(AssignmentRole.SUPPORT, support.role());
+        assertEquals(AssignmentRole.BACKUP, ended.role());
+    }
 }

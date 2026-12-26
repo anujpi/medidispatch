@@ -4,6 +4,53 @@ Every change to MediDispatch, newest first: what changed, why, and any new words
 
 ---
 
+## 2026-12-26: A3: a backup beside a silent crew
+
+- **What changed:** when a crew has had the "no contact" mark for a minute, the engine now sends a second free unit beside
+  it. The first crew keeps its trip. Whichever arrives first takes the case, and the other one is stood down.
+- **Why it changed:** in A2 a silent crew's trip failed after 2 minutes and the patient went back in the queue, although
+  that crew was often still driving to them. Now nobody has to guess: both come, and the first one there wins.
+- **Why it was introduced this way:** the first idea was to put the case back in the queue. Reading the code showed that
+  this could take an ambulance from another patient, and could stop the checks for every crew. Sending a second unit
+  directly leaves nothing to undo.
+- **The rules:**
+
+  | What happens | Then |
+  |---|---|
+  | The mark is 1 minute old | The best free unit is sent as backup. Never one that is on another patient's case |
+  | No unit is free | The first crew keeps the trip, and every check tries again |
+  | The first crew is heard again | The mark goes. The backup keeps coming |
+  | The first crew arrives first | It keeps the case. The backup is free again |
+  | The backup arrives first | It takes the case. The first crew is stood down |
+  | A crew is stood down while still silent | Its unit goes off duty until someone puts it back in service |
+  | The main crew breaks down or is taken away | The backup takes its place. The case is not queued again |
+  | The mark is 10 minutes old | The trip ends, but only if a backup in contact is on its way |
+  | The patient gets worse | A backup of the wrong kind is called off, and the right kind is sent |
+
+- **What stays from A2:** a crew that never sent a position is never failed by itself (it does get a backup), and only the
+  control room is told. The patient's screen and the case chat say nothing about a silent crew or a backup. The
+  usual chat line for a failed trip ("ALS-3 can't make it; another unit is being sent") is unchanged, so it still
+  appears if the first crew's trip is given up at 10 minutes.
+- **How it works:** a trip can now have a third role, `BACKUP`. When the backup arrives first, the two trips swap roles
+  before anything else happens, so one rule covers both cases: the main crew has arrived, everyone else stands down.
+  The times are `BACKUP_AFTER` and `CONTACT_FAIL_AFTER` in `EngineConfig` (and `EngineParts` in the simulator). Migration
+  V19 lets the database store the new role.
+- **New terms:**
+  - *Role:* why a unit is on a case. `PRIMARY` is the main crew, `SUPPORT` is a nurse or doctor who starts care early, and
+    `BACKUP` is a second main crew in case the first one never comes.
+  - *Take over:* the backup becomes the main crew, because it arrived first or because the main crew was lost.
+  - *Hedging:* sending a second request when the first one is slow, and using whichever answers first. Large websites do
+    it with servers; here it is done with ambulances. The price is that a second unit is busy for a while.
+- **Frontend changed:** yes, the control room and the backup crew's screen: the alert and the case name the backup, or say
+  that none is free, and the crew is told it is the backup.
+- **Workflow changed:** yes. The control room no longer has to send another unit when a crew goes silent. It steps in when
+  no backup is free.
+- **Known limits:** see "No contact" in [BACKLOG.md](BACKLOG.md). The largest one: if the whole network drops, every crew on
+  its way looks silent at once, and each case gets a backup.
+- **Tests:** all pass: 1,336 Java (core 778, simulator 119, its window 23, roads 78, service 338, on a real Postgres) and
+  290 web. The screens were also looked at in a browser with example data. Not tried yet: the simulator against a running
+  service, and a real phone losing signal.
+
 ## 2026-12-26: A2: the "no contact" mark
 
 - **What changed:** when a crew on its way goes silent for 30 seconds, or stops moving for 2 minutes, its trip now gets a
@@ -23,7 +70,7 @@ Every change to MediDispatch, newest first: what changed, why, and any new words
 
   Three choices behind them, easy to change:
   1. A silent crew is marked at 30 seconds and its trip still fails after 2 minutes. This lasts until A3 (a backup unit
-     beside the silent one) replaces it. The time is `CONTACT_FAIL_AFTER` in `EngineConfig` (and `EngineParts` in the
+     beside the silent one) replaces it (it now has, see above). The time is `CONTACT_FAIL_AFTER` in `EngineConfig` (and `EngineParts` in the
      simulator): 90 seconds from the mark.
   2. A crew that never sent a position is marked, but never failed automatically. Its phone may just have location off.
   3. Only the control room is told. Nothing is written in the case chat, because the patient reads it, and the patient's

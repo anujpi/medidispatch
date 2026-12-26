@@ -26,6 +26,19 @@ describe('tripsOf', () => {
     expect(snapshot.activeTrips[0].unitId).toBe('nurse-5')          // the snapshot itself is left alone
   })
 
+  it('orders main, backup, then support, whenever they were sent', () => {
+    const snapshot = {
+      ...sampleSnapshot(),
+      activeTrips: [
+        trip('nurse-5', 'SUPPORT', '2026-12-06T16:00:00Z'),
+        trip('als-7', 'BACKUP', '2026-12-06T16:40:00Z'),
+        trip('als-3', 'PRIMARY', '2026-12-06T16:30:00Z'),
+      ],
+    }
+
+    expect(tripsOf(snapshot, 'c-x').map((t) => t.unitId)).toEqual(['als-3', 'als-7', 'nurse-5'])
+  })
+
   it('gives an empty list for a case with no unit', () => {
     expect(tripsOf(sampleSnapshot(), 'c-none')).toEqual([])
   })

@@ -45,7 +45,7 @@ export function CaseDetail({ snapshot, openCase: c, stale, onClose, onPick, open
   useEffect(() => {
     if (chatOnly) chat.current?.querySelector('input')?.focus()
   }, [chatOnly])
-  // the case's own unit first, then the ones supporting it
+  // the case's own unit first, then its backup, then the ones supporting it
   const trips = tripsOf(snapshot, c.id)
   const primary = primaryOf(snapshot, c.id)
   const transporting = primary?.status === 'TRANSPORTING'
@@ -231,6 +231,7 @@ function UnitOnCase({ trip, snapshot, openCase, stale, onMore }: {
         <Plate id={trip.unitId} />
         {unit && <span className={css.soft}>{UNIT_TYPE[unit.type]}</span>}
         {trip.role === 'SUPPORT' && <span className={css.plain}>Support</span>}
+        {trip.role === 'BACKUP' && <span className={css.plain}>Backup</span>}
         {trip.status !== 'ARRIVED' && (noPosition
           ? <span className={`${css.eta} ${css.etaUnknown}`} role="img" aria-label="No live position" title="No live position">?</span>
           : <span className={css.eta} title="Estimated drive time">

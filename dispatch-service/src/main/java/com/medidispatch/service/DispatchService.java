@@ -430,8 +430,8 @@ public class DispatchService {
     }
 
     /**
-     * The crew reached the patient: EN_ROUTE to ARRIVED. If this is the main (PRIMARY) unit, any support units
-     * still on the way are stood down by the engine.
+     * The crew reached the patient: EN_ROUTE to ARRIVED. If this is the main (PRIMARY) unit, any support or backup
+     * units still on the case are stood down by the engine. A backup that gets there first becomes the main unit.
      *
      * <p>Safe to repeat: if the trip is already ARRIVED, it is returned unchanged.
      *

@@ -45,7 +45,7 @@ export function Queue({ snapshot, stale, picked, onPick }: {
   })
   const hold = () => setHeld((h) => h ?? holdNow())
 
-  // the case's own unit first, then the ones supporting it
+  // the case's own unit first, then its backup, then the ones supporting it
   const units = (caseId: string) => tripsOf(snapshot, caseId)
   const q = query.trim().toLowerCase()
   const matches = (c: CaseInfo) => [c.patientName, c.patientId, ...units(c.id).map((t) => plate(t.unitId))]
@@ -94,7 +94,10 @@ export function Queue({ snapshot, stale, picked, onPick }: {
     const doing = eta !== null ? `${primary.status === 'TRANSPORTING' ? 'hospital ' : ''}${eta} min`
       : primary?.status === 'ARRIVED' ? 'on scene' : caseStatus(c, snapshot.activeTrips).toLowerCase()
     const least = stale ? 'at least ' : ''
-    const support = own.slice(1).map((t) => plate(t.unitId)).join(', ')
+    const backup = own.slice(1).filter((t) => t.role === 'BACKUP').map((t) => plate(t.unitId)).join(', ')
+    const support = own.slice(1).filter((t) => t.role !== 'BACKUP').map((t) => plate(t.unitId)).join(', ')
+    const moreTitle = [backup && `Backup ${backup}`, support && `Supported by ${support}`].filter((x) => x).join('. ')
+    const moreLabel = 'and ' + [backup && `${backup} as backup`, support && `${support} supporting`].filter((x) => x).join(', ')
     return (
       <li key={c.id} className={`${css.qrow} ${needs ? css.needRow : ''} ${c.id === picked ? css.picked : ''}`}
           onClick={() => onPick(c.id)}>
@@ -119,7 +122,7 @@ export function Queue({ snapshot, stale, picked, onPick }: {
               : <span>{caseStatus(c, snapshot.activeTrips)}</span>)}
             {primary && <><Plate id={primary.unitId} size="sm" /> {problem ? <span className={css.lost}>{problem.short}</span> : <span>{doing}</span>}</>}
             {own.length > 1 && (
-              <span title={`Supported by ${support}`} aria-label={`and ${support} supporting`}> +{own.length - 1}</span>
+              <span title={moreTitle} aria-label={moreLabel}> +{own.length - 1}</span>
             )}
           </span>
         </div>

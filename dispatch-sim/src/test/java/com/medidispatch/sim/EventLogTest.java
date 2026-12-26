@@ -96,4 +96,18 @@ public class EventLogTest {
 
         assertTrue(log.lines().get(0).endsWith("als-2 sent to case abcdef"));
     }
+
+    @Test
+    void aBackupAndItsTakeoverAreSaidPlainly() {
+        String caseId = caseFor("p17");
+        log.record(new UnitAssigned("trip-2", caseId, "als-3", AssignmentRole.BACKUP, AT));
+        log.record(new AssignmentRoleChanged("trip-1", caseId, "als-2",
+                AssignmentRole.PRIMARY, AssignmentRole.BACKUP, AT));
+        log.record(new AssignmentRoleChanged("trip-2", caseId, "als-3",
+                AssignmentRole.BACKUP, AssignmentRole.PRIMARY, AT));
+
+        assertEquals("08:23:10  als-3 now main response to p17", log.lines().get(0));
+        assertEquals("08:23:10  als-2 now backup to p17", log.lines().get(1));
+        assertEquals("08:23:10  als-3 sent to p17 as backup", log.lines().get(2));
+    }
 }

@@ -247,7 +247,9 @@ later. **Doctors:** sign up, licence number, admin approval, on/off duty, remote
 ### Week 3, Dec 3–8: the smart parts and the finish
 - [x] NEWS2 scorer (L), with the oxygen flag on readings
 - [ ] trend analysis + early-warning ladder (L)
-- [x] "no contact" mark instead of an instant fail (L; A2, Dec 26): see [CHANGES.md](CHANGES.md). The backup unit beside a silent crew (A3) is not built
+- [x] "no contact" mark instead of an instant fail (L; A2, Dec 26): see [CHANGES.md](CHANGES.md).
+- [x] backup beside a silent crew (L; A3, Dec 26): a second unit is sent with the role `BACKUP`, and whichever
+      arrives first takes the case
 - [x] patient PWA: SOS, status, ETA (F) — done as the member app below (installing it as a PWA is not)
 
 ### The member app (approved Dec 5; design first in Claude design)
