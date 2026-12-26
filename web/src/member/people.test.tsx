@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, saveSession } from '../api/auth'
@@ -143,5 +143,28 @@ describe('the dock on a laptop', () => {
     act(() => { vi.advanceTimersByTime(HOLD_MS) })
     expect(screen.getByText('Sending help in')).toBeInTheDocument()
     vi.useRealTimers()
+  })
+
+  it('family places say when contact is lost and a second ambulance is coming', async () => {
+    const help = { caseId: 'c-9', askedForHelp: true, unitType: 'AMBULANCE_ALS', unitId: 'als-3', tripStatus: 'EN_ROUTE',
+      etaMinutes: null, driverName: 'Ravi', connectLine: '+91 1', contactLost: { kind: 'SILENT', since: '', noneFree: false },
+      backup: { unitId: 'als-7', unitType: 'AMBULANCE_ALS', tripStatus: 'EN_ROUTE', etaMinutes: 7, driverName: 'Suresh',
+        connectLine: '+91 7', contactLost: false } }
+    const appa = { ...APPA, help } as unknown as Person
+    openAt('/patient/m-1/people', { '/api/me/people': [200, [appa]], '/api/me/invites': [200, { sent: [], received: [] }] })
+    expect(await screen.findByRole('link', { name: /Appa asked for help/ })).toHaveTextContent('Second ambulance 7 min away')
+    expect(screen.getByRole('list')).toHaveTextContent('Asked for help, second ambulance 7 min away')
+    cleanup()
+
+    openAt('/patient/m-1/people/m-3', { '/api/me/people/m-3': [200, appa] })
+    expect(await screen.findByText('Second ambulance 7 min away, Suresh is driving')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call the crew' })).toHaveAttribute('href', 'tel:+91 7')
+    cleanup()
+
+    const none = { ...appa, help: { ...help, backup: null, contactLost: { kind: 'SILENT', since: '', noneFree: true } } }
+    openAt('/patient/m-1', { '/api/patients/m-1': [200, { id: 'm-1', latitude: 12.93, longitude: 77.62, name: 'Asha Rao',
+      age: 68, sex: 'FEMALE', emergencyContact: null }], '/api/patients/m-1/vitals?hours=1': [200, []],
+      '/api/me/people': [200, [none]] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Appa asked for help, no contact with the ambulance')
   })
 })

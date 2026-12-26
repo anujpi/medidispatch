@@ -112,6 +112,9 @@ public class DispatchService {
 
     /** After start-up the timeout and trip monitors judge nothing for this long (crews need time to reconnect). */
     public static final Duration STARTUP_GRACE = Duration.ofSeconds(90);
+    /** After a backup is due, the next tick gets this long to send one before the patient hears that none is free. */
+    private static final Duration BACKUP_TICK_GRACE = Duration.ofSeconds(10);
+
     private final Instant startedAt;
     private Duration startupGrace = STARTUP_GRACE;
 
@@ -305,46 +308,100 @@ public class DispatchService {
     private HelpInfo helpInfo(Case c, Patient patient) {
         Location home = c.whereIs(patient);
         Assignment trip = null;
+        Assignment second = null;
         for (Assignment a : assignments.findActiveByCaseId(c.id())) {
             if (a.role() == AssignmentRole.PRIMARY) {
                 trip = a;
+            } else if (a.role() == AssignmentRole.BACKUP) {
+                second = a;
             }
         }
         if (trip == null) {
             return new HelpInfo(c.id(), c.status(), c.band(), c.askedForHelp(), null, null, null, null, null, null, null, null,
-                    home.latitude(), home.longitude(), null, null, null, null, clock.instant());
+                    home.latitude(), home.longitude(), null, null, null, null, null, null, clock.instant());
         }
         Resource unit = resources.findById(trip.resourceId()).orElseThrow();
         Facility hospital = null;
         if (trip.hospitalId().isPresent()) {
             hospital = facilities.findById(trip.hospitalId().get()).orElse(null);
         }
-        boolean coming = trip.status() == AssignmentStatus.ASSIGNED || trip.status() == AssignmentStatus.EN_ROUTE;
+        boolean coming = isComing(trip);
+        HelpInfo.ContactLost contactLost = null;
+        HelpInfo.Backup backup = null;
+        if (coming) {
+            contactLost = contactLostOf(trip, unit, second != null);
+            if (second != null && isComing(second)) {
+                backup = backupOf(second, home);
+            }
+        }
         // on the way to the patient: minutes to them; once transporting: minutes to the hospital
         Long eta = null;
         if (coming) {
-            eta = etaMinutes(unit.location(), home);
+            eta = contactLost == null ? etaMinutes(unit.location(), home) : null;
         } else if (trip.status() == AssignmentStatus.TRANSPORTING && hospital != null) {
             eta = etaMinutes(unit.location(), hospital.location());
         }
         String driverName = null;
         String connectLine = null;
         if (coming) {
-            if (unit.driver().isPresent()) {
-                driverName = unit.driver().get().name().strip().split("\\s+")[0];
-            }
-            // the unit's connecting line, never the driver's own phone
-            Optional<UnitProfile> profile = profiles.find(unit.id());
-            if (profile.isPresent()) {
-                connectLine = profile.get().connectLine();
-            }
+            driverName = firstNameOfDriver(unit);
+            connectLine = connectLineOf(unit);
         }
         return new HelpInfo(c.id(), c.status(), c.band(), c.askedForHelp(), unit.type(), unit.id(), trip.status(), eta,
                 hospital == null ? null : hospital.name(), hospital == null ? null : hospital.phone(),
                 hospital == null ? null : hospital.location().latitude(),
                 hospital == null ? null : hospital.location().longitude(),
                 home.latitude(), home.longitude(), unit.location().latitude(), unit.location().longitude(),
-                driverName, connectLine, clock.instant());
+                driverName, connectLine, contactLost, backup, clock.instant());
+    }
+
+    private static boolean isComing(Assignment trip) {
+        return trip.status() == AssignmentStatus.ASSIGNED || trip.status() == AssignmentStatus.EN_ROUTE;
+    }
+
+    // null while the unit is in contact
+    private HelpInfo.ContactLost contactLostOf(Assignment trip, Resource unit, boolean hasBackup) {
+        if (trip.contactLostAt().isEmpty()) {
+            return null;
+        }
+        Instant lostAt = trip.contactLostAt().get();
+        Instant now = clock.instant();
+        boolean noneFree = !hasBackup
+                && !lostAt.plus(EngineConfig.BACKUP_AFTER).plus(BACKUP_TICK_GRACE).isAfter(now);
+        Instant lastSeen = unit.lastSeenAt().orElse(null);
+        if (lastSeen == null || !lastSeen.isAfter(trip.assignedAt())) {
+            return new HelpInfo.ContactLost(HelpInfo.Kind.NEVER, lostAt, noneFree);
+        }
+        if (lastSeen.plus(EngineConfig.SIGNAL_TIMEOUT).isAfter(now)) {
+            Instant lastMoved = unit.lastMovedAt().orElse(lostAt);
+            if (lastMoved.plus(EngineConfig.STALL_TIMEOUT).isAfter(now)) {
+                return null;                                  // heard and moving again: the next tick lifts the mark
+            }
+            return new HelpInfo.ContactLost(HelpInfo.Kind.STILL, lostAt, noneFree);
+        }
+        return new HelpInfo.ContactLost(HelpInfo.Kind.SILENT, lastSeen, noneFree);
+    }
+
+    private HelpInfo.Backup backupOf(Assignment trip, Location home) {
+        Resource unit = resources.findById(trip.resourceId()).orElseThrow();
+        boolean lost = trip.contactLostAt().isPresent();
+        return new HelpInfo.Backup(unit.id(), unit.type(), trip.status(),
+                lost ? null : etaMinutes(unit.location(), home),
+                unit.location().latitude(), unit.location().longitude(),
+                firstNameOfDriver(unit), connectLineOf(unit), lost);
+    }
+
+    private static String firstNameOfDriver(Resource unit) {
+        if (unit.driver().isEmpty()) {
+            return null;
+        }
+        return unit.driver().get().name().strip().split("\\s+")[0];
+    }
+
+    // the unit's connecting line, never the driver's own phone
+    private String connectLineOf(Resource unit) {
+        Optional<UnitProfile> profile = profiles.find(unit.id());
+        return profile.isPresent() ? profile.get().connectLine() : null;
     }
 
     /**
@@ -945,6 +1002,30 @@ public class DispatchService {
      */
     public synchronized Optional<TripInfo> activeTripOf(String unitId) {
         return tx.execute(status -> assignments.findActiveByResourceId(unitId).map(a -> TripInfo.from(a)));
+    }
+
+    /**
+     * The second ambulance sent to this crew's patient, for the crew's own phone.
+     *
+     * @param unitId the crew's unit
+     * @return the backup on its way; empty unless this unit is the main one, also on its way
+     */
+    public synchronized Optional<CrewBackup> crewBackupOf(String unitId) {
+        return tx.execute(status -> {
+            Optional<Assignment> mine = assignments.findActiveByResourceId(unitId);
+            if (mine.isEmpty() || mine.get().role() != AssignmentRole.PRIMARY || !isComing(mine.get())) {
+                return Optional.empty();
+            }
+            Case c = cases.findById(mine.get().caseId()).orElseThrow();
+            for (Assignment a : assignments.findActiveByCaseId(c.id())) {
+                if (a.role() == AssignmentRole.BACKUP && isComing(a)) {
+                    Location home = c.whereIs(patients.findById(c.patientId()).orElseThrow());
+                    HelpInfo.Backup backup = backupOf(a, home);
+                    return Optional.of(new CrewBackup(backup.unitId(), backup.etaMinutes()));
+                }
+            }
+            return Optional.empty();
+        });
     }
 
     /**

@@ -16,14 +16,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * The "no contact" mark through {@link DispatchService#tick()}, on the real database.
@@ -32,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * ({@link #pass}). The checks then see the same ages they would after really waiting.
  */
 @SpringBootTest
+@AutoConfigureMockMvc
 @Import(TestDatabaseConfig.class)
 class ContactLostTest {
 
@@ -44,6 +51,9 @@ class ContactLostTest {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private MockMvc http;
 
     @BeforeEach
     void emptyTablesAndJudgeAtOnce() {
@@ -214,6 +224,156 @@ class ContactLostTest {
         } finally {
             jdbc.sql("DROP FUNCTION refuse_update() CASCADE").update();
         }
+    }
+
+    @Test
+    void thePatientSeesASilentCrewAndThenTheBackup() {
+        tripOnTheWay("p1", "u1");
+        service.reportPosition("u1", NEARBY);
+        HelpInfo help = help();
+        assertNull(help.contactLost());
+        assertNull(help.backup());
+        assertNotNull(help.etaMinutes());
+
+        pass(31);
+        service.tick();
+
+        help = help();
+        assertEquals(HelpInfo.Kind.SILENT, help.contactLost().kind());
+        assertEquals(service.findUnit("u1").orElseThrow().lastSeenAt(), help.contactLost().since());
+        assertFalse(help.contactLost().noneFree());
+        assertNull(help.etaMinutes());
+        assertEquals(NEARBY.latitude(), help.unitLatitude());
+        assertNull(help.backup());
+
+        backupFor("u2");
+
+        help = help();
+        assertEquals("u1", help.unitId());
+        assertFalse(help.contactLost().noneFree());
+        HelpInfo.Backup backup = help.backup();
+        assertEquals("u2", backup.unitId());
+        assertEquals(ResourceType.AMBULANCE_ALS, backup.unitType());
+        assertEquals(AssignmentStatus.ASSIGNED, backup.tripStatus());
+        assertNotNull(backup.etaMinutes());
+        assertEquals(NEARBY.latitude(), backup.unitLatitude());
+        assertEquals(NEARBY.longitude(), backup.unitLongitude());
+        assertFalse(backup.contactLost());
+        assertNull(help.withoutPositions().backup().unitLatitude());
+        assertNull(help.withoutPositions().backup().unitLongitude());
+        assertEquals("u2", help.withoutPositions().backup().unitId());
+        assertEquals(List.of("U1 has been sent", "U1 is on its way"), chat());
+    }
+
+    @Test
+    void withNoUnitFreeThePatientIsToldOnceTheBackupIsOverdue() {
+        silentCrew("p1", "u1");
+
+        pass(65);
+        service.tick();
+        assertFalse(help().contactLost().noneFree(), "one more tick may still send a backup");
+
+        pass(6);
+        service.tick();
+        assertTrue(help().contactLost().noneFree());
+        assertNull(help().backup());
+        assertEquals(List.of("U1 has been sent", "U1 is on its way"), chat());
+    }
+
+    @Test
+    void aCrewNeverHeardIsMarkedSinceTheMark() {
+        tripOnTheWay("p1", "u1");
+        pass(31);
+        service.tick();
+
+        HelpInfo.ContactLost lost = help().contactLost();
+        assertEquals(HelpInfo.Kind.NEVER, lost.kind());
+        assertEquals(onlyActiveTrip().contactLostAt(), lost.since());
+    }
+
+    @Test
+    void aCrewThatReportsButDoesNotMoveIsStill() {
+        tripOnTheWay("p1", "u1");
+        service.reportPosition("u1", HOME);
+        pass(121);
+        service.reportPosition("u1", HOME);
+        service.tick();
+
+        HelpInfo.ContactLost lost = help().contactLost();
+        assertEquals(HelpInfo.Kind.STILL, lost.kind());
+        assertEquals(onlyActiveTrip().contactLostAt(), lost.since());
+    }
+
+    @Test
+    void aCrewHeardAgainIsNeverShownAsStopped() {
+        silentCrew("p1", "u1");
+        assertEquals(HelpInfo.Kind.SILENT, help().contactLost().kind());
+
+        service.reportPosition("u1", HOME);                  // no tick yet: the mark may still be on the trip
+
+        assertNull(help().contactLost());
+        assertNotNull(help().etaMinutes());
+    }
+
+    @Test
+    void bothCrewsOutOfContactLeavesNoMinutesAtAll() {
+        silentCrew("p1", "u1");
+        String backupId = backupFor("u2");
+        service.acceptTrip(backupId);
+        service.reportPosition("u2", NEARBY);
+        pass(31);
+        service.tick();
+
+        HelpInfo help = help();
+        assertNull(help.etaMinutes());
+        assertTrue(help.backup().contactLost());
+        assertNull(help.backup().etaMinutes());
+        assertEquals(new CrewBackup("u2", null), service.crewBackupOf("u1").orElseThrow());
+    }
+
+    @Test
+    void aFirstCrewThatIsBackHearsOfTheBackupStillComing() {
+        silentCrew("p1", "u1");
+        backupFor("u2");
+        service.reportPosition("u1", HOME);
+        service.tick();
+
+        HelpInfo help = help();
+        assertNull(help.contactLost());
+        assertNotNull(help.etaMinutes());
+        assertEquals("u2", help.backup().unitId());
+        assertEquals(new CrewBackup("u2", help.backup().etaMinutes()), service.crewBackupOf("u1").orElseThrow());
+        assertTrue(service.crewBackupOf("u2").isEmpty(), "the backup's own crew is told nothing");
+    }
+
+    @Test
+    void aBackupThatArrivesFirstLeavesNeitherObject() {
+        silentCrew("p1", "u1");
+        String backupId = backupFor("u2");
+        service.acceptTrip(backupId);
+        service.arrive(backupId);
+        service.tick();
+
+        assertNull(help().contactLost());
+        assertNull(help().backup());
+        assertTrue(service.crewBackupOf("u1").isEmpty());
+        assertTrue(service.crewBackupOf("u2").isEmpty());
+    }
+
+    @Test
+    @WithMockUser(roles = "OPERATOR")
+    void theCrewsBackupQuestionIsAnsweredOverHttp() throws Exception {
+        silentCrew("p1", "u1");
+        backupFor("u2");
+
+        http.perform(get("/api/units/u1/backup")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.unitId").value("u2"))
+                .andExpect(jsonPath("$.etaMinutes").isNumber());
+        http.perform(get("/api/units/u2/backup")).andExpect(status().isNoContent());
+    }
+
+    private HelpInfo help() {
+        return service.helpFor("p1").orElseThrow();
     }
 
     // a new patient and unit, dispatched and accepted

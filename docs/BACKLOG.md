@@ -221,10 +221,7 @@ Ordered roughly by priority inside each group.
 - [ ] **Free units do not report while parked** (simulator, and probably real crews' phones to save battery). The
       dispatcher cannot tell a parked unit from a dead one; a heartbeat from idle units would let it skip silent
       ones (a plain "skip silent" rule was tried Dec 5 and broke the simulator).
-- [ ] **"No contact" and backup (A2, A3), what is left.** The patient is not told: their arrival time still counts from
-      the silent crew's last position, and a second ambulance is not announced (the "Second ambulance in 7 min" design
-      waits for the owner's word). A crew's own screen does not say that it is out of contact, that a backup is coming,
-      or why it was stood down. If the whole network drops, every crew on its way looks silent at once and each case
+- [ ] **"No contact" and backup (A2, A3), what is left.** A crew's own screen does not say why it was stood down. If the whole network drops, every crew on its way looks silent at once and each case
       gets a backup; many silent crews at the same moment should become one alert instead. The backup search asks for
       road times under the service's one lock, once per check while nothing is free.
 - [ ] **"Needs you now" can say too much.** Its last line says that every other case has a crew, but it also counts

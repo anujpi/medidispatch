@@ -16,6 +16,7 @@ import { PeopleMap } from './PeopleMap'
 import css from './people.module.css'
 import { KIND_NAMES, UNITS } from './readingVerdict'
 import { ShareChips } from './ShareChips'
+import { changedWords, whoIsComing } from './coming'
 
 const SHARE_WORDS: Record<keyof Sharing, string> = { location: 'Location', record: 'Medical record', insurance: 'Insurance' }
 const KEYS = ['location', 'record', 'insurance'] as const
@@ -44,6 +45,8 @@ export function PersonPage() {
   const first = p.name.split(' ')[0]
   const shared = KEYS.filter((k) => p.theyShare[k]).map((k) => SHARE_WORDS[k].toLowerCase())
   const asking = p.alarm ? p.help : null
+  const coming = asking && whoIsComing(asking)
+  const changed = asking && changedWords(asking)
 
   const save = async (next: Sharing) => {
     setMine(next)
@@ -94,13 +97,13 @@ export function PersonPage() {
           {map}
           <section role="alert" className={css.trouble}>
             <h2>{alarmTitle(p)}</h2>
-            <p>{asking.etaMinutes != null ? `Arrives in ${asking.etaMinutes} min` : 'Help is being arranged'}
+            <p>{changed ?? (asking.etaMinutes != null ? `Arrives in ${asking.etaMinutes} min` : 'Help is being arranged')}
               {!asking.askedForHelp && '. Their band raised it'}
-              {asking.driverName ? `, ${asking.driverName} is driving` : ''}</p>
+              {coming?.driverName ? `, ${coming.driverName} is driving` : ''}</p>
           </section>
           {p.phone && <a className={css.primary} href={`tel:${p.phone}`}><Phone size={18} aria-hidden="true" />Call {first}</a>}
           <div className={css.two}>
-            {asking.connectLine && <a className={css.secondary} href={`tel:${asking.connectLine}`}><Phone size={18} aria-hidden="true" />Call the crew</a>}
+            {coming?.connectLine && <a className={css.secondary} href={`tel:${coming.connectLine}`}><Phone size={18} aria-hidden="true" />Call the crew</a>}
             <Link viewTransition className={css.secondary} to="chat"><MessageCircle size={18} aria-hidden="true" />Open the chat</Link>
           </div>
           <p className={css.center}>No text messages are sent yet. If someone else should know, please call them.</p>

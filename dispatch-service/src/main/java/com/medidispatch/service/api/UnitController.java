@@ -1,5 +1,6 @@
 package com.medidispatch.service.api;
 
+import com.medidispatch.service.CrewBackup;
 import com.medidispatch.service.DispatchService;
 import com.medidispatch.service.NotFoundException;
 import com.medidispatch.service.TripInfo;
@@ -121,6 +122,24 @@ public class UnitController {
             return ResponseEntity.noContent().build();
         }
         return ResponseEntity.ok(trip.get());
+    }
+
+    /**
+     * {@code GET /api/units/{id}/backup}: was a second ambulance sent to this crew's patient? 200 with it, or 204 No
+     * Content when there is none. 404 for an unknown unit.
+     *
+     * @param id the crew's unit
+     * @return the second ambulance, or an empty 204 response
+     */
+    @PreAuthorize("@access.unit(#id)")
+    @GetMapping("/{id}/backup")
+    public ResponseEntity<CrewBackup> backup(@PathVariable String id) {
+        find(id);
+        Optional<CrewBackup> backup = service.crewBackupOf(id);
+        if (backup.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(backup.get());
     }
 
     /**

@@ -27,6 +27,7 @@ import member from '../member/member.module.css'
 import { outOfRange, signPoints, VITAL_SIGNS, type VitalSign } from '../vitals'
 import styles from './pages.module.css'
 import css from '../member/home.module.css'
+import { changedWords, ownWords, unitWord, whoIsComing } from '../member/coming'
 import { clockTime, plate } from '../labels'
 import { Plate } from '../components/Plate'
 
@@ -374,11 +375,18 @@ function CircleAlerts({ patientId, circle }: { patientId: string; circle: Person
           to={`${base}/${encodeURIComponent(p.patientId)}`}>
       <span className={css.avatar} aria-hidden="true">{initials(p.name)}</span>
       <span className={css.grow}><b>{alarmTitle(p)}</b>
-        {p.help?.etaMinutes != null ? `, ${p.help.etaMinutes} min away` : ', help is being sent'}
+        {awayPart(p.help)}
         {!p.help?.askedForHelp && '. Their band raised it'}</span>
       <span className={css.pill}>See {p.name.split(' ')[0]}</span>
     </Link>
   ))
+}
+
+/** The end of a circle alert: how far away help is, or what changed about it. */
+function awayPart(help: HelpInfo | null): string {
+  const changed = help && changedWords(help)
+  if (changed) return `, ${changed[0].toLowerCase()}${changed.slice(1)}`
+  return help?.etaMinutes != null ? `, ${help.etaMinutes} min away` : ', help is being sent'
 }
 
 /** On a laptop only: your first few people and how they are, beside the tiles (design board D1). */
@@ -422,20 +430,24 @@ function HelpStatus({ help, latest, patientId }: { help: HelpInfo; latest: Vital
     )
   }
 
-  const visit = help.unitType === 'NURSE' || help.unitType === 'DOCTOR'
-  const who = help.unitType === 'NURSE' ? 'nurse' : help.unitType === 'DOCTOR' ? 'doctor' : 'ambulance'
-  const minutes = help.etaMinutes
+  const next = whoIsComing(help)
+  const changed = ownWords(help)
+  const visit = next.unitType === 'NURSE' || next.unitType === 'DOCTOR'
+  const who = unitWord(next.unitType).toLowerCase()
+  const minutes = next.etaMinutes
   let title = 'We are finding help for you'
   if (toHospital) {
     title = minutes != null ? `${minutes} min to hospital` : 'On the way to hospital'
   } else if (trip === 'ARRIVED') {
     title = visit ? `Your ${who} is here` : helperWords(help.unitType ?? undefined).here
+  } else if (changed) {
+    title = changed
   } else if (trip) {
     title = minutes != null ? `${who[0].toUpperCase()}${who.slice(1)} in ${minutes} min` : helperWords(help.unitType ?? undefined).coming
   }
-  const unit = help.unitId ? <Plate id={help.unitId} size="sm" label={`Unit ${plate(help.unitId)}`} /> : null
+  const unit = next.unitId ? <Plate id={next.unitId} size="sm" label={`Unit ${plate(next.unitId)}`} /> : null
   const detail = toHospital ? <>{help.hospitalName}{help.hospitalName && unit && ', with '}{unit}</>
-    : help.driverName ? <>{help.driverName} is driving, {unit}</> : unit
+    : next.driverName ? <>{next.driverName} is driving, {unit}</> : unit
   const open = toHospital ? 'See the ride' : trip === 'ARRIVED' ? (visit ? `See your ${who}` : 'Open') : 'See who is coming'
   const call = <Call108 />
 
@@ -444,7 +456,7 @@ function HelpStatus({ help, latest, patientId }: { help: HelpInfo; latest: Vital
     const one = off.length === 1 ? off[0] : null
     const sign = one ? `${SIGN_WORD[one.key][0].toUpperCase()}${SIGN_WORD[one.key].slice(1)} is ${one.number(latest!)! < one.low ? 'low' : 'high'}. ` : ''
     const coming = trip === 'ARRIVED' ? `Your ${who} is here` : toHospital ? title
-      : `A ${who} is on the way${minutes != null ? `, ${minutes} min` : ''}`
+      : changed ?? `A ${who} is on the way${minutes != null ? `, ${minutes} min` : ''}`
     return (
       <section className={css.watch} aria-labelledby="help-title">
         <div className={css.watchTop}>

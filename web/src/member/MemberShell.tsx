@@ -9,6 +9,7 @@ import css from './member.module.css'
 import { FROM_HOLD } from './emergency'
 import { HoldConfirm } from './HoldButton'
 import { HOLD_MS, useHold } from './useHold'
+import { ownWords, unitWord, whoIsComing } from './coming'
 
 /** a press that moves this far sideways becomes a drag across the bar */
 const DRAG_PX = 6
@@ -124,11 +125,12 @@ function LiveBar({ patientId }: { patientId: string }) {
   const { data: help } = usePolling(`${patientId}:livebar`, () => helpOrNone(patientId), 5_000)
   const trip = help?.tripStatus
   if (!help || (!trip && !help.askedForHelp)) return null
-  const visit = help.unitType === 'NURSE' || help.unitType === 'DOCTOR'
-  const who = help.unitType === 'NURSE' ? 'Nurse' : help.unitType === 'DOCTOR' ? 'Doctor' : 'Ambulance'
-  const eta = help.etaMinutes
-  const words = !trip ? 'Help is being arranged' : trip === 'TRANSPORTING' ? (eta != null ? `${eta} min to hospital` : 'On the way to hospital')
-    : trip === 'ARRIVED' ? `Your ${who.toLowerCase()} is here` : eta != null ? `${who} in ${eta} min` : `${who} on the way`
+  const coming = whoIsComing(help)
+  const visit = coming.unitType === 'NURSE' || coming.unitType === 'DOCTOR'
+  const who = unitWord(coming.unitType)
+  const eta = coming.etaMinutes
+  const words = ownWords(help) ?? (!trip ? 'Help is being arranged' : trip === 'TRANSPORTING' ? (eta != null ? `${eta} min to hospital` : 'On the way to hospital')
+    : trip === 'ARRIVED' ? `Your ${who.toLowerCase()} is here` : eta != null ? `${who} in ${eta} min` : `${who} on the way`)
   return (
     <Link viewTransition className={visit ? `${css.liveBar} ${css.liveCalm}` : css.liveBar} to={`/patient/${encodeURIComponent(patientId)}/help`}>
       <Ambulance size={22} aria-hidden="true" /><span>{words}</span><b>Open map</b>

@@ -681,7 +681,7 @@ describe('the patient page', () => {
   const HELP: HelpInfo = { caseId: 'c-critical', status: 'RESPONDING', band: 'CRITICAL', askedForHelp: false,
     unitType: 'AMBULANCE_ALS', unitId: 'als-1', tripStatus: 'EN_ROUTE', etaMinutes: 6, hospitalName: null, hospitalPhone: null, hospitalLatitude: null, hospitalLongitude: null,
     patientLatitude: 12.93, patientLongitude: 77.62, unitLatitude: 12.95, unitLongitude: 77.6, driverName: 'Suresh',
-    connectLine: '+91 80 4700 2031', at: '2026-12-04T10:00:00Z' }
+    connectLine: '+91 80 4700 2031', contactLost: null, backup: null, at: '2026-12-04T10:00:00Z' }
 
   function answering(help: HelpInfo | null) {
     vi.stubGlobal('fetch', fakeFetch({
@@ -699,6 +699,16 @@ describe('the patient page', () => {
     expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening), Asha$/ })).toBeInTheDocument()
     expect(screen.getAllByText(/^(Low|High)$/).length).toBeGreaterThan(0)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('Home says the second ambulance is coming when contact with the first is lost', async () => {
+    answering({ ...HELP, etaMinutes: null, contactLost: { kind: 'SILENT', since: '2026-12-04T09:58:00Z', noneFree: false },
+      backup: { unitId: 'als-7', unitType: 'AMBULANCE_ALS', tripStatus: 'EN_ROUTE', etaMinutes: 7, unitLatitude: 12.91,
+        unitLongitude: 77.63, driverName: 'Ravi', connectLine: '+91 7', contactLost: false } })
+
+    expect(await screen.findByRole('heading', { name: 'Second ambulance in 7 min' })).toBeInTheDocument()
+    expect(screen.getByText(/Ravi is driving/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Unit ALS-7' })).toBeInTheDocument()
   })
 
   it('names the signs that are off, breathing too, and marks the oxygen tile low', async () => {

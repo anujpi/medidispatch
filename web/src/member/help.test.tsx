@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, saveSession } from '../api/auth'
-import type { HelpInfo } from '../api/types'
+import type { BackupUnit, HelpInfo } from '../api/types'
 import { AppRoutes } from '../routes'
 import { FakeEventSource, fakeFetch } from '../test/fakes'
 import { COUNTDOWN_SECONDS } from './CountdownPage'
@@ -16,7 +16,7 @@ const ME = { id: 'm-1', latitude: 12.93, longitude: 77.62, name: 'Asha Rao', age
 const COMING: HelpInfo = { caseId: 'c-1', status: 'RESPONDING', band: 'HIGH', askedForHelp: true,
   unitType: 'AMBULANCE_BLS', unitId: 'bls-3', tripStatus: 'EN_ROUTE', etaMinutes: 6, hospitalName: null, hospitalPhone: null, hospitalLatitude: null, hospitalLongitude: null,
   patientLatitude: 12.93, patientLongitude: 77.62, unitLatitude: 12.95, unitLongitude: 77.6, driverName: 'Suresh',
-  connectLine: '+91 80 4700 2031', at: '2026-12-05T20:00:00Z' }
+  connectLine: '+91 80 4700 2031', contactLost: null, backup: null, at: '2026-12-05T20:00:00Z' }
 
 function openAt(path: string) {
   return render(<MemoryRouter initialEntries={[{ pathname: path, state: FROM_HOLD }]}><AppRoutes /></MemoryRouter>)
@@ -260,6 +260,121 @@ describe('help is coming', () => {
 
     expect(await screen.findByRole('heading', { name: 'The crew is with you' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: "I'm all right, cancel help" })).not.toBeInTheDocument()
+  })
+})
+
+describe('contact with the crew is lost', () => {
+  beforeEach(() => {
+    clearSession()
+    FakeEventSource.install()
+    saveSession(PATIENT)
+  })
+
+  const second: BackupUnit = { unitId: 'als-7', unitType: 'AMBULANCE_ALS', tripStatus: 'EN_ROUTE', etaMinutes: 7,
+    unitLatitude: 12.91, unitLongitude: 77.63, driverName: 'Suresh', connectLine: '+91 80 4700 7007', contactLost: false }
+  const lost = (kind: 'SILENT' | 'NEVER' | 'STILL', noneFree = false, backup: BackupUnit | null = null): HelpInfo => ({
+    ...COMING, unitType: 'AMBULANCE_ALS', unitId: 'als-3', etaMinutes: null, driverName: 'Ravi', backup,
+    contactLost: { kind, since: '2026-12-05T07:51:00Z', noneFree } })
+  const show = (help: HelpInfo) => {
+    vi.stubGlobal('fetch', fakeFetch({ '/api/patients/m-1': [200, ME], '/api/patients/m-1/help': [200, help] }))
+    openAt('/patient/m-1/help')
+  }
+  const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+  const one108 = (name: 'Call 108' | 'Call 108 now') => {
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', 'tel:108')
+    expect(screen.queryByRole('link', { name: name === 'Call 108' ? 'Call 108 now' : 'Call 108' })).toBeNull()
+  }
+
+  it('case 1: the second ambulance, with its driver and plate, and a row for the first', async () => {
+    show(lost('SILENT', false, second))
+    expect(await heading('Second ambulance in 7 min')).toBeInTheDocument()
+    expect(screen.getByText('We lost contact with the first crew. They may still arrive. Whoever reaches you first will look after you.'))
+      .toBeInTheDocument()
+    expect(screen.getByText('First ambulance, ALS-3: no contact since 13:21')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 80 4700 7007')
+    expect(screen.getByLabelText('Unit als-7')).toHaveTextContent('ALS-7')
+    expect(screen.queryByLabelText('Unit als-3')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Second ambulance on the way\. We lost contact/)
+    expect(screen.getByRole('img', { name: 'Map: your help is on its way to you, and where the crew was last seen' }))
+      .toBeInTheDocument()
+    expect(screen.getByText('First crew, last seen')).toBeInTheDocument()
+    one108('Call 108')
+    fireEvent.click(screen.getByRole('button', { name: "I'm all right, cancel help" }))
+    expect(screen.getByText('If you cancel, both ambulances turn back.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Cancel both ambulances?' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['NEVER', "We can't see where the first crew is.", 'First ambulance, ALS-3: no position from it'],
+    ['STILL', 'The first crew has stopped on the way.', 'First ambulance, ALS-3: stopped, since 13:21'],
+  ] as const)('case 1, %s', async (kind, first, row) => {
+    show(lost(kind, false, { ...second, etaMinutes: null }))
+    expect(await heading('Second ambulance on the way')).toBeInTheDocument()
+    expect(screen.getByText(`${first} They may still arrive. Whoever reaches you first will look after you.`)).toBeInTheDocument()
+    expect(screen.getByText(row)).toBeInTheDocument()
+  })
+
+  it('case 2: both out of contact: 108 now, a row each, and no driver to call', async () => {
+    show(lost('SILENT', false, { ...second, contactLost: true, etaMinutes: null }))
+    expect(await heading('We lost contact with both ambulances')).toBeInTheDocument()
+    expect(screen.getByText('They may still arrive. The control room knows.')).toBeInTheDocument()
+    expect(screen.getByText('Call 108 now. Do not wait for us.')).toBeInTheDocument()
+    expect(screen.getByText('ALS-3: no contact since 13:21')).toBeInTheDocument()
+    expect(screen.getByText('ALS-7: no contact')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /the driver/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Message the control room' })).toHaveAttribute('href', '/patient/m-1/help/chat')
+    one108('Call 108 now')
+  })
+
+  it.each([
+    ['SILENT', 'We lost contact with your ambulance', 'ALS-3: no contact since 13:21'],
+    ['NEVER', "We can't see your ambulance", 'ALS-3: no position from it'],
+    ['STILL', 'Your ambulance has stopped on the way', 'ALS-3: stopped, since 13:21'],
+  ] as const)('case 3, %s: no second one free, so 108 now', async (kind, title, row) => {
+    show(lost(kind, true))
+    expect(await heading(title)).toBeInTheDocument()
+    expect(screen.getByText('No second ambulance is free yet. We keep looking. The first crew may still arrive.')).toBeInTheDocument()
+    expect(screen.getByText('Call 108 now. Do not wait for us.')).toBeInTheDocument()
+    expect(screen.getByText(row)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Unit als-3')).toBeNull()
+    one108('Call 108 now')
+  })
+
+  it.each([
+    ['SILENT', 'We have not heard from the crew since 13:21.'],
+    ['NEVER', "We can't see where the crew is yet."],
+    ['STILL', 'The crew has stopped on the way.'],
+  ] as const)('case 4, %s: the first minute stays calm', async (kind, said) => {
+    show(lost(kind))
+    expect(await heading('Ambulance on the way')).toBeInTheDocument()
+    expect(screen.getByText(`${said} If that goes on, we send a second ambulance.`)).toBeInTheDocument()
+    expect(screen.queryByText(/Do not wait for us/)).toBeNull()
+    one108('Call 108')
+  })
+
+  it('case 5: the first crew is back, and the second is said to be coming too', async () => {
+    show({ ...COMING, backup: second })
+    expect(await heading('Ambulance in 6 min')).toBeInTheDocument()
+    expect(screen.getByText('A second ambulance, ALS-7, is also on its way, 7 min')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 80 4700 2031')
+    one108('Call 108')
+  })
+
+  it('the live bar and the chat say the same', async () => {
+    show(lost('SILENT', false, second))
+    await heading('Second ambulance in 7 min')
+    cleanup()
+    openAt('/patient/m-1/settings')
+    expect(await screen.findByRole('link', { name: /Second ambulance in 7 min.*Open map/ })).toBeInTheDocument()
+    cleanup()
+    openAt('/patient/m-1/help/chat')
+    expect(await screen.findByText('Second ambulance 7 min away')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call Suresh, the driver' })).toHaveAttribute('href', 'tel:+91 80 4700 7007')
+    cleanup()
+    show(lost('SILENT', true))
+    cleanup()
+    openAt('/patient/m-1/settings')
+    expect(await screen.findByRole('link', { name: /No contact with the ambulance.*Open map/ })).toBeInTheDocument()
   })
 })
 

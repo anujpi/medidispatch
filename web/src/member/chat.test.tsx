@@ -13,7 +13,7 @@ const PATIENT = { token: 'pat', role: 'PATIENT', facilityId: null, unitId: null,
   expiresAt: '2999-01-01T00:00:00Z' } as const
 const HELP = { caseId: 'c-1', status: 'RESPONDING', band: 'HIGH', askedForHelp: true, unitType: 'AMBULANCE_ALS',
   unitId: 'als-3', tripStatus: 'EN_ROUTE', etaMinutes: 6, driverName: 'Suresh', connectLine: '+91 80 4700 2031',
-  patientLatitude: 12.93, patientLongitude: 77.62, at: '2026-12-06T02:04:00Z' } as HelpInfo
+  contactLost: null, backup: null, patientLatitude: 12.93, patientLongitude: 77.62, at: '2026-12-06T02:04:00Z' } as HelpInfo
 const SENT: ChatMessage = { seq: 1, at: '2026-12-06T02:04:00Z', kind: 'EVENT', name: 'MediDispatch', role: 'SYSTEM',
   mine: false, urgent: false, text: 'ALS-3 has been sent' }
 const SURESH: ChatMessage = { seq: 2, at: '2026-12-06T02:05:00Z', kind: 'TEXT', name: 'Suresh, driver', role: 'CREW',

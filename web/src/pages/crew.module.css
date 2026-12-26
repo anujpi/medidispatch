@@ -101,6 +101,11 @@
 .net { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: var(--r-card); background: var(--high-soft); box-shadow: inset 0 0 0 1px var(--high); }
 .net > svg { flex: none; color: var(--high); }
 
+/* a second unit was sent to this call */
+.second { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: var(--r-card); background: var(--road-soft); box-shadow: inset 0 0 0 1px var(--road); }
+.second > svg { flex: none; color: var(--road); }
+.alsoLine { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs-2); }
+
 .chat { height: min(560px, 70dvh); overflow: hidden; border-radius: var(--r-card); }
 
 .skeleton { display: block; border-radius: var(--r-card); background: var(--raised); animation: breathe 1.2s ease-in-out infinite alternate; }

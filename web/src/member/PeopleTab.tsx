@@ -16,6 +16,7 @@ import { useBinduState } from './useBinduState'
 import member from './member.module.css'
 import { PeopleMap } from './PeopleMap'
 import css from './people.module.css'
+import { changedWords, unitWord } from './coming'
 
 /**
  * My people (design boards People, PeopleEmpty, PeopleWaiting): anyone asking for help in red on top, the people who
@@ -140,9 +141,10 @@ export function PeopleTab() {
 }
 
 function comingWords(p: Person): string {
-  const eta = p.help?.etaMinutes
+  if (!p.help) return 'Help is being arranged'
+  const changed = changedWords(p.help)
+  if (changed) return changed
+  const eta = p.help.etaMinutes
   if (eta == null) return 'Help is being arranged'
-  const type = p.help?.unitType
-  const who = type === 'NURSE' ? 'Nurse' : type === 'DOCTOR' ? 'Doctor' : 'Ambulance'
-  return `${who} ${eta} min away`
+  return `${unitWord(p.help.unitType)} ${eta} min away`
 }

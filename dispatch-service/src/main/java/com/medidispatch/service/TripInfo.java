@@ -23,7 +23,7 @@ import java.util.Set;
  * @param needs      what the crew said the patient needs when transport started; empty before that
  * @param statusSince   when the trip took its current status
  * @param contactLostAt since when the unit has been out of contact ("no contact"), or {@code null} while it is in
- *                      contact. For the control room: never show it to the patient
+ *                      contact. The patient sees it on the help screen, not in the case chat
  */
 public record TripInfo(String id, String caseId, String unitId, AssignmentRole role, AssignmentStatus status,
                        Instant assignedAt, String hospitalId, Set<Capability> needs, Instant statusSince,

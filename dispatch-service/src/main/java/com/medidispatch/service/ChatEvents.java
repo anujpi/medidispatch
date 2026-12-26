@@ -55,7 +55,7 @@ public class ChatEvents implements EventPublisher {
                 .update();
     }
 
-    // a backup is only sent because contact was lost, which the patient is not told
+    // a backup is only sent because contact was lost, which the help screen says and the chat does not
     private boolean isBackup(String tripId) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM assignments WHERE id = ? AND role = 'BACKUP')")
                 .param(tripId)

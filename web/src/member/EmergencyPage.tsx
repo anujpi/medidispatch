@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, CircleCheck, Hospital, Loader, MessageCircle, Phone, TriangleAlert } from 'lucide-react'
+import { ChevronLeft, CircleCheck, Hospital, Loader, MessageCircle, Phone, TriangleAlert, WifiOff } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { thread } from '../api/chat'
 import { ApiError, getJson } from '../api/client'
@@ -8,6 +8,7 @@ import type { CaseInfo, HelpInfo, PatientInfo, ResourceType } from '../api/types
 import { usePolling } from '../api/usePolling'
 import { Bindu, type BinduPose } from '../components/bindu/Bindu'
 import { BottomSheet } from './BottomSheet'
+import { alsoComing, caseWords, crewLastSeen, unitWord, whoIsComing } from './coming'
 import { EMERGENCY_NUMBER, FROM_HOLD } from './emergency'
 import { Emergency108 } from './Emergency108'
 import { helperWords } from './helperWords'
@@ -119,22 +120,30 @@ export function EmergencyPage() {
   const toHospital = trip === 'TRANSPORTING'
   const stage = here ? 2 : trip ? 1 : 0
   const stages = [help.askedForHelp ? 'Asked' : 'Noticed', 'On its way', 'Here']
-  const eta = help.etaMinutes
+  // who is coming: the second unit when contact with the first is lost
+  const who = whoIsComing(help)
+  const words = caseWords(help)
+  const also = alsoComing(help)
+  const lost = who.state === 'bothLost' || who.state === 'noneFree'
+  const eta = who.etaMinutes
   // before a unit is sent the band says what will be: a nurse for MEDIUM, else an ambulance
   const what = unitWord(help.unitType ?? (help.band === 'MEDIUM' ? 'NURSE' : null))
-  const nurse = help.unitType === 'NURSE' || help.unitType === 'DOCTOR'
+  const nurse = who.unitType === 'NURSE' || who.unitType === 'DOCTOR'
   const watching = !trip && !help.askedForHelp && (help.status === 'MONITORING' || help.status === 'STABILISED')
   const waited = !trip && opened?.id === help.caseId ? Date.parse(help.at) - Date.parse(opened.at) : 0
   const lingering = !watching && waited >= LINGER_MS
   // the phone is the unit's connecting line, never the driver's own number
-  const driver = help.driverName && help.connectLine ? { name: help.driverName, phone: help.connectLine } : null
+  const driver = who.driverName && who.connectLine ? { name: who.driverName, phone: who.connectLine } : null
+  const call108Now = lingering || !!words?.callNow
   const contact = me.emergencyContact
   const first = contact?.name.split(' ')[0]
   const canCancel = !here && !toHospital
-  const unitAt: [number, number] | null = help.unitLatitude != null && help.unitLongitude != null
-    ? [help.unitLatitude, help.unitLongitude] : null
+  const unitAt: [number, number] | null = who.unitLatitude != null && who.unitLongitude != null
+    ? [who.unitLatitude, who.unitLongitude] : null
 
-  const title = here ? helperWords(help.unitType ?? undefined).here
+  const title = words ? (words.minutes == null ? words.title
+    : <>{words.title} in <span className={css.bigSecond}>{words.minutes} min</span></>)
+    : here ? helperWords(help.unitType ?? undefined).here
     : toHospital ? (
       <>
         {eta != null && <><span className={css.big}>{eta} min</span>{' '}</>}
@@ -145,8 +154,9 @@ export function EmergencyPage() {
       : watching ? "We're keeping an eye on you"
         : lingering ? `No ${what.toLowerCase()} free yet. Call ${EMERGENCY_NUMBER} now`
           : `Finding the nearest ${what.toLowerCase()}`
-  const tips = tipsFor(trip, driver?.name)
-  const line = watching ? 'No one has been sent.'
+  // a crew out of contact is not "getting ready to leave": the tips for a unit on its way
+  const tips = tipsFor(who.state === 'usual' || who.state === 'second' ? who.tripStatus : 'EN_ROUTE', driver?.name)
+  const line = words ? words.line : watching ? 'No one has been sent.'
     : lingering ? 'We keep looking while you call.'
       : here ? "Let them in if you can. If you can't get up, send a message."
         : toHospital ? tips[0]
@@ -177,6 +187,7 @@ export function EmergencyPage() {
   return (
     <main className={css.track} data-searching={(!trip && !watching) || undefined}>
       <HelpMap home={[help.patientLatitude, help.patientLongitude]} unit={coming || toHospital ? unitAt : null}
+               unitId={who.unitId} lastSeen={crewLastSeen(help)}
                hospital={help.hospitalLatitude != null && help.hospitalLongitude != null
                  ? [help.hospitalLatitude, help.hospitalLongitude] : null}
                riding={toHospital} minutes={coming || toHospital ? eta : null} glideMs={REFRESH_MS} />
@@ -188,21 +199,29 @@ export function EmergencyPage() {
           {sent && !trip && <p className={css.sent} role="status"><CircleCheck size={18} aria-hidden="true" />Help has been sent</p>}
           <h1>{title}</h1>
           <p className={css.tips}>{line}</p>
+          {words?.callNow && <p className={css.callNow}>Call {EMERGENCY_NUMBER} now. Do not wait for us.</p>}
+          {/* read out when the case changes; the minutes are left out so a poll does not repeat it */}
+          <p className={css.hidden} role="status">{words?.spoken ?? also?.spoken ?? ''}</p>
           {waited > 0 && !watching && <p className={css.waited}>{help.askedForHelp ? 'Asked' : 'Noticed'} {clock(waited)} ago</p>}
           {error && <p role="alert" className={css.problem}>We can't reach the service, so this may be out of date.</p>}
         </div>
       )} middle={(
         <div className={css.sheetBody}>
-          {(driver || help.unitId) && (
+          {!lost && (driver || who.unitId) && (
             <div className={css.crew}>
-              <span className={css.avatar} aria-hidden="true">{(driver?.name ?? what)[0]}</span>
+              <span className={css.avatar} aria-hidden="true">{(driver?.name ?? unitWord(who.unitType))[0]}</span>
               <div className={css.who}>
-                <b>{driver ? `${driver.name} is ${nurse ? `your ${what.toLowerCase()}` : 'driving'}` : `Your ${what.toLowerCase()}`}</b>
-                <span>{unitKind(help.unitType)}</span>
+                <b>{driver ? `${driver.name} is ${nurse ? `your ${unitWord(who.unitType).toLowerCase()}` : 'driving'}`
+                  : `Your ${unitWord(who.unitType).toLowerCase()}`}</b>
+                <span>{unitKind(who.unitType)}</span>
               </div>
-              {help.unitId && <b className={css.plate} aria-label={`Unit ${help.unitId}`}>{plate(help.unitId)}</b>}
+              {who.unitId && <b className={css.plate} aria-label={`Unit ${who.unitId}`}>{plate(who.unitId)}</b>}
             </div>
           )}
+          {words?.rows.map((r) => (
+            <p key={r} className={css.lostRow}><WifiOff size={18} aria-hidden="true" />{r}</p>
+          ))}
+          {also && <p className={css.alsoRow}>{also.row}</p>}
 
           {!toHospital && !watching && (
             <div>
@@ -225,7 +244,7 @@ export function EmergencyPage() {
           )}
           {toHospital && contactRow}
 
-          {lingering && (
+          {call108Now && (
             <a className={css.redBtn} href={call108}><Phone size={20} aria-hidden="true" />Call {EMERGENCY_NUMBER} now</a>
           )}
           {nurse && !toHospital && (
@@ -248,7 +267,7 @@ export function EmergencyPage() {
               </a>
             )}
             <Link viewTransition className={css.quiet} to={`${home}/help/chat`}>
-              <MessageCircle size={20} aria-hidden="true" />Message
+              <MessageCircle size={20} aria-hidden="true" />{lost ? 'Message the control room' : 'Message'}
             </Link>
             {help.hospitalPhone && !driver && (
               <a className={css.quiet} href={`tel:${help.hospitalPhone}`} aria-label={`Call ${help.hospitalName ?? 'the hospital'}`}>
@@ -256,7 +275,7 @@ export function EmergencyPage() {
               </a>
             )}
           </div>
-          {!toHospital && !here && !lingering && (
+          {!toHospital && !here && !call108Now && (
             <a className={css.outlineBtn} href={call108}><Phone size={20} aria-hidden="true" />Call {EMERGENCY_NUMBER}</a>
           )}
 
@@ -282,9 +301,10 @@ export function EmergencyPage() {
       {canCancel && asking && (
         <Modal label="Cancel help?" className={css.cancelSheet} onClose={() => setAsking(false)}>
           <div className={css.sheetBody}>
-            <h2>{trip ? `Cancel the ${what.toLowerCase()}?` : 'Cancel help?'}</h2>
+            <h2>{help.backup ? `Cancel both ${what.toLowerCase()}s?` : trip ? `Cancel the ${what.toLowerCase()}?` : 'Cancel help?'}</h2>
             <p>
               {!trip ? 'No one will be sent.'
+                : help.backup ? `If you cancel, both ${what.toLowerCase()}s turn back.`
                 : driver && eta != null ? `${driver.name} is ${eta} minutes away. If you cancel, they turn back.`
                   : `If you cancel, the ${what.toLowerCase()} turns back.`}
             </p>
@@ -332,12 +352,6 @@ function tipsFor(trip: HelpInfo['tripStatus'], driver: string | undefined): stri
   if (trip === 'ARRIVED') return ['Let the crew in', 'Tell them how you feel and what you take']
   if (trip === 'TRANSPORTING') return ['Keep your ID and medicines with you', 'The hospital knows you are coming']
   return ['Stay where you are', phone]
-}
-
-function unitWord(type: ResourceType | null): string {
-  if (type === 'NURSE') return 'Nurse'
-  if (type === 'DOCTOR') return 'Doctor'
-  return 'Ambulance'
 }
 
 function unitKind(type: ResourceType | null): string {

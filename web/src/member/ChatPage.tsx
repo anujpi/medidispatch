@@ -5,6 +5,7 @@ import { person } from '../api/people'
 import { usePolling } from '../api/usePolling'
 import { ChatPanel } from '../components/ChatPanel'
 import { Emergency108 } from './Emergency108'
+import { changedWords, whoIsComing } from './coming'
 import css from './help.module.css'
 
 const SHORT: Record<string, string> = {
@@ -39,9 +40,10 @@ export function ChatPage() {
     )
   }
   const nurse = help.unitType === 'NURSE' || help.unitType === 'DOCTOR'
-  const word = help.unitType ? SHORT[help.unitType] : null
-  const away = help.etaMinutes != null && word
-    ? `${word[0].toUpperCase()}${word.slice(1)} ${help.etaMinutes} min away` : 'Crew, your people and the control room'
+  const coming = whoIsComing(help)
+  const word = coming.unitType ? SHORT[coming.unitType] : null
+  const away = changedWords(help) ?? (coming.etaMinutes != null && word
+    ? `${word[0].toUpperCase()}${word.slice(1)} ${coming.etaMinutes} min away` : 'Crew, your people and the control room')
   return (
     <div className={css.chatPage}>
       <Emergency108 />
@@ -56,10 +58,10 @@ export function ChatPage() {
             <h1>{personId ? `${data?.name}'s help team` : 'Your help team'}</h1>
             <span>{away}</span>
           </div>
-          {help.connectLine && (
-            <a className={css.chatCall} href={`tel:${help.connectLine}`}
-               aria-label={`Call ${help.driverName ?? 'the driver'}, the driver`}>
-              <Phone size={20} aria-hidden="true" />Call {help.driverName ?? 'the driver'}
+          {coming.connectLine && (
+            <a className={css.chatCall} href={`tel:${coming.connectLine}`}
+               aria-label={`Call ${coming.driverName ?? 'the driver'}, the driver`}>
+              <Phone size={20} aria-hidden="true" />Call {coming.driverName ?? 'the driver'}
             </a>
           )}
         </header>

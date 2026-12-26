@@ -416,8 +416,38 @@
 .statusBlock { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px; }
 .statusBlock h1 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.3; }
 .big { font-size: 44px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+/* "Second ambulance in 12 min" stays on one line on a phone */
+.bigSecond { font-size: 32px; font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tips { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
 .waited { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* contact lost: the call to 108, the unit we cannot reach, and a second one also coming */
+.callNow { margin: 4px 0 0; font-size: 17px; font-weight: 700; }
+.lostRow, .alsoRow { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.lostRow { display: flex; align-items: center; gap: 12px; }
+.lostRow svg { flex: none; color: var(--high); }
+
+/* where a crew out of contact was last heard from: still and dashed, never a vehicle */
+.mapLast span {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  border: 2px dashed var(--high);
+  background: var(--surface);
+}
+.mapLast span::before { content: ''; position: absolute; inset: -22px; border: 2px dashed var(--high); border-radius: 50%; }
+.mapLastLabel {
+  padding: 5px 8px;
+  border: 2px dashed var(--high);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-1);
+  font: 700 13px/1 Inter, system-ui, sans-serif;
+}
+.map .mapLastLabel::before { display: none; }
 
 .sheetBody { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
 

@@ -255,6 +255,21 @@ class AccessTest {
     }
 
     @Test
+    void onlyTheUnitsOwnCrewAndTheControlRoomAskAboutItsBackup() throws Exception {
+        City c = city();
+        String crew = token(Role.CREW, null, c.u1());
+
+        // no backup was sent: nothing to say
+        as(crew, get("/api/units/" + c.u1() + "/backup"), null).andExpect(status().isNoContent());
+        as(token(Role.OPERATOR, null, null), get("/api/units/" + c.u1() + "/backup"), null)
+                .andExpect(status().isNoContent());
+        as(token(Role.OPERATOR, null, null), get("/api/units/nope/backup"), null).andExpect(status().isNotFound());
+        refused(as(crew, get("/api/units/" + c.u2() + "/backup"), null), "NOT_YOUR_UNIT");
+        refused(as(token(Role.HOSPITAL, c.h1(), null), get("/api/units/" + c.u1() + "/backup"), null),
+                "NOT_YOUR_UNIT");
+    }
+
+    @Test
     void theControlRoomsJobsAreTheControlRooms() throws Exception {
         City c = city();
         String hospital = token(Role.HOSPITAL, c.h1(), null);

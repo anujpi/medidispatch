@@ -13,8 +13,13 @@ const UNIT = `<svg viewBox="0 0 40 22" width="40" height="22" aria-hidden="true"
   <rect x="3" y="9" width="24" height="4" fill="#d13438"/>
   <path d="M14 6v10M9 11h10" stroke="#d13438" stroke-width="3"/></svg>`
 const HOSPITAL = '<span>H</span>'
+const LAST = '<span></span>'
 /** the bottom sheet (at its middle height) and the 108 chip over it cover this much of the map; the view is framed above */
 const UNDER_SHEET = 500
+/** the same while a second unit is coming: the sheet says more, and the label under the first crew's mark needs room */
+const UNDER_TALL_SHEET = 610
+/** on a short phone the view keeps at least this much height, or Leaflet has nothing to fit into */
+const MIN_VIEW = 80
 /** under this many degrees of latitude (about 2 m) a move is GPS noise: the ambulance keeps its heading */
 const NOISE = 0.00002
 
@@ -25,6 +30,8 @@ const openFraming = { paddingTopLeft: L.point(30, 50), paddingBottomRight: L.poi
 interface Parts {
   you: L.Marker
   unit: L.Marker | null
+  unitId: string | null
+  last: L.Marker | null
   hospital: L.Marker | null
   line: L.Polyline | null
   leg: Leg | null
@@ -42,11 +49,13 @@ const minutesBox = (minutes: number | null, fallback: string) =>
  * destination hospital shows with the minutes, the road goes there, and your dot rides along in the ambulance.
  * Each new position is glided to over {@code glideMs} (the time until the next one), so it never stands still or
  * jumps, and the view follows it. With reduced motion it jumps. With {@code crew} it is the crew's small map: the dot
- * is "Patient", and there is no sheet over it to frame around.
+ * is "Patient", and there is no sheet over it to frame around. {@code unitId} says which unit is moving, so a change
+ * of unit starts a new marker instead of gliding the old one across. {@code lastSeen} is where a crew out of contact
+ * was last heard from: a still, dashed mark.
  */
-export function HelpMap({ home, unit, hospital, riding, minutes, glideMs, crew }: {
-  home: LatLon; unit: LatLon | null; hospital: LatLon | null; riding: boolean; minutes: number | null; glideMs: number
-  crew?: boolean
+export function HelpMap({ home, unit, unitId = null, lastSeen = null, hospital, riding, minutes, glideMs, crew }: {
+  home: LatLon; unit: LatLon | null; unitId?: string | null; lastSeen?: { at: LatLon; label: string } | null
+  hospital: LatLon | null; riding: boolean; minutes: number | null; glideMs: number; crew?: boolean
 }) {
   const who = crew ? 'Patient' : 'You'
   const framing = crew ? openFraming : sheetFraming
@@ -66,7 +75,7 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs, crew }
     // the page around the map changes size (rotating the phone, the keyboard): Leaflet must measure again
     const resized = new ResizeObserver(() => m.invalidateSize())
     resized.observe(box.current!)
-    parts.current = { you, unit: null, hospital: null, line: null, leg: null, goal: '', glide: 0 }
+    parts.current = { you, unit: null, unitId: null, last: null, hospital: null, line: null, leg: null, goal: '', glide: 0 }
     return () => {
       cancelAnimationFrame(parts.current?.glide ?? 0)
       resized.disconnect()
@@ -103,8 +112,28 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs, crew }
       p.hospital = null
     }
 
+    p.last?.remove()
+    p.last = null
+    if (lastSeen) {
+      p.last = L.marker(lastSeen.at, { icon: L.divIcon({ className: css.mapLast, html: LAST, iconSize: [20, 20] }),
+        keyboard: false, title: lastSeen.label }).addTo(m)
+      p.last.bindTooltip(lastSeen.label,
+        { permanent: true, direction: 'bottom', offset: [0, 30], className: css.mapLastLabel, opacity: 1 })
+    }
+    const seen = lastSeen ? [lastSeen.at] : []
+
     const goal: LatLon = riding && hospital ? hospital : home
     if (!riding) p.you.setLatLng(home)
+    // another unit than before: its marker and road start afresh
+    if (p.unit && p.unitId !== unitId) {
+      p.unit.remove()
+      p.line?.remove()
+      p.unit = null
+      p.line = null
+      p.leg = null
+      p.goal = ''
+    }
+    p.unitId = unitId
     if (!unit) {
       p.unit?.remove()
       p.line?.remove()
@@ -112,7 +141,7 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs, crew }
       p.line = null
       p.leg = null
       p.goal = ''
-      m.fitBounds(L.latLngBounds([home, home]), framing)
+      m.fitBounds(L.latLngBounds([home, home, ...seen]), framing)
       return
     }
 
@@ -137,7 +166,9 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs, crew }
       const svg = marker.getElement()?.querySelector('svg')
       if (svg) svg.style.transform = `rotate(${(-Math.atan2(dLat, east) * 180) / Math.PI}deg)`
     }
-    m.fitBounds(L.latLngBounds([unit, goal]), { ...framing, animate: true, duration: glideMs / 1000, easeLinearity: 1 })
+    const above = lastSeen && !crew
+      ? { ...framing, paddingBottomRight: L.point(40, Math.min(UNDER_TALL_SHEET, m.getSize().y - 100 - MIN_VIEW)) } : framing
+    m.fitBounds(L.latLngBounds([unit, goal, ...seen]), { ...above, animate: true, duration: glideMs / 1000, easeLinearity: 1 })
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const start = performance.now()
     const step = (now: number) => {
@@ -149,11 +180,14 @@ export function HelpMap({ home, unit, hospital, riding, minutes, glideMs, crew }
       if (t < 1) p.glide = requestAnimationFrame(step)
     }
     p.glide = requestAnimationFrame(step)
-  }, [home[0], home[1], unit?.[0], unit?.[1], hospital?.[0], hospital?.[1], riding])   // eslint-disable-line react-hooks/exhaustive-deps
+    // positions by value: a new array for the same place must not restart the glide
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home[0], home[1], unit?.[0], unit?.[1], unitId, lastSeen?.at[0], lastSeen?.at[1], lastSeen?.label, hospital?.[0], hospital?.[1], riding])
 
   const label = crew
     ? riding ? 'Map: the road to the hospital' : 'Map: the road to the patient'
     : riding ? 'Map: you are in the ambulance, on the way to hospital'
       : unit ? 'Map: your help is on its way to you' : 'Map: where help will come'
-  return <div ref={box} className={css.map} role="img" aria-label={label} />
+  return <div ref={box} className={css.map} role="img"
+              aria-label={lastSeen ? `${label}, and where the crew was last seen` : label} />
 }

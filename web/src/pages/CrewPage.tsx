@@ -4,7 +4,7 @@ import { useParams } from 'react-router'
 import { crewQuick, sendChat } from '../api/chat'
 import { getJson, postJson, problemText } from '../api/client'
 import type {
-  Capability, CaseInfo, FacilityInfo, MedicalRecordInfo, News2Info, PatientInfo, TripInfo, UnitCard, UnitInfo,
+  Capability, CaseInfo, CrewBackup, FacilityInfo, MedicalRecordInfo, News2Info, PatientInfo, TripInfo, UnitCard, UnitInfo,
   VitalsReading,
 } from '../api/types'
 import { useDriveMinutes } from '../api/useDriveMinutes'
@@ -18,7 +18,7 @@ import { PatientRecord } from '../components/PatientRecord'
 import { Plate } from '../components/Plate'
 import { VitalsGrid } from '../components/VitalsGrid'
 import {
-  BAND, NEED, NO_ALLERGIES, STAFF_ROLE, UNIT_TYPE, ageSex, clockTime, directions, isAmbulance, personLine, telLink, whyHospital,
+  BAND, NEED, NO_ALLERGIES, STAFF_ROLE, UNIT_TYPE, ageSex, clockTime, directions, isAmbulance, personLine, plate, telLink, whyHospital,
 } from '../labels'
 import { HelpMap } from '../member/HelpMap'
 import { alertNewCall, deviceStatus, spo2Line, useCrewPosition, useWakeLock } from './crewDevice'
@@ -39,6 +39,8 @@ interface Call {
   patientCase: CaseInfo | null
   hospital: FacilityInfo | null
   vitals: VitalsReading[]
+  /** the second unit sent to this call, while the main crew is still driving to the patient */
+  backup: CrewBackup | null
 }
 
 // the unit, its trip (204 = none), the trip's case and, while transporting, its hospital; then the latest vitals
@@ -46,11 +48,20 @@ async function loadCall(unitId: string): Promise<Call> {
   const id = encodeURIComponent(unitId)
   const unit = await getJson<UnitInfo>(`/api/units/${id}`)
   const trip = (await getJson<TripInfo | undefined>(`/api/units/${id}/trip`)) ?? null
-  if (!trip) return { unit, trip: null, patientCase: null, hospital: null, vitals: [] }
+  if (!trip) return { unit, trip: null, patientCase: null, hospital: null, vitals: [], backup: null }
   const patientCase = await getJson<CaseInfo>(`/api/cases/${encodeURIComponent(trip.caseId)}`)
   const hospital = trip.hospitalId ? await getJson<FacilityInfo>(`/api/facilities/${encodeURIComponent(trip.hospitalId)}`) : null
   const vitals = await getJson<VitalsReading[]>(`/api/patients/${encodeURIComponent(patientCase.patientId)}/vitals?hours=1`)
-  return { unit, trip, patientCase, hospital, vitals }
+  // a failed ask is "no second unit": the call screen never breaks over it
+  const backup = drivingToPatient(trip)
+    ? await getJson<CrewBackup | undefined>(`/api/units/${id}/backup`).then((b) => b ?? null, () => null)
+    : null
+  return { unit, trip, patientCase, hospital, vitals, backup }
+}
+
+/** The main unit on its way to the patient: the only trip a second unit is sent to back up. */
+function drivingToPatient(trip: TripInfo): boolean {
+  return trip.role === 'PRIMARY' && (trip.status === 'ASSIGNED' || trip.status === 'EN_ROUTE')
 }
 
 /**
@@ -130,7 +141,7 @@ function Top({ unit, state }: { unit: UnitInfo; state: 'Free' | 'Off duty' }) {
   )
 }
 
-function NoNet({ phone }: { phone: string | null }) {
+function NoNet({ phone, toPatient }: { phone: string | null; toPatient?: boolean }) {
   return (
     <>
       <div className={css.net} role="alert">
@@ -138,10 +149,33 @@ function NoNet({ phone }: { phone: string | null }) {
         <div>
           <h2>No internet</h2>
           <p>Your steps can't be sent. Call the control room and tell them where you are.</p>
+          {toPatient && <p>The control room can't see you and may send a second ambulance. Keep going.</p>}
           <p>This screen comes back by itself when the connection does.</p>
         </div>
       </div>
       {phone && <a className={`btn-primary ${css.act}`} href={telLink(phone)}><Phone size={22} aria-hidden="true" />Call the control room</a>}
+    </>
+  )
+}
+
+/** Told to the main crew when a second unit was sent to their call: what happened, and to keep going. */
+function SecondSent({ backup, stillLost, patientName }: { backup: CrewBackup; stillLost: boolean; patientName: string }) {
+  const eta = backup.etaMinutes
+  return (
+    <>
+      <div className={css.second} role="status">
+        {stillLost ? <WifiOff size={24} aria-hidden="true" /> : <Check size={24} aria-hidden="true" />}
+        <div>
+          <h2>{stillLost ? 'The control room has lost contact with you' : "You're back. Control can see you."}</h2>
+          <p>{stillLost ? `${plate(backup.unitId)} was also sent to ${patientName}.`
+            : `While you were out of contact, ${plate(backup.unitId)} was also sent to ${patientName}.`}</p>
+          <p><b>Keep going. Whoever arrives first takes the case.</b></p>
+        </div>
+      </div>
+      <p className={css.alsoLine}>
+        <Plate id={backup.unitId} size="sm" label={`Unit ${plate(backup.unitId)}`} />
+        {eta == null ? 'Also on the way' : `Also on the way, about ${Math.max(1, eta)} min`}
+      </p>
     </>
   )
 }
@@ -274,6 +308,7 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
   }
 
   const ambulance = isAmbulance(unit.type)
+  const toPatient = ambulance && drivingToPatient(trip)
   const transports = trip.role === 'PRIMARY' && ambulance   // only ambulances take a patient to hospital
   const writes = trip.role === 'PRIMARY' && (trip.status === 'ARRIVED' || toHospital)
   const who = patient.patientName ?? patient.patientId
@@ -398,7 +433,7 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
     if (offline && !ui.accepting) {
       return (
         <>
-          <NoNet phone={controlPhone} />
+          <NoNet phone={controlPhone} toPatient={toPatient} />
           {problem}
           {triage(true)}
           <div>
@@ -580,7 +615,11 @@ function CallScreen({ call, trip, patient, offline, controlPhone, awake, onFinis
   return (
     <div className={css.screen}>
       {ui.view === 'main' && header}
-      {ui.view !== 'main' && offline && <NoNet phone={controlPhone} />}
+      {ui.view !== 'main' && offline && <NoNet phone={controlPhone} toPatient={toPatient} />}
+      {ui.view === 'main' && !offline && call.backup && drivingToPatient(trip) && (
+        <SecondSent backup={call.backup} stillLost={!!trip.contactLostAt}
+                    patientName={patient.patientName ? first(patient.patientName) : 'your patient'} />
+      )}
       {ui.view === 'main' && main()}
 
       {ui.view === 'patient' && (

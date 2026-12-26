@@ -4,6 +4,36 @@ Every change to MediDispatch, newest first: what changed, why, and any new words
 
 ---
 
+## 2026-12-26: A3b: the patient sees the second ambulance
+
+- **What changed:** the patient's help screen now shows everything about a silent crew: that contact was lost and since
+  when, the second ambulance with its driver and minutes, and the first crew's last known place on the map. If no second
+  ambulance is free, it says so and tells them to call 108. A crew that comes back is told that a backup was also sent.
+- **Why it changed:** the owner decided it. In A3 only the control room knew, and the patient's screen kept counting
+  minutes from the silent crew's old position. That was a guess shown as a fact.
+- **The rules:**
+
+  | What is true | The patient's screen says |
+  |---|---|
+  | No contact, first minute | The ambulance is on the way, we have not heard from it, a second one is sent if that goes on |
+  | A backup is coming | "Second ambulance in 7 min", its driver, and that the first crew may still arrive |
+  | No backup is free | "We lost contact with your ambulance", and to call 108 now |
+  | Both are out of contact | The same, for both |
+  | The first crew is heard again | The normal screen, with a line that a second ambulance is also coming |
+
+- **Honest words:** a crew that sends its position but stands still is "stopped", not "lost". A crew that never sent a
+  position is one we "can't see". While contact is lost, no minutes are shown for that crew anywhere.
+- **What stays:** nothing about this is written in the case chat. The family's screens use the same words as the
+  patient's.
+- **How it works:** `GET /api/patients/{id}/help` has two new parts, `contactLost` and `backup`, each empty when there is
+  nothing to say. The crew's phone asks `GET /api/units/{id}/backup`.
+- **New terms:** none.
+- **Frontend changed:** yes, the patient's help screen and its map, the family's view, and the crew's screen.
+- **Workflow changed:** no.
+- **Tests:** all pass: 1,346 Java (core 778, simulator 119, its window 23, roads 78, service 348, on a real Postgres) and
+  314 web. Every case above was also looked at in a browser with example data, in dark and day. Not tried yet: the
+  simulator against a running service, and a real phone losing signal.
+
 ## 2026-12-26: A3: a backup beside a silent crew
 
 - **What changed:** when a crew has had the "no contact" mark for a minute, the engine now sends a second free unit beside
@@ -28,7 +58,7 @@ Every change to MediDispatch, newest first: what changed, why, and any new words
   | The patient gets worse | A backup of the wrong kind is called off, and the right kind is sent |
 
 - **What stays from A2:** a crew that never sent a position is never failed by itself (it does get a backup), and only the
-  control room is told. The patient's screen and the case chat say nothing about a silent crew or a backup. The
+  control room is told (A3b, above, changes this for the patient's screen). The case chat says nothing about it. The
   usual chat line for a failed trip ("ALS-3 can't make it; another unit is being sent") is unchanged, so it still
   appears if the first crew's trip is given up at 10 minutes.
 - **How it works:** a trip can now have a third role, `BACKUP`. When the backup arrives first, the two trips swap roles

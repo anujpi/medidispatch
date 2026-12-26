@@ -88,7 +88,40 @@ export interface HelpInfo {
   /** the unit's connecting line (rings the crew through a switchboard), only while it is on its way; never a
    *  personal phone, and null if the unit has no line yet */
   connectLine: string | null
+  /** set while the main unit, on its way, is out of contact with the control room */
+  contactLost: ContactLost | null
+  /** the second unit on its way, sent because contact with the main one was lost */
+  backup: BackupUnit | null
   at: string
+}
+
+/** How contact was lost: no position since the call (NEVER), reporting but not moving (STILL), or gone SILENT. */
+export interface ContactLost {
+  kind: 'NEVER' | 'STILL' | 'SILENT'
+  /** SILENT: when it was last heard; NEVER and STILL: when it was marked */
+  since: string
+  /** no second unit could be sent */
+  noneFree: boolean
+}
+
+/** The second unit, as the patient's phone shows it. */
+export interface BackupUnit {
+  unitId: string
+  unitType: ResourceType
+  tripStatus: TripStatus
+  /** null while it is out of contact too */
+  etaMinutes: number | null
+  unitLatitude: number | null
+  unitLongitude: number | null
+  driverName: string | null
+  connectLine: string | null
+  contactLost: boolean
+}
+
+/** What a crew is told about the second unit on its call (GET /api/units/{id}/backup; 204 when there is none). */
+export interface CrewBackup {
+  unitId: string
+  etaMinutes: number | null
 }
 
 /** A trip: one unit sent to one case. */

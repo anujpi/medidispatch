@@ -238,6 +238,7 @@ Web requests arrive on many threads at once, so every method holds one shared lo
 | `GET /api/patients/{id}` | a patient's full record, including the emergency contact |
 | `POST /api/readings` | one vitals reading; always 200 with the outcome (`ACCEPTED`, `DUPLICATE`, `TOO_OLD`, ...) |
 | `GET /api/units/{id}/trip` | the crew app asks "do I have a job?" (200 with the trip, or 204) |
+| `GET /api/units/{id}/backup` | the crew app asks "was a backup sent beside me?" (200 with its unit and minutes, or 204) |
 | `PUT /api/units/{id}/position` | the crew phone reports where it is (204) |
 | `POST /api/trips/{id}/accept`, `/arrive`, `/complete` | the crew's steps on a trip |
 | `POST /api/trips/{id}/transport` | the crew takes the patient to hospital, e.g. `{"needs": ["STROKE"]}`; the engine picks the hospital |

@@ -104,3 +104,62 @@ describe('the crew phone, makeover 2', () => {
     expect(screen.getByRole('img', { name: 'Unit ALS-1' })).toBeInTheDocument()
   })
 })
+
+describe('the crew phone when a second ambulance was sent', () => {
+  const SECOND: Record<string, [number, unknown]> = { '/api/units/als-1/backup': [200, { unitId: 'als-7', etaMinutes: 7 }] }
+  const keepGoing = 'Keep going. Whoever arrives first takes the case.'
+
+  it('back in contact: says who else was sent, and about how long', async () => {
+    vi.stubGlobal('fetch', call('EN_ROUTE', SECOND))
+    open()
+
+    expect(await screen.findByRole('heading', { name: "You're back. Control can see you." })).toBeInTheDocument()
+    expect(screen.getByText('While you were out of contact, ALS-7 was also sent to Asha.')).toBeInTheDocument()
+    expect(screen.getByText(keepGoing)).toBeInTheDocument()
+    expect(screen.getByText('Also on the way, about 7 min')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Unit ALS-7' })).toBeInTheDocument()
+  })
+
+  it('still marked: says the control room has lost contact, with no minutes when there are none', async () => {
+    vi.stubGlobal('fetch', call('ASSIGNED', {
+      '/api/units/als-1/trip': [200, { ...snapshot.activeTrips[0], status: 'ASSIGNED', contactLostAt: '2026-11-24T12:58:00Z' }],
+      '/api/units/als-1/backup': [200, { unitId: 'als-7', etaMinutes: null }],
+    }))
+    open()
+
+    expect(await screen.findByRole('heading', { name: 'The control room has lost contact with you' })).toBeInTheDocument()
+    expect(screen.getByText('ALS-7 was also sent to Asha.')).toBeInTheDocument()
+    expect(screen.getByText(keepGoing)).toBeInTheDocument()
+    expect(screen.getByText('Also on the way')).toBeInTheDocument()
+    expect(screen.queryByText(/You're back/)).toBeNull()
+  })
+
+  it.each([
+    ['none sent (204)', [204, undefined]],
+    ['the ask fails', [500, { detail: 'boom' }]],
+  ] as [string, [number, unknown]][])('%s: the call screen is as usual', async (_, answer) => {
+    const fetchMock = call('EN_ROUTE', { '/api/units/als-1/backup': answer })
+    vi.stubGlobal('fetch', fetchMock)
+    open()
+
+    expect(await screen.findByRole('button', { name: 'Arrived at the patient' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some((c) => String(c[0]) === '/api/units/als-1/backup')).toBe(true)
+    expect(screen.queryByText(keepGoing)).toBeNull()
+    expect(screen.queryByText('boom')).toBeNull()
+  })
+
+  it('without internet on the drive to the patient, says a second ambulance may be sent', async () => {
+    const answers = call('EN_ROUTE')
+    let down = false
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (down) throw new TypeError('offline')
+      return answers(input, init)
+    }))
+    open()
+    expect(await screen.findByRole('button', { name: 'Arrived at the patient' })).toBeInTheDocument()
+
+    down = true
+    expect(await screen.findByText("The control room can't see you and may send a second ambulance. Keep going.",
+      {}, { timeout: 5000 })).toBeInTheDocument()
+  }, 10_000)
+})

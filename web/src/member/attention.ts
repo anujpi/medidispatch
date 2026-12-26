@@ -1,5 +1,6 @@
 import type { Person } from '../api/people'
 import { outOfRange, VITAL_SIGNS } from '../vitals'
+import { changedWords } from './coming'
 import { KIND_NAMES, UNITS, verdict, type Level } from './readingVerdict'
 
 // a member reads "Oxygen", not "SpO2"
@@ -22,8 +23,11 @@ export interface Attention { level: Level; words: string; rank: number }
 export function attention(p: Person): Attention {
   if (p.alarm) {
     const eta = p.help?.etaMinutes
-    const words = p.help?.askedForHelp ? (eta != null ? `Asked for help, ${eta} min away` : 'Asked for help')
-      : eta != null ? `Ambulance on its way, ${eta} min` : 'Their band raised an alarm'
+    const changed = p.help ? changedWords(p.help) : null
+    const asked = changed ? `Asked for help, ${changed[0].toLowerCase()}${changed.slice(1)}`
+      : eta != null ? `Asked for help, ${eta} min away` : 'Asked for help'
+    const words = p.help?.askedForHelp ? asked
+      : changed ?? (eta != null ? `Ambulance on its way, ${eta} min` : 'Their band raised an alarm')
     return { level: 'danger', rank: 0, words }
   }
   if (p.band) {
