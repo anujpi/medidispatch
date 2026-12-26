@@ -65,7 +65,8 @@ export function sampleSnapshot(): LiveSnapshot {
     ],
     activeTrips: [
       { id: 't-1', caseId: 'c-critical', unitId: 'als-1', role: 'PRIMARY', status: 'EN_ROUTE',
-        assignedAt: '2026-11-24T12:56:00Z', hospitalId: null, needs: [] },
+        assignedAt: '2026-11-24T12:56:00Z', hospitalId: null, needs: [],
+        statusSince: '2026-11-24T12:56:00Z', contactLostAt: null },
     ],
     facilities: [],
   }

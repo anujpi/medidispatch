@@ -11,6 +11,7 @@ import { CONSCIOUSNESS, VITAL_SIGNS, alertnessAbnormal, signPoints, type VitalSi
 import { Address, Allergy, CallUnit, Calls } from './caseParts'
 import type { Panel } from './context'
 import css from './control.module.css'
+import { contactProblem } from './contact'
 import { tripEta } from './eta'
 import { Tag } from './Mark'
 import { canCancel, canSend, primaryOf } from './recommend'
@@ -109,7 +110,9 @@ function status(s: LiveSnapshot, c: CaseInfo): string {
     const doing = t.status === 'ARRIVED' ? 'on scene'
       : t.status === 'TRANSPORTING' ? `taking them to ${hospital?.name ?? 'hospital'}`
       : t.status === 'ASSIGNED' ? 'sent' : 'coming'
-    return `${plate(t.unitId)} ${doing}${eta === null ? '' : `, ${eta} min`}.`
+    const problem = contactProblem(s, t)
+    const more = problem ? `, ${problem.short}` : eta === null ? '' : `, ${eta} min`
+    return `${plate(t.unitId)} ${doing}${more}.`
   })
   return [`Open since ${clockTime(c.openedAt)}.`, ...(units.length ? units : ['No unit on this case.'])].join(' ')
 }

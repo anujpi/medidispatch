@@ -60,9 +60,9 @@ public class AssignmentTest {
     void fullHappyPathReachesDone() {
         Assignment a = newAssignment();
 
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
-        a.transitionTo(AssignmentStatus.ARRIVED);
-        a.transitionTo(AssignmentStatus.DONE);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.ARRIVED, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.DONE, ASSIGNED_AT);
 
         assertEquals(AssignmentStatus.DONE, a.status());
     }
@@ -70,18 +70,18 @@ public class AssignmentTest {
     @Test
     void canBeCancelledFromEveryNonTerminalStatus() {
         Assignment fromAssigned = newAssignment();
-        fromAssigned.transitionTo(AssignmentStatus.CANCELLED);
+        fromAssigned.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         assertEquals(AssignmentStatus.CANCELLED, fromAssigned.status());
 
         Assignment fromEnRoute = newAssignment();
-        fromEnRoute.transitionTo(AssignmentStatus.EN_ROUTE);
-        fromEnRoute.transitionTo(AssignmentStatus.CANCELLED);
+        fromEnRoute.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        fromEnRoute.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         assertEquals(AssignmentStatus.CANCELLED, fromEnRoute.status());
 
         Assignment fromArrived = newAssignment();
-        fromArrived.transitionTo(AssignmentStatus.EN_ROUTE);
-        fromArrived.transitionTo(AssignmentStatus.ARRIVED);
-        fromArrived.transitionTo(AssignmentStatus.CANCELLED);
+        fromArrived.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        fromArrived.transitionTo(AssignmentStatus.ARRIVED, ASSIGNED_AT);
+        fromArrived.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         assertEquals(AssignmentStatus.CANCELLED, fromArrived.status());
     }
 
@@ -89,7 +89,7 @@ public class AssignmentTest {
     void illegalTransitionThrowsAndLeavesTheStatusUnchanged() {
         Assignment a = newAssignment();                       // ASSIGNED
 
-        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.ARRIVED));
+        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.ARRIVED, ASSIGNED_AT));
 
         assertEquals(AssignmentStatus.ASSIGNED, a.status());
     }
@@ -99,7 +99,7 @@ public class AssignmentTest {
         Assignment a = newAssignment();
 
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> a.transitionTo(AssignmentStatus.DONE));
+                () -> a.transitionTo(AssignmentStatus.DONE, ASSIGNED_AT));
 
         assertTrue(e.getMessage().contains("ASSIGNED"));
         assertTrue(e.getMessage().contains("DONE"));
@@ -109,7 +109,7 @@ public class AssignmentTest {
     void nullNextStatusIsRejectedAndStatusUnchanged() {
         Assignment a = newAssignment();
 
-        assertThrows(IllegalArgumentException.class, () -> a.transitionTo(null));
+        assertThrows(IllegalArgumentException.class, () -> a.transitionTo(null, ASSIGNED_AT));
 
         assertEquals(AssignmentStatus.ASSIGNED, a.status());
     }
@@ -117,20 +117,20 @@ public class AssignmentTest {
     @Test
     void nothingLeavesDone() {
         Assignment a = newAssignment();
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
-        a.transitionTo(AssignmentStatus.ARRIVED);
-        a.transitionTo(AssignmentStatus.DONE);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.ARRIVED, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.DONE, ASSIGNED_AT);
 
-        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.CANCELLED));
+        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT));
         assertEquals(AssignmentStatus.DONE, a.status());
     }
 
     @Test
     void nothingLeavesCancelled() {
         Assignment a = newAssignment();
-        a.transitionTo(AssignmentStatus.CANCELLED);
+        a.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
 
-        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.EN_ROUTE));
+        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT));
         assertEquals(AssignmentStatus.CANCELLED, a.status());
     }
 
@@ -153,7 +153,7 @@ public class AssignmentTest {
     @Test
     void aMainResponseCanBecomeAFirstResponderAndKeepsGoing() {
         Assignment a = newAssignment();
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
 
         a.demoteToSupport();
 
@@ -173,7 +173,7 @@ public class AssignmentTest {
     @Test
     void anEndedTripCannotBeDemotedAndNothingChanges() {
         Assignment a = newAssignment();
-        a.transitionTo(AssignmentStatus.CANCELLED);
+        a.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
 
         assertThrows(IllegalStateException.class, () -> a.demoteToSupport());
         assertEquals(AssignmentRole.PRIMARY, a.role());
@@ -184,7 +184,7 @@ public class AssignmentTest {
     /** restore keeps the saved id (no new random one), role and status. */
     @Test
     void restoreRebuildsEveryField() {
-        Assignment a = Assignment.restore("t1", "c1", "u1", AssignmentRole.SUPPORT, AssignmentStatus.EN_ROUTE, ASSIGNED_AT, null, Set.of());
+        Assignment a = Assignment.restore("t1", "c1", "u1", AssignmentRole.SUPPORT, AssignmentStatus.EN_ROUTE, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null);
 
         assertEquals("t1", a.id());
         assertEquals("c1", a.caseId());
@@ -197,9 +197,9 @@ public class AssignmentTest {
     /** A restored trip still obeys its rules: a finished trip cannot restart or be demoted. */
     @Test
     void aRestoredTripStillObeysTheRules() {
-        Assignment a = Assignment.restore("t1", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.DONE, ASSIGNED_AT, null, Set.of());
+        Assignment a = Assignment.restore("t1", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.DONE, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null);
 
-        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.EN_ROUTE));
+        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT));
         assertThrows(IllegalStateException.class, () -> a.demoteToSupport());
         assertEquals(AssignmentStatus.DONE, a.status());
         assertEquals(AssignmentRole.PRIMARY, a.role());
@@ -209,21 +209,21 @@ public class AssignmentTest {
     @Test
     void restoreRejectsMissingValues() {
         assertThrows(IllegalArgumentException.class,
-                () -> Assignment.restore(" ", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.ASSIGNED, ASSIGNED_AT, null, Set.of()));
+                () -> Assignment.restore(" ", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.ASSIGNED, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null));
         assertThrows(IllegalArgumentException.class,
-                () -> Assignment.restore("t1", "c1", "u1", AssignmentRole.PRIMARY, null, ASSIGNED_AT, null, Set.of()));
+                () -> Assignment.restore("t1", "c1", "u1", AssignmentRole.PRIMARY, null, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null));
         assertThrows(IllegalArgumentException.class,
-                () -> Assignment.restore("t1", "c1", "u1", null, AssignmentStatus.ASSIGNED, ASSIGNED_AT, null, Set.of()));
+                () -> Assignment.restore("t1", "c1", "u1", null, AssignmentStatus.ASSIGNED, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null));
         assertThrows(IllegalArgumentException.class,
-                () -> Assignment.restore("t1", "", "u1", AssignmentRole.PRIMARY, AssignmentStatus.ASSIGNED, ASSIGNED_AT, null, Set.of()));
+                () -> Assignment.restore("t1", "", "u1", AssignmentRole.PRIMARY, AssignmentStatus.ASSIGNED, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null));
     }
 
     // ---- transport: the second leg, scene to hospital ----
 
     private Assignment arrived(AssignmentRole role) {
         Assignment a = new Assignment("c1", "u1", role, ASSIGNED_AT);
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
-        a.transitionTo(AssignmentStatus.ARRIVED);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.ARRIVED, ASSIGNED_AT);
         return a;
     }
 
@@ -236,7 +236,7 @@ public class AssignmentTest {
     void startTransportMovesToTransportingAndRecordsTheHospitalAndNeeds() {
         Assignment a = arrived(AssignmentRole.PRIMARY);
 
-        a.startTransport("h-apollo", Set.of(Capability.STROKE));
+        a.startTransport("h-apollo", Set.of(Capability.STROKE), ASSIGNED_AT);
 
         assertEquals(AssignmentStatus.TRANSPORTING, a.status());
         assertEquals("h-apollo", a.hospitalId().orElseThrow());
@@ -254,7 +254,7 @@ public class AssignmentTest {
         Assignment a = arrived(AssignmentRole.PRIMARY);
         Set<Capability> given = new HashSet<>(Set.of(Capability.TRAUMA));
 
-        a.startTransport("h-apollo", given);
+        a.startTransport("h-apollo", given, ASSIGNED_AT);
         given.add(Capability.PAEDIATRIC);
 
         assertEquals(Set.of(Capability.TRAUMA), a.needs());
@@ -267,8 +267,8 @@ public class AssignmentTest {
         Set<Capability> withNull = new HashSet<>();
         withNull.add(null);
 
-        assertThrows(IllegalArgumentException.class, () -> a.startTransport("h-apollo", null));
-        assertThrows(IllegalArgumentException.class, () -> a.startTransport("h-apollo", withNull));
+        assertThrows(IllegalArgumentException.class, () -> a.startTransport("h-apollo", null, ASSIGNED_AT));
+        assertThrows(IllegalArgumentException.class, () -> a.startTransport("h-apollo", withNull, ASSIGNED_AT));
         assertEquals(AssignmentStatus.ARRIVED, a.status());
         assertTrue(a.hospitalId().isEmpty());
     }
@@ -277,9 +277,9 @@ public class AssignmentTest {
     @Test
     void theHospitalIsKeptWhenTheTripIsDone() {
         Assignment a = arrived(AssignmentRole.PRIMARY);
-        a.startTransport("h-apollo", Set.of());
+        a.startTransport("h-apollo", Set.of(), ASSIGNED_AT);
 
-        a.transitionTo(AssignmentStatus.DONE);
+        a.transitionTo(AssignmentStatus.DONE, ASSIGNED_AT);
 
         assertEquals("h-apollo", a.hospitalId().orElseThrow());
     }
@@ -288,7 +288,7 @@ public class AssignmentTest {
     void aFirstResponderCannotTransport() {
         Assignment a = arrived(AssignmentRole.SUPPORT);
 
-        assertThrows(IllegalStateException.class, () -> a.startTransport("h-apollo", Set.of()));
+        assertThrows(IllegalStateException.class, () -> a.startTransport("h-apollo", Set.of(), ASSIGNED_AT));
         assertEquals(AssignmentStatus.ARRIVED, a.status());
         assertTrue(a.hospitalId().isEmpty());
     }
@@ -297,7 +297,7 @@ public class AssignmentTest {
     void onlyAnArrivedTripCanTransport() {
         Assignment a = newAssignment();
 
-        assertThrows(IllegalStateException.class, () -> a.startTransport("h-apollo", Set.of()));
+        assertThrows(IllegalStateException.class, () -> a.startTransport("h-apollo", Set.of(), ASSIGNED_AT));
         assertEquals(AssignmentStatus.ASSIGNED, a.status());
         assertTrue(a.hospitalId().isEmpty());
     }
@@ -306,8 +306,8 @@ public class AssignmentTest {
     void aBlankHospitalIsRejected() {
         Assignment a = arrived(AssignmentRole.PRIMARY);
 
-        assertThrows(IllegalArgumentException.class, () -> a.startTransport(" ", Set.of()));
-        assertThrows(IllegalArgumentException.class, () -> a.startTransport(null, Set.of()));
+        assertThrows(IllegalArgumentException.class, () -> a.startTransport(" ", Set.of(), ASSIGNED_AT));
+        assertThrows(IllegalArgumentException.class, () -> a.startTransport(null, Set.of(), ASSIGNED_AT));
         assertEquals(AssignmentStatus.ARRIVED, a.status());
     }
 
@@ -316,14 +316,14 @@ public class AssignmentTest {
     void transitionToCannotStartATransport() {
         Assignment a = arrived(AssignmentRole.PRIMARY);
 
-        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.TRANSPORTING));
+        assertThrows(IllegalStateException.class, () -> a.transitionTo(AssignmentStatus.TRANSPORTING, ASSIGNED_AT));
         assertEquals(AssignmentStatus.ARRIVED, a.status());
     }
 
     @Test
     void aTransportingTripCannotBeDemoted() {
         Assignment a = arrived(AssignmentRole.PRIMARY);
-        a.startTransport("h-apollo", Set.of());
+        a.startTransport("h-apollo", Set.of(), ASSIGNED_AT);
 
         assertThrows(IllegalStateException.class, () -> a.demoteToSupport());
         assertEquals(AssignmentRole.PRIMARY, a.role());
@@ -332,7 +332,7 @@ public class AssignmentTest {
     @Test
     void restoreKeepsTheHospitalAndNeeds() {
         Assignment a = Assignment.restore("t1", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.TRANSPORTING,
-                ASSIGNED_AT, "h-apollo", Set.of(Capability.STROKE));
+                ASSIGNED_AT, "h-apollo", Set.of(Capability.STROKE), ASSIGNED_AT, null);
 
         assertEquals(AssignmentStatus.TRANSPORTING, a.status());
         assertEquals("h-apollo", a.hospitalId().orElseThrow());
@@ -342,15 +342,15 @@ public class AssignmentTest {
     @Test
     void restoreRejectsMissingNeeds() {
         assertThrows(IllegalArgumentException.class, () -> Assignment.restore("t1", "c1", "u1",
-                AssignmentRole.PRIMARY, AssignmentStatus.DONE, ASSIGNED_AT, null, null));
+                AssignmentRole.PRIMARY, AssignmentStatus.DONE, ASSIGNED_AT, null, null, ASSIGNED_AT, null));
     }
 
     @Test
     void restoreRejectsATransportWithoutAHospitalOrABlankHospital() {
         assertThrows(IllegalArgumentException.class, () -> Assignment.restore("t1", "c1", "u1",
-                AssignmentRole.PRIMARY, AssignmentStatus.TRANSPORTING, ASSIGNED_AT, null, Set.of()));
+                AssignmentRole.PRIMARY, AssignmentStatus.TRANSPORTING, ASSIGNED_AT, null, Set.of(), ASSIGNED_AT, null));
         assertThrows(IllegalArgumentException.class, () -> Assignment.restore("t1", "c1", "u1",
-                AssignmentRole.PRIMARY, AssignmentStatus.DONE, ASSIGNED_AT, " ", Set.of()));
+                AssignmentRole.PRIMARY, AssignmentStatus.DONE, ASSIGNED_AT, " ", Set.of(), ASSIGNED_AT, null));
     }
 
     /** The public constructor is unchanged: a new random id each time, starting in ASSIGNED. */
@@ -360,6 +360,109 @@ public class AssignmentTest {
         Assignment b = new Assignment("c1", "u1", AssignmentRole.PRIMARY, ASSIGNED_AT);
 
         assertNotEquals(a.id(), b.id());
+        assertEquals(AssignmentStatus.ASSIGNED, a.status());
+    }
+
+    // ---------- "no contact" ----------
+
+    private static final Instant LATER = ASSIGNED_AT.plusSeconds(10);
+    private static final Instant LATEST = ASSIGNED_AT.plusSeconds(50);
+
+    private Assignment enRoute() {
+        Assignment a = newAssignment();
+        a.transitionTo(AssignmentStatus.EN_ROUTE, LATER);
+        return a;
+    }
+
+    @Test
+    void aNewTripCountsItsStatusFromTheAssignmentAndIsInContact() {
+        Assignment a = newAssignment();
+
+        assertEquals(ASSIGNED_AT, a.statusSince());
+        assertTrue(a.contactLostAt().isEmpty());
+    }
+
+    @Test
+    void everyStatusChangeStartsTheStatusClockAgain() {
+        Assignment a = enRoute();
+        assertEquals(LATER, a.statusSince());
+
+        a.transitionTo(AssignmentStatus.ARRIVED, LATEST);
+        assertEquals(LATEST, a.statusSince());
+
+        a.startTransport("h-apollo", Set.of(), LATEST.plusSeconds(60));
+        assertEquals(LATEST.plusSeconds(60), a.statusSince());
+    }
+
+    @Test
+    void aTripOnItsWayCanLoseAndRegainContactWithoutChangingStatus() {
+        Assignment a = enRoute();
+
+        a.loseContact(LATEST);
+
+        assertEquals(LATEST, a.contactLostAt().orElseThrow());
+        assertEquals(AssignmentStatus.EN_ROUTE, a.status());
+        assertEquals(LATER, a.statusSince());
+
+        a.regainContact();
+
+        assertTrue(a.contactLostAt().isEmpty());
+        assertEquals(LATER, a.statusSince());
+    }
+
+    @Test
+    void aStatusChangeTakesTheMarkOff() {
+        Assignment a = enRoute();
+        a.loseContact(LATEST);
+
+        a.transitionTo(AssignmentStatus.FAILED, LATEST);
+
+        assertTrue(a.contactLostAt().isEmpty());
+    }
+
+    @Test
+    void onlyAnUnmarkedTripOnItsWayCanLoseContact() {
+        Assignment assigned = newAssignment();
+        assertThrows(IllegalStateException.class, () -> assigned.loseContact(LATER));
+        assertTrue(assigned.contactLostAt().isEmpty());
+
+        Assignment arrived = enRoute();
+        arrived.transitionTo(AssignmentStatus.ARRIVED, LATEST);
+        assertThrows(IllegalStateException.class, () -> arrived.loseContact(LATEST));
+
+        Assignment marked = enRoute();
+        marked.loseContact(LATER);
+        assertThrows(IllegalStateException.class, () -> marked.loseContact(LATEST));
+        assertEquals(LATER, marked.contactLostAt().orElseThrow());
+
+        assertThrows(IllegalArgumentException.class, () -> enRoute().loseContact(null));
+    }
+
+    @Test
+    void aTripInContactCannotRegainIt() {
+        assertThrows(IllegalStateException.class, () -> enRoute().regainContact());
+    }
+
+    @Test
+    void restoreKeepsTheStatusClockAndTheMark() {
+        Assignment a = Assignment.restore("t1", "c1", "u1", AssignmentRole.PRIMARY, AssignmentStatus.EN_ROUTE,
+                ASSIGNED_AT, null, Set.of(), LATER, LATEST);
+
+        assertEquals(LATER, a.statusSince());
+        assertEquals(LATEST, a.contactLostAt().orElseThrow());
+    }
+
+    @Test
+    void restoreRejectsAMissingStatusTime() {
+        assertThrows(IllegalArgumentException.class, () -> Assignment.restore("t1", "c1", "u1",
+                AssignmentRole.PRIMARY, AssignmentStatus.EN_ROUTE, ASSIGNED_AT, null, Set.of(), null, null));
+    }
+
+    @Test
+    void aStatusChangeNeedsATime() {
+        Assignment a = newAssignment();
+
+        assertThrows(IllegalArgumentException.class, () -> a.transitionTo(AssignmentStatus.EN_ROUTE, null));
         assertEquals(AssignmentStatus.ASSIGNED, a.status());
     }
 }

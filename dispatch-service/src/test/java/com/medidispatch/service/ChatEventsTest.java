@@ -5,6 +5,8 @@ import com.medidispatch.core.domain.AssignmentStatus;
 import com.medidispatch.core.domain.CaseStatus;
 import com.medidispatch.core.event.AssignmentStatusChanged;
 import com.medidispatch.core.event.CaseStatusChanged;
+import com.medidispatch.core.event.ContactLost;
+import com.medidispatch.core.event.ContactRegained;
 import com.medidispatch.core.event.UnitAssigned;
 import org.junit.jupiter.api.Test;
 
@@ -43,6 +45,13 @@ class ChatEventsTest {
         assertEquals("ALS-3 has finished", line(AssignmentStatus.TRANSPORTING, AssignmentStatus.DONE));
         assertEquals("ALS-3 can't make it; another unit is being sent", line(AssignmentStatus.EN_ROUTE, AssignmentStatus.FAILED));
         assertEquals("ALS-3 was called away; another unit is being sent", line(AssignmentStatus.EN_ROUTE, AssignmentStatus.CANCELLED));
+    }
+
+    /** "No contact" is for the control room only: the patient is not told. */
+    @Test
+    void losingAndRegainingContactIsNotMentioned() {
+        assertNull(ChatEvents.lineFor(new ContactLost("a1", "c1", "als-3", AT)));
+        assertNull(ChatEvents.lineFor(new ContactRegained("a1", "c1", "als-3", AT)));
     }
 
     @Test

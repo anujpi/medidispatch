@@ -21,9 +21,9 @@ public class InMemoryAssignmentRepositoryTest {
     }
 
     private void finish(Assignment a) {
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
-        a.transitionTo(AssignmentStatus.ARRIVED);
-        a.transitionTo(AssignmentStatus.DONE);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.ARRIVED, ASSIGNED_AT);
+        a.transitionTo(AssignmentStatus.DONE, ASSIGNED_AT);
     }
 
     // ---------- save / findById ----------
@@ -58,7 +58,7 @@ public class InMemoryAssignmentRepositoryTest {
         Assignment a = assignment("case-1", "r1");
         repo.save(a);
 
-        a.transitionTo(AssignmentStatus.EN_ROUTE);
+        a.transitionTo(AssignmentStatus.EN_ROUTE, ASSIGNED_AT);
         repo.save(a);                                       // always save after changing
 
         assertEquals(AssignmentStatus.EN_ROUTE, repo.findById(a.id()).get().status());
@@ -93,7 +93,7 @@ public class InMemoryAssignmentRepositoryTest {
     @Test
     void aCancelledAssignmentIsNotActive() {
         Assignment a = assignment("case-1", "r1");
-        a.transitionTo(AssignmentStatus.CANCELLED);
+        a.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         repo.save(a);
 
         assertTrue(repo.findActiveByCaseId("case-1").isEmpty());
@@ -102,7 +102,7 @@ public class InMemoryAssignmentRepositoryTest {
     @Test
     void theLiveAssignmentIsFoundEvenIfAnOlderOneWasCancelled() {   // what a reassignment looks like
         Assignment old = assignment("case-1", "r1");
-        old.transitionTo(AssignmentStatus.CANCELLED);
+        old.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         repo.save(old);
         Assignment current = assignment("case-1", "r2");
         repo.save(current);
@@ -164,7 +164,7 @@ public class InMemoryAssignmentRepositoryTest {
     @Test
     void theUnitsCurrentTripIsFoundEvenIfAnOlderOneEnded() {
         Assignment old = assignment("case-1", "r1");
-        old.transitionTo(AssignmentStatus.CANCELLED);
+        old.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
         repo.save(old);
         Assignment current = assignment("case-2", "r1");
         repo.save(current);
@@ -195,8 +195,8 @@ public class InMemoryAssignmentRepositoryTest {
         Assignment cancelled = assignment("case-3", "r3");
         Assignment timedOut = assignment("case-4", "r4");
         finish(done);
-        cancelled.transitionTo(AssignmentStatus.CANCELLED);
-        timedOut.transitionTo(AssignmentStatus.TIMED_OUT);
+        cancelled.transitionTo(AssignmentStatus.CANCELLED, ASSIGNED_AT);
+        timedOut.transitionTo(AssignmentStatus.TIMED_OUT, ASSIGNED_AT);
         repo.save(live);
         repo.save(done);
         repo.save(cancelled);
@@ -218,7 +218,7 @@ public class InMemoryAssignmentRepositoryTest {
     @Test
     void aTimedOutAssignmentIsNotActiveForItsCase() {
         Assignment a = assignment("case-1", "r1");
-        a.transitionTo(AssignmentStatus.TIMED_OUT);
+        a.transitionTo(AssignmentStatus.TIMED_OUT, ASSIGNED_AT);
         repo.save(a);
 
         assertTrue(repo.findActiveByCaseId("case-1").isEmpty());

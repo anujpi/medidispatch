@@ -144,4 +144,35 @@ public class DomainEventsTest {
         assertThrows(IllegalArgumentException.class, () -> new AssignmentRoleChanged(
                 "a1", "c1", "r1", AssignmentRole.PRIMARY, AssignmentRole.SUPPORT, null));
     }
+
+    @Test
+    void contactLostAndRegainedKeepTheirValues() {
+        ContactLost lost = new ContactLost("a1", "c1", "r1", T);
+        ContactRegained regained = new ContactRegained("a1", "c1", "r1", T);
+
+        assertEquals("a1", lost.assignmentId());
+        assertEquals("c1", lost.caseId());
+        assertEquals("r1", lost.resourceId());
+        assertEquals(T, lost.occurredAt());
+        assertEquals("a1", regained.assignmentId());
+        assertEquals("c1", regained.caseId());
+        assertEquals("r1", regained.resourceId());
+        assertEquals(T, regained.occurredAt());
+    }
+
+    @Test
+    void contactLostRejectsBadValues() {
+        assertThrows(IllegalArgumentException.class, () -> new ContactLost(null, "c1", "r1", T));
+        assertThrows(IllegalArgumentException.class, () -> new ContactLost("a1", " ", "r1", T));
+        assertThrows(IllegalArgumentException.class, () -> new ContactLost("a1", "c1", null, T));
+        assertThrows(IllegalArgumentException.class, () -> new ContactLost("a1", "c1", "r1", null));
+    }
+
+    @Test
+    void contactRegainedRejectsBadValues() {
+        assertThrows(IllegalArgumentException.class, () -> new ContactRegained(null, "c1", "r1", T));
+        assertThrows(IllegalArgumentException.class, () -> new ContactRegained("a1", " ", "r1", T));
+        assertThrows(IllegalArgumentException.class, () -> new ContactRegained("a1", "c1", null, T));
+        assertThrows(IllegalArgumentException.class, () -> new ContactRegained("a1", "c1", "r1", null));
+    }
 }

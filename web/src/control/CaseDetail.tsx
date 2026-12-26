@@ -16,6 +16,8 @@ import { NEED, TRIP_STATUS, UNIT_TYPE, caseStatus, clockTime, minutesBetween, pl
 import { Allergy, Address, Calls } from './caseParts'
 import type { Panel } from './context'
 import css from './control.module.css'
+import { contactProblem } from './contact'
+import { ContactBox } from './ContactBox'
 import { Tag } from './Mark'
 import { News2Chip } from './News2Chip'
 import { canCancel, canSend, primaryOf } from './recommend'
@@ -217,6 +219,9 @@ function UnitOnCase({ trip, snapshot, openCase, stale, onMore }: {
   const card = usePolling(`card|${trip.unitId}`,
     () => getJson<UnitCard>(`/api/units/${encodeURIComponent(trip.unitId)}/card`), 60_000)
   const line = card.data?.connectLine
+  const problem = contactProblem(snapshot, trip)
+  // an ETA from a position we no longer get would be made up
+  const noPosition = problem !== null && problem.kind !== 'still'
   const minutes = useDriveMinutes(trip.id + '|' + trip.status,
     unit && trip.status !== 'ARRIVED' ? [unit.latitude, unit.longitude] : null,
     target ? [target.latitude, target.longitude] : null)
@@ -226,10 +231,11 @@ function UnitOnCase({ trip, snapshot, openCase, stale, onMore }: {
         <Plate id={trip.unitId} />
         {unit && <span className={css.soft}>{UNIT_TYPE[unit.type]}</span>}
         {trip.role === 'SUPPORT' && <span className={css.plain}>Support</span>}
-        {trip.status !== 'ARRIVED' && (
-          <span className={css.eta} title="Estimated drive time">
-            {minutes === null ? '…' : <><b>{minutes}</b><small>min</small></>}
-          </span>
+        {trip.status !== 'ARRIVED' && (noPosition
+          ? <span className={`${css.eta} ${css.etaUnknown}`} role="img" aria-label="No live position" title="No live position">?</span>
+          : <span className={css.eta} title="Estimated drive time">
+              {minutes === null ? '…' : <><b>{minutes}</b><small>min</small></>}
+            </span>
         )}
       </div>
       <div className={css.line}>
@@ -238,7 +244,8 @@ function UnitOnCase({ trip, snapshot, openCase, stale, onMore }: {
         {toHospital && hospital && <span className={css.soft}>{hospital.accepting ? 'The hospital is accepting' : 'The hospital is on diversion'}</span>}
         {unit?.driverName && <span className={css.soft}>{unit.driverName}</span>}
       </div>
-      {trip.role === 'PRIMARY' && (trip.status === 'ASSIGNED' || trip.status === 'EN_ROUTE') && (
+      {problem && <ContactBox problem={problem} />}
+      {!problem && trip.role === 'PRIMARY' && (trip.status === 'ASSIGNED' || trip.status === 'EN_ROUTE') && (
         <p className={css.dim}>You are alerted if the crew does not answer or stops moving.</p>
       )}
       <div className={css.row}>

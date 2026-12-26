@@ -9,6 +9,8 @@ import com.medidispatch.core.domain.ResourceStatus;
 import com.medidispatch.core.domain.ResourceType;
 import com.medidispatch.core.event.AssignmentRoleChanged;
 import com.medidispatch.core.event.AssignmentStatusChanged;
+import com.medidispatch.core.event.ContactLost;
+import com.medidispatch.core.event.ContactRegained;
 import com.medidispatch.core.memory.InMemoryAssignmentRepository;
 import com.medidispatch.core.memory.InMemoryEventPublisher;
 import com.medidispatch.core.memory.InMemoryResourceClaimer;
@@ -623,5 +625,79 @@ public class AssignmentManagerTest {
 
         assertEquals(AssignmentStatus.ASSIGNED, tripStatus(a));
         assertTrue(events.published().isEmpty());
+    }
+
+    // ---------- "no contact" ----------
+
+    private Assignment onTheWay(String caseId, String resourceId) {
+        Assignment a = dispatched(caseId, resourceId);
+        manager.onEnRoute(a.id());
+        events.clear();
+        return a;
+    }
+
+    @Test
+    void markingATripSavesTheMarkAnnouncesItAndKeepsTheUnitBusy() {
+        Assignment a = onTheWay("case-1", "r1");
+
+        Assignment marked = manager.markContactLost(a.id());
+
+        assertEquals(NOW, marked.contactLostAt().orElseThrow());
+        assertEquals(AssignmentStatus.EN_ROUTE, tripStatus(a));
+        assertEquals(ResourceStatus.ASSIGNED, unitStatus("r1"));
+        assertEquals("case-1", claimer.claimedBy("r1").get());
+        assertEquals(List.of(new ContactLost(a.id(), "case-1", "r1", NOW)), events.published());
+    }
+
+    @Test
+    void takingTheMarkOffIsAnnounced() {
+        Assignment a = onTheWay("case-1", "r1");
+        manager.markContactLost(a.id());
+        events.clear();
+
+        Assignment back = manager.markContactRegained(a.id());
+
+        assertTrue(back.contactLostAt().isEmpty());
+        assertEquals(List.of(new ContactRegained(a.id(), "case-1", "r1", NOW)), events.published());
+    }
+
+    @Test
+    void aRefusedMarkAnnouncesNothing() {
+        Assignment a = dispatched("case-1", "r1");
+
+        assertThrows(IllegalStateException.class, () -> manager.markContactLost(a.id()));
+        assertThrows(IllegalStateException.class, () -> manager.markContactRegained(a.id()));
+        assertThrows(IllegalStateException.class, () -> manager.markContactLost("no-such-trip"));
+        assertThrows(IllegalArgumentException.class, () -> manager.markContactRegained(" "));
+
+        assertTrue(events.published().isEmpty());
+    }
+
+    @Test
+    void arrivingOnAMarkedTripAnnouncesContactRegainedBeforeTheArrival() {
+        Assignment a = onTheWay("case-1", "r1");
+        manager.markContactLost(a.id());
+        events.clear();
+
+        Assignment arrived = manager.onArrived(a.id());
+
+        assertTrue(arrived.contactLostAt().isEmpty());
+        assertEquals(List.of(
+                new ContactRegained(a.id(), "case-1", "r1", NOW),
+                new AssignmentStatusChanged(a.id(), "case-1", "r1",
+                        AssignmentStatus.EN_ROUTE, AssignmentStatus.ARRIVED, NOW)), events.published());
+    }
+
+    @Test
+    void aMarkedTripThatFailsIsNotAnnouncedAsBackInContact() {
+        Assignment a = onTheWay("case-1", "r1");
+        manager.markContactLost(a.id());
+        events.clear();
+
+        Assignment failed = manager.onFailed(a.id());
+
+        assertTrue(failed.contactLostAt().isEmpty());
+        assertEquals(List.of(new AssignmentStatusChanged(a.id(), "case-1", "r1",
+                AssignmentStatus.EN_ROUTE, AssignmentStatus.FAILED, NOW)), events.published());
     }
 }

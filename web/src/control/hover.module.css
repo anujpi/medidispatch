@@ -132,3 +132,13 @@
   font-size: var(--fs-xs);
   color: var(--muted);
 }
+
+/* a crew out of contact: the same dashed box as on the case */
+.lost {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1.5px dashed var(--high);
+  border-radius: var(--radius);
+  background: var(--high-soft);
+  font-size: var(--fs-xs);
+}

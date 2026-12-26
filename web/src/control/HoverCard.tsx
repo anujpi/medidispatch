@@ -4,6 +4,7 @@ import type { CaseInfo, FacilityInfo, LiveSnapshot, MedicalRecordInfo, News2Info
 import { usePolling } from '../api/usePolling'
 import { TriageTag } from '../components/TriageTag'
 import { BAND, NEED, caseStatus, STAFF_ROLE, TRIP_STATUS, UNIT_TYPE, clockTime, minutesBetween, personLine, plate } from '../labels'
+import { contactProblem, unitProblem, type ContactProblem } from './contact'
 import css from './hover.module.css'
 import type { Anchor, HoverTarget } from './hoverState'
 
@@ -25,7 +26,7 @@ export function HoverCard({ target, snapshot, onEnter, onLeave }: {
   let body = null
   let label = ''
   if (target.kind === 'unit') {
-    body = <UnitBody unitId={target.id} />
+    body = <UnitBody unitId={target.id} problem={unitProblem(snapshot, target.id)} />
     label = `Unit ${target.id}`
   } else if (target.kind === 'facility') {
     const f = snapshot.facilities.find((one) => one.id === target.id)
@@ -60,7 +61,7 @@ function placement(a: Anchor): React.CSSProperties {
   return { left, top: a.bottom + GAP, width: CARD_WIDTH }
 }
 
-function UnitBody({ unitId }: { unitId: string }) {
+function UnitBody({ unitId, problem }: { unitId: string; problem: ContactProblem | null }) {
   const { data: card, error } = usePolling(unitId, () => getJson<UnitCard>(`/api/units/${unitId}/card`), 10_000)
   if (!card) {
     return <p className={css.small}>{error ? 'Could not load this unit.' : 'Loading…'}</p>
@@ -88,6 +89,7 @@ function UnitBody({ unitId }: { unitId: string }) {
         <span className={`${css.chip} ${tone}`}>{state}</span>
       </div>
       {card.trip && <TripLine trip={card.trip} />}
+      {problem && <p className={css.lost}><strong>{problem.title}.</strong> {problem.lines[0]}</p>}
       {!card.trip && card.baseName && card.status === 'AVAILABLE' && (
         <p className={css.small}>Waiting at <strong>{card.baseName}</strong>.</p>
       )}
@@ -171,7 +173,10 @@ function CaseBody({ openCase: c, snapshot }: { openCase: CaseInfo; snapshot: Liv
     () => getJson<News2Info>(`/api/patients/${c.patientId}/news2`), 15_000)
   let coming: string | null = null
   for (const t of snapshot.activeTrips) {
-    if (t.caseId === c.id && t.role === 'PRIMARY') coming = `${plate(t.unitId)} ${TRIP_STATUS[t.status].toLowerCase()}`
+    if (t.caseId === c.id && t.role === 'PRIMARY') {
+      const problem = contactProblem(snapshot, t)
+      coming = `${plate(t.unitId)} ${TRIP_STATUS[t.status].toLowerCase()}${problem ? `, ${problem.short}` : ''}`
+    }
   }
   const waited = minutesBetween(c.openedAt, snapshot.at)
   const allergies = record.data ? record.data.allergies.map((a) => a.substance) : []

@@ -4,7 +4,8 @@ import { tripsOf } from './trips'
 import type { TripInfo } from './types'
 
 function trip(id: string, role: TripInfo['role'], assignedAt: string, caseId = 'c-x'): TripInfo {
-  return { id, caseId, unitId: id, role, status: 'EN_ROUTE', assignedAt, hospitalId: null, needs: [] }
+  return { id, caseId, unitId: id, role, status: 'EN_ROUTE', assignedAt, hospitalId: null, needs: [],
+    statusSince: assignedAt, contactLostAt: null }
 }
 
 describe('tripsOf', () => {

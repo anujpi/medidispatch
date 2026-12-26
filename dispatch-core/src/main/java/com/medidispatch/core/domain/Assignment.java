@@ -9,12 +9,15 @@ import java.util.UUID;
  * One unit's trip to one case: who was sent, to which case, in which role, when, and how the trip is going.
  * <p>
  * Gets a random UUID as its id and starts in {@link AssignmentStatus#ASSIGNED}. Status changes go through
- * {@link #transitionTo(AssignmentStatus)}, which refuses illegal moves. A case can have one
+ * {@link #transitionTo(AssignmentStatus, Instant)}, which refuses illegal moves. A case can have one
  * {@link AssignmentRole#PRIMARY} trip and, alongside it, a {@link AssignmentRole#SUPPORT} trip. A PRIMARY trip can
  * become SUPPORT once, when a more capable unit is needed ({@link #demoteToSupport()}).
  * <p>
- * The main trip can go on to carry the patient to a hospital: {@link #startTransport(String, Set)} is the only way into
- * {@link AssignmentStatus#TRANSPORTING}, so a transporting trip always knows its hospital.
+ * The main trip can go on to carry the patient to a hospital: {@link #startTransport(String, Set, Instant)} is the only
+ * way into {@link AssignmentStatus#TRANSPORTING}, so a transporting trip always knows its hospital.
+ * <p>
+ * A trip on its way can be marked "no contact" ({@link #contactLostAt()}). This is a mark, not a status: the trip
+ * stays EN_ROUTE, because the crew may well still be coming. Any status change takes the mark off.
  */
 public class Assignment {
 
@@ -26,6 +29,8 @@ public class Assignment {
     private AssignmentStatus status;
     private String hospitalId;
     private Set<Capability> needs = Set.of();
+    private Instant statusSince;
+    private Instant contactLostAt;
 
     /**
      * Creates a new trip in {@link AssignmentStatus#ASSIGNED}, with a new random id.
@@ -38,14 +43,14 @@ public class Assignment {
      */
     public Assignment(String caseId, String resourceId, AssignmentRole role, Instant assignedAt) {
         this(UUID.randomUUID().toString(), caseId, resourceId, role, AssignmentStatus.ASSIGNED, assignedAt, null,
-                Set.of());
+                Set.of(), assignedAt, null);
     }
 
     /**
      * Rebuilds a trip that already exists (read back from storage), with its saved id, role and status.
      * <p>
      * For storage adapters only. The public constructor invents a new id and starts in ASSIGNED, and
-     * {@link #transitionTo(AssignmentStatus)} only allows legal moves, so neither can rebuild a stored trip.
+     * {@link #transitionTo(AssignmentStatus, Instant)} only allows legal moves, so neither can rebuild a stored trip.
      * From then on the restored trip obeys every rule as usual.
      *
      * @param id         the saved trip id; never blank
@@ -56,19 +61,23 @@ public class Assignment {
      * @param assignedAt when the unit was assigned
      * @param hospitalId the hospital the patient is (or was) taken to; {@code null} if there was no transport
      * @param needs      the specialist services the crew said the patient needs; empty if none or no transport
+     * @param statusSince   when the trip entered its saved status
+     * @param contactLostAt when the trip was marked "no contact"; {@code null} if it was not marked
      * @return the rebuilt trip
      * @throws IllegalArgumentException if an id is blank, a required argument is missing, {@code needs} contains
      *                                  {@code null}, or a TRANSPORTING trip has no hospital
      */
     public static Assignment restore(String id, String caseId, String resourceId, AssignmentRole role,
                                      AssignmentStatus status, Instant assignedAt, String hospitalId,
-                                     Set<Capability> needs) {
-        return new Assignment(id, caseId, resourceId, role, status, assignedAt, hospitalId, needs);
+                                     Set<Capability> needs, Instant statusSince, Instant contactLostAt) {
+        return new Assignment(id, caseId, resourceId, role, status, assignedAt, hospitalId, needs, statusSince,
+                contactLostAt);
     }
 
     // Both ways in (new trip, restored trip) end here, so the checks live in one place.
     private Assignment(String id, String caseId, String resourceId, AssignmentRole role,
-                       AssignmentStatus status, Instant assignedAt, String hospitalId, Set<Capability> needs) {
+                       AssignmentStatus status, Instant assignedAt, String hospitalId, Set<Capability> needs,
+                       Instant statusSince, Instant contactLostAt) {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("id is required");
         }
@@ -87,6 +96,9 @@ public class Assignment {
         if (assignedAt == null) {
             throw new IllegalArgumentException("assignedAt is required");
         }
+        if (statusSince == null) {
+            throw new IllegalArgumentException("statusSince is required");
+        }
         if (hospitalId != null && hospitalId.isBlank()) {
             throw new IllegalArgumentException("hospitalId cannot be blank");
         }
@@ -103,6 +115,8 @@ public class Assignment {
         this.assignedAt = assignedAt;
         this.hospitalId = hospitalId;
         this.needs = Set.copyOf(needs);
+        this.statusSince = statusSince;
+        this.contactLostAt = contactLostAt;
     }
 
     // IAE, not the NullPointerException Set.copyOf would throw: bad input in the core is always an IAE.
@@ -118,17 +132,22 @@ public class Assignment {
     }
 
     /**
-     * Moves the trip to a new status, if the move is allowed.
+     * Moves the trip to a new status, if the move is allowed. The new status counts from {@code at}, and any
+     * "no contact" mark comes off: it described the trip as it was before.
      *
      * @param next the status to move to
-     * @throws IllegalArgumentException if {@code next} is missing
+     * @param at   when the move happened (passed in, so this class needs no clock)
+     * @throws IllegalArgumentException if {@code next} or {@code at} is missing
      * @throws IllegalStateException    if the move is not allowed, or {@code next} is TRANSPORTING (use
-     *                                  {@link #startTransport(String, Set)}); the status is left unchanged
+     *                                  {@link #startTransport(String, Set, Instant)}); nothing is changed
      * @see AssignmentStatus#canTransitionTo(AssignmentStatus)
      */
-    public void transitionTo(AssignmentStatus next) {
+    public void transitionTo(AssignmentStatus next, Instant at) {
         if (next == null) {
             throw new IllegalArgumentException("next status is required");
+        }
+        if (at == null) {
+            throw new IllegalArgumentException("at is required");
         }
         if (next == AssignmentStatus.TRANSPORTING) {
             throw new IllegalStateException("Use startTransport: a transport needs a hospital");
@@ -137,6 +156,8 @@ public class Assignment {
             throw new IllegalStateException("Cannot go from " + status + " to " + next);
         }
         status = next;
+        statusSince = at;
+        contactLostAt = null;
     }
 
     /**
@@ -166,16 +187,20 @@ public class Assignment {
      *
      * @param hospitalId the hospital the patient is taken to; never blank
      * @param needs      the specialist services the patient needs; empty means nothing special
-     * @throws IllegalArgumentException if {@code hospitalId} is blank or {@code needs} is missing or contains
-     *                                  {@code null}
+     * @param at         when transport started
+     * @throws IllegalArgumentException if {@code hospitalId} is blank, {@code needs} is missing or contains
+     *                                  {@code null}, or {@code at} is missing
      * @throws IllegalStateException    if this is not the main (PRIMARY) trip or it is not ARRIVED; nothing is
      *                                  changed
      */
-    public void startTransport(String hospitalId, Set<Capability> needs) {
+    public void startTransport(String hospitalId, Set<Capability> needs, Instant at) {
         if (hospitalId == null || hospitalId.isBlank()) {
             throw new IllegalArgumentException("hospitalId is required");
         }
         requireNoNulls(needs);
+        if (at == null) {
+            throw new IllegalArgumentException("at is required");
+        }
         if (role != AssignmentRole.PRIMARY) {
             throw new IllegalStateException("Only the main unit transports; trip " + id + " is " + role);
         }
@@ -183,8 +208,42 @@ public class Assignment {
             throw new IllegalStateException("Cannot go from " + status + " to TRANSPORTING");
         }
         status = AssignmentStatus.TRANSPORTING;
+        statusSince = at;
+        contactLostAt = null;
         this.hospitalId = hospitalId;
         this.needs = Set.copyOf(needs);
+    }
+
+    /**
+     * Marks the trip "no contact": the unit on its way has gone quiet or stopped moving.
+     *
+     * @param at when that was noticed
+     * @throws IllegalArgumentException if {@code at} is missing
+     * @throws IllegalStateException    if the trip is not EN_ROUTE or is already marked; nothing is changed
+     */
+    public void loseContact(Instant at) {
+        if (at == null) {
+            throw new IllegalArgumentException("at is required");
+        }
+        if (status != AssignmentStatus.EN_ROUTE) {
+            throw new IllegalStateException("Only a trip on its way can lose contact; trip " + id + " is " + status);
+        }
+        if (contactLostAt != null) {
+            throw new IllegalStateException("Trip " + id + " is already marked no contact");
+        }
+        contactLostAt = at;
+    }
+
+    /**
+     * Takes the "no contact" mark off: the unit is heard again and moving.
+     *
+     * @throws IllegalStateException if the trip is not marked
+     */
+    public void regainContact() {
+        if (contactLostAt == null) {
+            throw new IllegalStateException("Trip " + id + " is not marked no contact");
+        }
+        contactLostAt = null;
     }
 
     public String id()                { return id; }
@@ -193,6 +252,12 @@ public class Assignment {
     public AssignmentRole role()      { return role; }
     public Instant assignedAt()       { return assignedAt; }
     public AssignmentStatus status()  { return status; }
+
+    /** When the trip entered its current status; for a new trip, when it was assigned. */
+    public Instant statusSince()      { return statusSince; }
+
+    /** When the trip was marked "no contact"; empty while the unit is in contact. */
+    public Optional<Instant> contactLostAt() { return Optional.ofNullable(contactLostAt); }
 
     /** The hospital the patient is (or was) taken to; empty if the trip never went to TRANSPORTING. */
     public Optional<String> hospitalId() { return Optional.ofNullable(hospitalId); }

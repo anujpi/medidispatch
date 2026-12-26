@@ -125,6 +125,18 @@
   opacity: 0.85;
 }
 
+/* a crew out of contact: a dashed ring round it */
+.lost::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 2px dashed var(--high);
+  border-radius: 50%;
+}
+
+.keyLost { position: relative; }
+.keyLost::after { inset: -5px; border-width: 1.5px; }
+
 /* a hospital or clinic: a cross */
 .facility {
   color: var(--text-2);
@@ -156,6 +168,12 @@
 
 .support {
   stroke-dasharray: 6 6;
+}
+
+/* after the others, so it wins: the road of a crew out of contact */
+.lostLine {
+  stroke: var(--high);
+  stroke-dasharray: 2 9;
 }
 
 /* ---- Leaflet's own controls, in the theme ---- */

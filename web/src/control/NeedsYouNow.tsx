@@ -1,8 +1,10 @@
+import { TriangleAlert } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import type { LiveSnapshot } from '../api/types'
 import { Bindu } from '../components/bindu/Bindu'
 import { Plate } from '../components/Plate'
 import { ageSex, minutesBetween, waitText } from '../labels'
+import { contactProblem } from './contact'
 import { useControl } from './context'
 import css from './control.module.css'
 import { Mark, Tag } from './Mark'
@@ -15,7 +17,7 @@ const MOST_UNITS = 4
 
 /**
  * Live's right column when no case is picked: only the exceptions. A critical case still waiting for a unit (or with an
- * urgent message), a unit that is offline, a hospital on diversion. Sending only opens the send step: nothing is
+ * urgent message), a crew out of contact, a unit that is offline, a hospital on diversion. Sending only opens the send step: nothing is
  * dispatched from here. Under it, who is free, and a way to all cases.
  */
 export function NeedsYouNow({ snapshot }: { snapshot: LiveSnapshot }) {
@@ -25,8 +27,14 @@ export function NeedsYouNow({ snapshot }: { snapshot: LiveSnapshot }) {
     (c.band === 'CRITICAL' && c.status === 'ALERTED') || c.urgentMessage)
   const offline = snapshot.units.filter((u) => u.status === 'OFFLINE')
   const diverted = snapshot.facilities.filter((f) => f.kind === 'HOSPITAL' && !f.accepting)
-  const total = cases.length + offline.length + diverted.length
-  const others = snapshot.openCases.filter((c) => c.status !== 'MONITORING' && !cases.includes(c)).length
+  const lost = snapshot.activeTrips.flatMap((trip) => {
+    const problem = contactProblem(snapshot, trip)
+    return problem ? [{ trip, problem }] : []
+  })
+  const total = cases.length + lost.length + offline.length + diverted.length
+  // a case listed above is not one of "the other" ones
+  const others = snapshot.openCases.filter((c) => c.status !== 'MONITORING' && !cases.includes(c)
+    && !lost.some((l) => l.trip.caseId === c.id)).length
 
   const free = (type: string) => {
     const all = snapshot.units.filter((u) => u.type === type)
@@ -69,6 +77,20 @@ export function NeedsYouNow({ snapshot }: { snapshot: LiveSnapshot }) {
             )}
           </div>
         ))}
+        {lost.map(({ trip, problem }) => {
+          const c = snapshot.openCases.find((one) => one.id === trip.caseId)
+          return (
+            <div key={trip.id} className={css.need}>
+              <div className={css.needMain}>
+                <span className={css.needTitle}>
+                  <TriangleAlert size={16} className={css.lost} aria-hidden="true" />{problem.title}
+                </span>
+                <span className={css.soft}>{problem.lines[0]}{c && ` On its way to ${c.patientName ?? c.patientId}.`}</span>
+              </div>
+              <button type="button" className={css.btn} onClick={() => pick(trip.caseId)}>Open case</button>
+            </div>
+          )
+        })}
         {offline.slice(0, MOST_UNITS).map((u) => (
           <div key={u.id} className={css.need}>
             <div className={css.needMain}>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { LiveSnapshot } from '../api/types'
 import { minutesBetween, plate } from '../labels'
+import { contactProblem } from './contact'
 
 /** A critical case still waiting for a unit after this many minutes raises an alert. */
 export const LATE_MINUTES = 2
@@ -21,7 +22,7 @@ type Condition = Omit<Alert, 'id' | 'at'>
 
 /**
  * Everything alarming in one picture of the city, keyed by what it is about: "critical:c-1", "late:c-1",
- * "offline:als-1", "diversion:blr-h-x". An alert is raised when a key appears that the previous picture did not have.
+ * "offline:als-1", "diversion:blr-h-x", "lost:t-1". An alert is raised when a key appears that the previous picture did not have.
  */
 export function conditions(s: LiveSnapshot): Map<string, Condition> {
   const found = new Map<string, Condition>()
@@ -39,6 +40,18 @@ export function conditions(s: LiveSnapshot): Map<string, Condition> {
       found.set('urgent:' + c.id, { level: 'critical', text: `Urgent message about ${name}`, caseId: c.id })
     }
   }
+  for (const t of s.activeTrips) {
+    const problem = contactProblem(s, t)
+    if (!problem) continue
+    const c = s.openCases.find((one) => one.id === t.caseId)
+    // a crew that never sent a position is not news of a loss, so it does not sound the alarm
+    const critical = c?.band === 'CRITICAL' && t.role === 'PRIMARY' && problem.kind !== 'never'
+    found.set('lost:' + t.id, {
+      level: critical ? 'critical' : 'warning',
+      text: `${problem.title}, on its way to ${c?.patientName ?? c?.patientId ?? 'a patient'}`,
+      caseId: t.caseId,
+    })
+  }
   for (const u of s.units) {
     if (u.status === 'OFFLINE') {
       found.set('offline:' + u.id, { level: 'warning', text: `${plate(u.id)} went offline`, caseId: null })
@@ -54,15 +67,15 @@ export function conditions(s: LiveSnapshot): Map<string, Condition> {
 
 /**
  * The new alerts in this picture: conditions the previous picture did not have. On the first picture (previous is
- * null) everything is already on screen in the lists, so only a critical patient left waiting, or an urgent message, is
- * raised.
+ * null) everything is already on screen in the lists, so only a critical patient left waiting, an urgent message, or a
+ * crew out of contact (a reload must not hide it) is raised.
  *
  * @returns the new alerts, newest-first order is up to the caller
  */
 export function freshAlerts(previous: Set<string> | null, now: Map<string, Condition>, at: string): Alert[] {
   const fresh: Alert[] = []
   for (const [key, condition] of now) {
-    const isNew = previous === null ? key.startsWith('late:') || key.startsWith('urgent:') : !previous.has(key)
+    const isNew = previous === null ? key.startsWith('late:') || key.startsWith('urgent:') || key.startsWith('lost:') : !previous.has(key)
     if (isNew) {
       fresh.push({ ...condition, id: key + '@' + at, at })
     }
